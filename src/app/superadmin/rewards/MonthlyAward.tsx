@@ -24,6 +24,8 @@ const monthName = (p: string) => {
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 }
 const digits = (s: string) => s.replace(/[^\d]/g, '')
+/** 10000 → "10,000" while typing; the form keeps plain digits. */
+const withCommas = (d: string) => (d ? Number(d).toLocaleString('en-NG') : '')
 const MAX_SIGNATURE_BYTES = 300 * 1024
 
 async function errorOf(res: Response, fallback: string) {
@@ -135,9 +137,8 @@ export default function MonthlyAward() {
         {!s ? <TableSkeleton rows={2} cols={4} /> : (
           <dl className="ma-facts">
             <div><dt>Status</dt><dd><span className={`bdg ${s.enabled ? 'bdg-g' : 'bdg-grey'}`}>{s.enabled ? 'On' : 'Off'}</span></dd></div>
-            <div><dt>Customers needed</dt><dd>{s.requiredCustomers}</dd></div>
-            <div><dt>Bonus</dt><dd>{naira(s.rewardAmount)}</dd></div>
-            <div><dt>Agent of the Month needs at least</dt><dd>{s.winnerMin} customer{s.winnerMin === 1 ? '' : 's'}</dd></div>
+            <div><dt>Bonus</dt><dd>{naira(s.rewardAmount)} at {s.requiredCustomers} new savers</dd></div>
+            <div><dt>Agent of the Month</dt><dd>Most new savers, at least {s.winnerMin}</dd></div>
           </dl>
         )}
       </section>
@@ -248,19 +249,24 @@ export default function MonthlyAward() {
               <input type="checkbox" checked={form.enabled} onChange={e => setForm({ ...form, enabled: e.target.checked })} />
               <span>Pay the monthly bonus and choose an Agent of the Month</span>
             </label>
+            <h4 className="ma-form-h">Monthly bonus</h4>
+            <p className="ma-form-sub">Paid to every agent who reaches the target. New savers are customers who make their first saving that month.</p>
             <div className="am-2col">
-              <Field id="ma-req" label="Customers needed" hint="First savings in one month.">
+              <Field id="ma-req" label="New savers needed">
                 <input id="ma-req" className="a-input" type="tel" inputMode="numeric" value={form.requiredCustomers} onKeyDown={blockMinus} onChange={e => setForm({ ...form, requiredCustomers: digits(e.target.value) })} />
               </Field>
               <Field id="ma-amt" label="Bonus">
                 <div className="am-money"><span aria-hidden="true">₦</span>
-                  <input id="ma-amt" className="a-input" type="tel" inputMode="numeric" value={form.rewardAmount} onKeyDown={blockMinus} onChange={e => setForm({ ...form, rewardAmount: digits(e.target.value) })} />
+                  <input id="ma-amt" className="a-input" type="tel" inputMode="numeric" value={withCommas(form.rewardAmount)} onKeyDown={blockMinus} onChange={e => setForm({ ...form, rewardAmount: digits(e.target.value) })} />
                 </div>
               </Field>
             </div>
-            <Field id="ma-min" label="Agent of the Month needs at least" hint="Customers who started saving that month.">
+            <h4 className="ma-form-h">Agent of the Month</h4>
+            <p className="ma-form-sub">The one agent with the most new savers in the month wins.</p>
+            <Field id="ma-min" label="Smallest number to win" hint="At 1, every month has a winner. Raise it so a quiet month has no winner.">
               <input id="ma-min" className="a-input" type="tel" inputMode="numeric" value={form.winnerMin} onKeyDown={blockMinus} onChange={e => setForm({ ...form, winnerMin: digits(e.target.value) })} />
             </Field>
+            <h4 className="ma-form-h">Picture and certificate</h4>
             <Field id="ma-sig" label="Certificate signed by">
               <input id="ma-sig" className="a-input" value={form.signatoryName} maxLength={100} onChange={e => setForm({ ...form, signatoryName: e.target.value })} />
             </Field>

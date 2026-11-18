@@ -1728,7 +1728,7 @@
 
 /* Rewards → Monthly bonus (MonthlyAward.tsx) */
 .admin-root .ma-tabs { margin-bottom: 16px; }
-.admin-root .ma-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.admin-root .ma-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .admin-root .ma-facts dt { font-size: 13px; color: var(--text2); }
 .admin-root .ma-facts dd { margin: 4px 0 0; font-weight: 700; }
 .admin-root .ma-progress { display: flex; align-items: center; gap: 10px; }
@@ -1749,3 +1749,5 @@
   .admin-root .ma-pics { grid-template-columns: 1fr; }
   .admin-root .ma-winner-hd { flex-direction: column; }
 }
+.admin-root .ma-form-h { margin: 20px 0 2px; font-size: 15px; }
+.admin-root .ma-form-sub { margin: 0 0 10px; font-size: 14px; color: var(--text2); }
