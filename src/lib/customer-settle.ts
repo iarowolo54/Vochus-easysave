@@ -6,6 +6,7 @@ import { INTENT_PENDING, INTENT_REVIEW, REVIEW_ACTION, consumePaymentIntent, par
 import { inFlightKeys } from '@/lib/pay-ahead'
 import { PlanClosedError, creditPlanBalance } from '@/lib/plan-credit'
 import { creditRegistrationReward } from '@/lib/reward'
+import { onFirstSaving } from '@/lib/agent-award'
 import { money } from '@/lib/wallet-guard'
 import { depositFeeOps } from '@/lib/commission-ledger'
 import { sendPaymentAlert } from '@/lib/payment-alert'
@@ -164,6 +165,8 @@ export async function settleIntentPayment(client: PrismaClient, input: Input): P
       : { actorType: 'system', actorName: via === 'Moniepoint transfer' || via === 'Staff by hand' ? via : 'Paystack Webhook' }),
   })
   if (priorSavings === 0) creditRegistrationReward(customer).catch(() => {})
+  // Monthly award: the customer's own payment; write-once, so only the first one counts for their agent.
+  onFirstSaving(customer)
   // Best effort: the money is already credited, so a failed email or SMS must never change the result.
   const sms = wantsHandReceiptSms({ via, planSource: plan.source }) && customer.phone ? customer.phone : null
   client.savingsPlan.findUnique({ where: { id: plan.id }, select: { balance: true, goal: true } })

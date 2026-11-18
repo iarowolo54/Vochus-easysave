@@ -8,6 +8,7 @@ import { logAudit } from '@/lib/audit'
 import { assertSufficient, insufficientResponse, InsufficientFundsError, money } from '@/lib/wallet-guard'
 import { debitAgentBalance } from '@/lib/wallet-debit'
 import { creditRegistrationReward } from '@/lib/reward'
+import { onFirstSaving } from '@/lib/agent-award'
 import { maxSinglePayment, overCapMessage } from '@/lib/payment-cap'
 import { selectActivePlan, depositCreatedAt, hasSavingOnDay, alreadySavedMessage } from '@/lib/saving-plan'
 import { periodSavedOn } from '@/lib/bulk-savings'
@@ -144,6 +145,8 @@ export async function POST(req: NextRequest) {
   if (priorSavings === 0 && !agentPaid) {
     creditRegistrationReward(customer).catch(() => {})
   }
+  // Monthly award: the customer's first own saving counts for their agent (write-once, so later savings change nothing).
+  if (!agentPaid) onFirstSaving(customer)
 
   return NextResponse.json({ transaction: txn })
 }
