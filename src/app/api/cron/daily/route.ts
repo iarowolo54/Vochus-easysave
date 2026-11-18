@@ -8,6 +8,8 @@ import { sendWeeklySummaries } from '@/lib/weekly-summary-run'
 import { isSummaryDay } from '@/lib/summary-day'
 import { getFundingMode } from '@/lib/funding-mode'
 import { runNotificationSweep } from '@/lib/notification-sweep'
+import { reconcileAwards } from '@/lib/agent-award'
+import { settleMonthEnd } from '@/lib/agent-award-winner'
 
 export const dynamic = 'force-dynamic'
 
@@ -79,7 +81,23 @@ export async function GET(req: Request) {
     }
   }
 
-  // Pass 5: in-app notifications — the safety net (fills any a live path missed, and says so) and the date-based notices.
+  // Pass 5: monthly award — pay anyone at this month's target that a live path missed (or after the target was lowered),
+  // then, once a month is over, record its Agent of the Month and send the pictures. Both are no-ops when already done,
+  // so a missed night catches up on the next one.
+  let awardsPaid = 0
+  let winner: string | null = null
+  try {
+    awardsPaid = (await reconcileAwards(prisma, now)).paid
+  } catch (err) {
+    console.error('[cron/daily] monthly award failed', err instanceof Error ? err.message : 'unknown')
+  }
+  try {
+    winner = (await settleMonthEnd(prisma, now)).winner
+  } catch (err) {
+    console.error('[cron/daily] agent of the month failed', err instanceof Error ? err.message : 'unknown')
+  }
+
+  // Pass 6: in-app notifications — the safety net (fills any a live path missed, and says so) and the date-based notices.
   let notesBackfilled = 0
   let notesScheduled = 0
   try {
@@ -90,5 +108,5 @@ export async function GET(req: Request) {
     console.error('[cron/daily] notification sweep failed', err instanceof Error ? err.message : 'unknown')
   }
 
-  return NextResponse.json({ accrued, failed, charged, skipped, debitFailed, pending, settled, emailed, smsed, summarySkipped, summaryFailed, notesBackfilled, notesScheduled })
+  return NextResponse.json({ accrued, failed, charged, skipped, debitFailed, pending, settled, emailed, smsed, summarySkipped, summaryFailed, notesBackfilled, notesScheduled, awardsPaid, winner })
 }
