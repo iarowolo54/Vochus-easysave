@@ -31,7 +31,7 @@ test('winner email picture source can be overridden for a preview, and is escape
 
 test('winner email has a preheader and no button', () => {
   const m = winnerEmail({ name: 'Ilori', period: '2026-10', count: 20 })
-  assert.match(m.html, /display:none[^>]*>More of your customers/)
+  assert.match(m.html, /display:none[^>]*>You brought in more new savers/)
   assert.doesNotMatch(m.html, /class="btn"/)
 })
 

@@ -20,8 +20,10 @@ export function winnerEmail(f: {
   const month = monthLabel(f.period)
   const name = displayName(f.name)
   return emailMessage({
-    subject: `You're Agent of the Month for ${month}`,
-    preheader: `More of your customers started saving than any other agent's. Your picture and certificate are inside.`,
+    // One trophy, at the front: it renders as plain text-safe colour on every major client, and the words after it
+    // still say exactly what this is. No first name: the stored name may be written surname first.
+    subject: `🏆 Congratulations! You're Agent of the Month, ${month}`,
+    preheader: `You brought in more new savers than any other agent. Your picture and certificate are inside.`,
     tone: 'success', audience: 'agent', statusLabel: 'Agent of the Month',
     heading: `Congratulations, ${name}!`,
     intro: `You're our Agent of the Month for ${month}. ${f.count} of your customers started saving, more than any other agent's. Thank you for bringing your community into the Easy Save family.`,
