@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { monthLabel } from '@/lib/agent-award-rules'
 import {
   loanCommission,
   repaymentCommission,
@@ -33,7 +34,7 @@ export async function loadCommissionEntries(
     new Map(ledgerCustomers.map(c => [c.id, { name: `${c.firstName} ${c.lastName}`.trim(), customerId: c.customerId }])),
   ).filter(e => want(e.source))
 
-  const [disbursements, repayments, redemptions, rewards] = await Promise.all([
+  const [disbursements, repayments, redemptions, rewards, monthlyAwards] = await Promise.all([
     want('loan')
       ? prisma.transaction.findMany({
           where: { agentId: agentId, type: 'disbursement', ...(createdRange && { createdAt: createdRange }) },
@@ -64,6 +65,13 @@ export async function loadCommissionEntries(
           select: { id: true, amount: true, type: true, narration: true, createdAt: true, customer: { select: { firstName: true, lastName: true, customerId: true } } },
         })
       : Promise.resolve([]),
+    // The monthly bonus (src/lib/agent-award.ts) is a reward too, so it sits under the same source.
+    want('reward')
+      ? prisma.agentMonthlyAward.findMany({
+          where: { agentId: agentId, ...(createdRange && { createdAt: createdRange }) },
+          select: { id: true, amount: true, period: true, createdAt: true },
+        })
+      : Promise.resolve([]),
   ])
 
   const reconstructed: CommissionEntry[] = [
@@ -86,6 +94,11 @@ export async function loadCommissionEntries(
       id: `reward:${a.id}`, date: a.createdAt.toISOString(), source: 'reward',
       commission: a.amount, baseAmount: a.amount,
       customerId: a.customer?.customerId ?? null, customerName: custName(a.customer), planGoal: null, ref: a.narration || a.type, status: 'Done',
+    })),
+    ...monthlyAwards.map((a): CommissionEntry => ({
+      id: `monthly-award:${a.id}`, date: a.createdAt.toISOString(), source: 'reward',
+      commission: a.amount, baseAmount: a.amount,
+      customerId: null, customerName: null, planGoal: null, ref: `Monthly bonus · ${monthLabel(a.period)}`, status: 'Done',
     })),
   ]
 

@@ -8,6 +8,8 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { redirect } from 'next/navigation'
+import { countFirstSavers, getAwardSettings } from '@/lib/agent-award'
+import { monthLabel, periodOf } from '@/lib/agent-award-rules'
 
 const PAGE_SIZE = 5
 
@@ -115,6 +117,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   ])
 
   const totalPages = Math.ceil(maturingTotal / PAGE_SIZE)
+
+  // Monthly bonus progress: only while super admin has it switched on.
+  const award = await getAwardSettings(prisma)
+  const awardPeriod = periodOf(now)
+  const [awardCount, awardPaid] = award.enabled
+    ? await Promise.all([
+      countFirstSavers(prisma, agent.id, awardPeriod),
+      prisma.agentMonthlyAward.findUnique({ where: { agentId_period: { agentId: agent.id, period: awardPeriod } }, select: { amount: true } }),
+    ])
+    : [0, null]
 
   // Show actual credited commission balance (matches Withdraw page)
   const commissionAmount = Math.round(agent.commissionBalance * 100) / 100
@@ -230,6 +242,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <span className="ui-row-main"><span className="ui-row-sub ui-block">Commission to withdraw</span><span className="ui-row-title ui-block">{formatNaira(commissionAmount)}</span></span>
               <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
             </Link>
+            {award.enabled && (
+              <Link href="/dashboard/commission" className="ui-row ui-row--button ag-overview-row">
+                <span className="ui-row-icon" aria-hidden="true"><Icons.gift size={20} /></span>
+                <span className="ui-row-main">
+                  <span className="ui-row-sub ui-block">{awardPaid ? `Monthly bonus earned · ${monthLabel(awardPeriod)}` : `Monthly bonus · ${formatNaira(award.rewardAmount, { minor: false })}`}</span>
+                  <span className="ui-row-title ui-block">{awardPaid ? formatNaira(awardPaid.amount, { minor: false }) : `${Math.min(awardCount, award.requiredCustomers)} of ${award.requiredCustomers} customers started saving`}</span>
+                </span>
+                <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
+              </Link>
+            )}
             <Link href="/dashboard/loan-repay" className="ui-row ui-row--button ag-overview-row">
               <span className="ui-row-icon" aria-hidden="true"><Icons.loan size={20} /></span>
               <span className="ui-row-main">
