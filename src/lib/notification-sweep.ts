@@ -27,6 +27,8 @@ export interface SweepRows {
   customerPhotos?: { id: string; agentId: string; status: string; decidedAt: Date | null; customer: { firstName: string; lastName: string } }[]
   agentUpgrades?: { id: string; agentId: string; status: string; decidedAt: Date | null; createdAgentId: string | null; customer: { firstName: string; lastName: string } }[]
   /** Fee refunds, with the agent's returned share found from the ledger by the refunded deposit's ref. */
+  monthlyAwards?: { id: string; agentId: string; amount: number; customersCounted: number; period: string; createdAt: Date }[]
+  monthlyWinners?: { period: string; agentId: string; customersCounted: number; generatedAt: Date }[]
   feeRefunds?: { ref: string; agentId: string; amount: number; note: string | null; createdAt: Date; agentShare: number; plan: { goal: string; customer: Cust } }[]
 }
 
@@ -111,6 +113,13 @@ export function backfillEvents(rows: SweepRows, opts: { since: Date; agentCodes?
     const c = r.plan.customer
     out.push(...at(N.feeRefunded({ ref: r.ref, customerId: c.id, agentId: r.agentId, customerName: nameOf(c), planGoal: r.plan.goal, fee: r.amount, agentShare: r.agentShare }), r.createdAt))
   }
+
+  for (const a of rows.monthlyAwards ?? []) {
+    if (inWindow(a.createdAt)) out.push(...at(N.monthlyAwardPaid({ awardId: a.id, agentId: a.agentId, amount: a.amount, count: a.customersCounted, period: a.period }), a.createdAt))
+  }
+  for (const w of rows.monthlyWinners ?? []) {
+    if (inWindow(w.generatedAt)) out.push(...at(N.agentOfTheMonth({ agentId: w.agentId, period: w.period, count: w.customersCounted }), w.generatedAt))
+  }
   return out
 }
 
@@ -150,7 +159,7 @@ async function writeMissing(client: PrismaClient, events: NotificationEvent[]): 
 export async function runNotificationSweep(client: PrismaClient, now: Date = new Date()): Promise<{ backfilled: number; scheduled: number }> {
   const since = new Date(now.getTime() - BACKFILL_HOURS * 3_600_000)
   const cust = { select: { id: true, agentId: true, firstName: true, lastName: true } } as const
-  const [savings, collections, withdrawals, topUps, agents, customerRequests, refunds, refundShares, customerPhotos, agentUpgrades] = await Promise.all([
+  const [savings, collections, withdrawals, topUps, agents, customerRequests, refunds, refundShares, customerPhotos, agentUpgrades, monthlyAwards, monthlyWinners] = await Promise.all([
     client.transaction.findMany({
       where: { type: 'saving', status: 'Done', createdAt: { gte: since }, planId: { not: null } },
       select: { ref: true, amount: true, feeTaken: true, method: true, note: true, createdAt: true, paidByAgentId: true, agent: { select: { name: true } }, plan: { select: { goal: true, source: true, customer: cust } } },
@@ -170,12 +179,14 @@ export async function runNotificationSweep(client: PrismaClient, now: Date = new
     client.commissionLedger.findMany({ where: { source: 'fee_refund', party: 'agent', createdAt: { gte: since } }, select: { sourceRef: true, amount: true } }),
     client.customerPhotoRequest.findMany({ where: { decidedAt: { gte: since } }, select: { id: true, agentId: true, status: true, decidedAt: true, customer: { select: { firstName: true, lastName: true } } } }),
     client.agentUpgradeRequest.findMany({ where: { decidedAt: { gte: since } }, select: { id: true, agentId: true, status: true, decidedAt: true, createdAgentId: true, customer: { select: { firstName: true, lastName: true } } } }),
+    client.agentMonthlyAward.findMany({ where: { createdAt: { gte: since } }, select: { id: true, agentId: true, amount: true, customersCounted: true, period: true, createdAt: true } }),
+    client.monthlyWinner.findMany({ where: { generatedAt: { gte: since } }, select: { period: true, agentId: true, customersCounted: true, generatedAt: true } }),
   ])
   const shareOf = new Map(refundShares.map(r => [r.sourceRef, -r.amount]))
   const feeRefunds = refunds.flatMap(r => (r.plan ? [{ ...r, plan: r.plan, agentShare: shareOf.get(depositRefOf(r.note) ?? '') ?? 0 }] : []))
   const rows: SweepRows = {
     savings: savings.flatMap(s => (s.plan ? [{ ...s, plan: s.plan }] : [])),
-    collections, withdrawals, topUps, customerRequests, feeRefunds, customerPhotos, agentUpgrades,
+    collections, withdrawals, topUps, customerRequests, feeRefunds, customerPhotos, agentUpgrades, monthlyAwards, monthlyWinners,
   }
   let backfilled = await writeMissing(client, backfillEvents(rows, { since, agentCodes: new Map(agents.map(a => [a.id, a.agentId])) }))
 

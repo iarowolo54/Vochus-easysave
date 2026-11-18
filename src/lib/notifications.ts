@@ -10,6 +10,7 @@ import type { Prisma } from '@prisma/client'
 import { displayName, formatNaira, formatTime } from '@/lib/format'
 import { receiptHref } from '@/lib/hand-receipt'
 import { paidByLine } from '@/lib/agent-payment'
+import { monthLabel } from '@/lib/agent-award-rules'
 
 export type RecipientType = 'agent' | 'customer'
 export interface Recipient { type: RecipientType; id: string }
@@ -28,6 +29,7 @@ export type NotificationKind =
   | 'agent_upgrade_approved' | 'became_agent' | 'agent_upgrade_denied'
   | 'fee_refunded' | 'commission_returned'
   | 'support_reply'
+  | 'monthly_award_paid' | 'agent_of_the_month'
 
 export interface NotificationEvent {
   recipient: Recipient
@@ -50,6 +52,24 @@ const agent = (id: string): Recipient => ({ type: 'agent', id })
 type CollectionFacts = { id: string; customerId: string; agentId: string; customerName: string; amount: number }
 
 export const notifications = {
+  /** The agent reached the monthly target and the bonus was added to their commission (src/lib/agent-award.ts). */
+  monthlyAwardPaid(f: { awardId: string; agentId: string; amount: number; count: number; period: string }): NotificationEvent[] {
+    return [{
+      recipient: agent(f.agentId), kind: 'monthly_award_paid', title: `You earned your ${naira(f.amount)} monthly bonus`,
+      body: `${f.count} of your customers started saving in ${monthLabel(f.period)}. It's in your commission.`,
+      href: '/dashboard/commission', dedupeKey: `monthly-award:${f.awardId}`,
+    }]
+  },
+
+  /** The agent had the most customers start saving last month. */
+  agentOfTheMonth(f: { agentId: string; period: string; count: number }): NotificationEvent[] {
+    return [{
+      recipient: agent(f.agentId), kind: 'agent_of_the_month', title: `You're Agent of the Month for ${monthLabel(f.period)}`,
+      body: `${f.count} of your customers started saving, the most of any agent. Well done!`,
+      href: '/dashboard', dedupeKey: `agent-of-month:${f.period}`,
+    }]
+  },
+
   /** The super admin approved a cash saver the agent submitted. */
   customerRequestApproved(f: { id: string; agentId: string; customerName: string; customerCode: string }): NotificationEvent[] {
     return [{
