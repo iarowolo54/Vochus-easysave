@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { blockMinus, nonNegativeString } from '@/lib/numeric'
 import { Icons } from '@/components/ui/icons'
 import {
-  ConfirmModal, Empty, Field, LoadError, Modal, PageHeader, Pager, RowMenu, TableSkeleton, naira, shortDate, useToast,
+  ConfirmModal, Empty, Field, LoadError, Modal, PageHeader, Pager, RowMenu, Segmented, TableSkeleton, naira, shortDate, useToast,
 } from '../_components/admin-ui'
+import MonthlyAward from './MonthlyAward'
 
 interface RewardPromo {
   id: string; name: string; startDate: string; endDate: string
@@ -56,6 +57,7 @@ export default function RewardsPage() {
   const [failed, setFailed] = useState(false)
   const [histPage, setHistPage] = useState(1)
   const [toastNode, toast] = useToast()
+  const [tab, setTab] = useState<'customer' | 'monthly'>('customer')
 
   // Create / edit: form, then a review step
   const [showForm, setShowForm] = useState(false)
@@ -172,11 +174,18 @@ export default function RewardsPage() {
     <>
       <PageHeader
         title="Rewards"
-        sub="While a promo is on, an agent earns a reward when a customer they registered makes their first deposit. No deposit, no reward."
-        actions={<button type="button" className="btn btn-green" onClick={openNew}><Icons.add size={18} aria-hidden="true" /> New promo</button>}
+        sub={tab === 'customer'
+          ? 'While a promo is on, an agent earns a reward when a customer they registered makes their first deposit. No deposit, no reward.'
+          : 'A bonus for agents who reach a number of new savers in a month, and an Agent of the Month.'}
+        actions={tab === 'customer' ? <button type="button" className="btn btn-green" onClick={openNew}><Icons.add size={18} aria-hidden="true" /> New promo</button> : undefined}
       />
+      <div className="ma-tabs">
+        <Segmented<'customer' | 'monthly'> label="Reward type" value={tab} onChange={setTab} options={[
+          { value: 'customer', label: 'Per customer' }, { value: 'monthly', label: 'Monthly bonus' },
+        ]} />
+      </div>
 
-      {failed && !loaded ? (
+      {tab === 'monthly' ? <MonthlyAward /> : failed && !loaded ? (
         <section className="card"><LoadError what="rewards" onRetry={load} /></section>
       ) : (
         <>

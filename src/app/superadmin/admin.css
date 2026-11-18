@@ -1725,3 +1725,27 @@
 .admin-root .ar-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .admin-root .ar-h { margin: 20px 0 8px; font-size: 15px; }
 .admin-root .ar-more { margin-top: 8px; }
+
+/* Rewards → Monthly bonus (MonthlyAward.tsx) */
+.admin-root .ma-tabs { margin-bottom: 16px; }
+.admin-root .ma-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.admin-root .ma-facts dt { font-size: 13px; color: var(--text2); }
+.admin-root .ma-facts dd { margin: 4px 0 0; font-weight: 700; }
+.admin-root .ma-progress { display: flex; align-items: center; gap: 10px; }
+.admin-root .ma-count { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 56px; }
+.admin-root .ma-bar { flex: 1; min-width: 80px; max-width: 220px; height: 8px; border-radius: 999px; background: var(--surface3); overflow: hidden; }
+.admin-root .ma-bar i { display: block; height: 100%; background: var(--green); border-radius: inherit; }
+.admin-root .ma-winner { padding: 16px 0; border-top: 1px solid var(--border); }
+.admin-root .ma-winner:first-of-type { border-top: 0; padding-top: 0; }
+.admin-root .ma-winner-hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.admin-root .ma-note { margin: 8px 0 0; font-size: 14px; }
+.admin-root .ma-pics { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; margin-top: 12px; max-width: 640px; }
+.admin-root .ma-pic { display: grid; gap: 6px; text-decoration: none; color: var(--green); font-weight: 600; font-size: 14px; }
+.admin-root .ma-pic img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); display: block; }
+.admin-root .ma-actions { margin-top: 12px; }
+.admin-root .ma-on { margin-bottom: 12px; }
+@media (max-width: 720px) {
+  .admin-root .ma-facts { grid-template-columns: 1fr 1fr; }
+  .admin-root .ma-pics { grid-template-columns: 1fr; }
+  .admin-root .ma-winner-hd { flex-direction: column; }
+}
