@@ -23,16 +23,21 @@ export type ArtData = {
   signature: string | null
 }
 
-const ASSETS = join(process.cwd(), 'assets')
+/** Fonts and the built-in signature. Under src/ because the deploy ships src (not a top-level assets folder). */
+export const ART_ASSETS = join(process.cwd(), 'src', 'assets', 'award')
+const FONTS: [string, string][] = [
+  ['PlayfairDisplay.ttf', 'Playfair Display'], ['PlayfairDisplay-Italic.ttf', 'Playfair Display'],
+  ['Poppins-Regular.ttf', 'Poppins'], ['Poppins-Medium.ttf', 'Poppins'], ['Poppins-SemiBold.ttf', 'Poppins'], ['Poppins-Bold.ttf', 'Poppins'],
+]
 let fontsReady = false
-function registerFonts() {
-  if (fontsReady) return
-  const f = (file: string, family: string) => GlobalFonts.registerFromPath(join(ASSETS, 'fonts', file), family)
-  f('PlayfairDisplay.ttf', 'Playfair Display')
-  f('PlayfairDisplay-Italic.ttf', 'Playfair Display')
-  for (const w of ['Regular', 'Medium', 'SemiBold', 'Bold']) f(`Poppins-${w}.ttf`, 'Poppins')
-  fontsReady = true
+/** Registers the fonts once. Returns the files that failed to load (they would silently fall back to plain fonts). */
+export function registerArtFonts(): string[] {
+  const failed = FONTS.filter(([file, family]) => !GlobalFonts.registerFromPath(join(ART_ASSETS, 'fonts', file), family)).map(([file]) => file)
+  if (failed.length) console.error('[award-art] fonts missing', failed.join(', '))
+  fontsReady = failed.length === 0
+  return failed
 }
+function registerFonts() { if (!fontsReady) registerArtFonts() }
 
 /** Loads a picture from a PNG/JPEG/WebP data URL only. Anything else (a path, a web address, SVG) is never handed to
  *  loadImage, which would read files or fetch URLs. */
@@ -219,7 +224,7 @@ export async function renderFlyer(d: ArtData): Promise<Buffer> {
 
 export async function renderCertificate(d: ArtData): Promise<Buffer> {
   registerFonts()
-  const sig = (await image(d.signature)) ?? (await loadImage(join(ASSETS, 'award-signature.png')))
+  const sig = (await image(d.signature)) ?? (await loadImage(join(ART_ASSETS, 'signature.png')))
   const c = createCanvas(2246, 1588)
   const ctx = c.getContext('2d'); ctx.scale(2, 2)
   const W = 1123, H = 794, CX = 561.5, GD = '#C9971C', DK = '#0A3B2C'

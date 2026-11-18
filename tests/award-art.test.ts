@@ -33,11 +33,18 @@ test('certificate is a 2246×1588 JPEG', async () => {
 
 test('only data-URL pictures are loaded, never a path or web address', async () => {
   const { artImage } = await import('../src/lib/award-art')
-  assert.equal(await artImage(join(process.cwd(), 'assets', 'award-signature.png')), null)
+  assert.equal(await artImage(join(process.cwd(), 'src', 'assets', 'award', 'signature.png')), null)
   assert.equal(await artImage('https://example.com/a.png'), null)
   assert.equal(await artImage('data:image/svg+xml;base64,PHN2Zy8+'), null)
-  const png = readFileSync(join(process.cwd(), 'assets', 'award-signature.png')).toString('base64')
+  const png = readFileSync(join(process.cwd(), 'src', 'assets', 'award', 'signature.png')).toString('base64')
   assert.ok(await artImage(`data:image/png;base64,${png}`))
+})
+
+test('the fonts and signature live under src/ (the release ships src) and every font loads', async () => {
+  const { ART_ASSETS, registerArtFonts } = await import('../src/lib/award-art')
+  assert.ok(ART_ASSETS.startsWith(join(process.cwd(), 'src')), ART_ASSETS)
+  assert.ok(readFileSync(join(ART_ASSETS, 'signature.png')).length > 0)
+  assert.deepEqual(registerArtFonts(), [])
 })
 
 test('the picture and certificate say "started saving", matching the app and the email', async () => {
