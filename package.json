@@ -11,6 +11,7 @@
     "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"
   },
   "dependencies": {
+    "@napi-rs/canvas": "1.1.0",
     "@prisma/client": "^5.22.0",
     "@types/better-sqlite3": "^7.6.13",
     "@types/nodemailer": "^8.0.0",
