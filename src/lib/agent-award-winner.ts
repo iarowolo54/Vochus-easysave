@@ -4,7 +4,7 @@ import { Prisma, type PrismaClient } from '@prisma/client'
 import { logAudit } from '@/lib/audit'
 import { notifications, notify } from '@/lib/notifications'
 import { sendMail } from '@/lib/mail'
-import { winnerEmail, WINNER_PICTURE_CID } from '@/lib/agent-award-email'
+import { noWinnerEmail, winnerEmail, WINNER_PICTURE_CID } from '@/lib/agent-award-email'
 import { renderCertificate, renderFlyer, type ArtData } from '@/lib/award-art'
 import { getAwardSettings } from '@/lib/agent-award'
 import { periodOf, periodRange, pickWinner, previousPeriod } from '@/lib/agent-award-rules'
@@ -45,9 +45,11 @@ export type EmailWinnerResult = 'sent' | 'no-verified-email' | 'not-production' 
 export async function emailWinner(client: PrismaClient, period: string, now = new Date()): Promise<EmailWinnerResult> {
   const w = await client.monthlyWinner.findUnique({
     where: { period },
-    select: { customersCounted: true, flyerJpg: true, certificateJpg: true, agent: { select: { name: true, email: true, emailVerified: true } } },
+    select: { agentId: true, customersCounted: true, flyerJpg: true, certificateJpg: true, agent: { select: { name: true, email: true, emailVerified: true } } },
   })
   if (!w) throw new Error(`No Agent of the Month for ${period}`)
+  // The only money is the monthly bonus they earned that same month (Agent of the Month itself pays nothing).
+  const bonus = await client.agentMonthlyAward.findUnique({ where: { agentId_period: { agentId: w.agentId, period } }, select: { amount: true } })
   const note = async (emailNote: string | null, emailedAt: Date | null) => client.monthlyWinner.update({ where: { period }, data: { emailNote, emailedAt } })
   if (!w.flyerJpg || !w.certificateJpg) { await note('The pictures aren’t ready yet', null); return 'no-pictures' }
   if (!w.agent.email || !w.agent.emailVerified) { await note('The agent has no confirmed email', null); return 'no-verified-email' }
@@ -56,7 +58,7 @@ export async function emailWinner(client: PrismaClient, period: string, now = ne
   try {
     await sendMail({
       to: w.agent.email,
-      ...winnerEmail({ name: w.agent.name, period, count: w.customersCounted }),
+      ...winnerEmail({ name: w.agent.name, period, count: w.customersCounted, bonusCredited: bonus?.amount ?? null }),
       attachments: [
         { filename: winnerFileName('flyer', w.agent.name, period), content: Buffer.from(w.flyerJpg), contentType: 'image/jpeg', cid: WINNER_PICTURE_CID },
         { filename: winnerFileName('certificate', w.agent.name, period), content: Buffer.from(w.certificateJpg), contentType: 'image/jpeg' },
@@ -85,7 +87,10 @@ export async function settleMonthEnd(client: PrismaClient, now = new Date()): Pr
   const byAgent = new Map<string, Date[]>()
   for (const s of savers) if (s.firstSavedAgentId && s.firstSavedAt) byAgent.set(s.firstSavedAgentId, [...(byAgent.get(s.firstSavedAgentId) ?? []), s.firstSavedAt])
   const pick = pickWinner([...byAgent].map(([agentId, firstSavedAt]) => ({ agentId, firstSavedAt })), settings.winnerMin)
-  if (!pick) return { period, winner: null }
+  if (!pick) {
+    await announceNoWinner(client, period, settings.winnerMin)
+    return { period, winner: null }
+  }
   try {
     await client.$transaction(async tx => {
       // notify: agentOfTheMonth
@@ -100,4 +105,42 @@ export async function settleMonthEnd(client: PrismaClient, now = new Date()): Pr
   try { await renderWinnerArt(client, period, now) } catch (err) { console.error('[agent-award] winner pictures failed', err instanceof Error ? err.message : 'unknown') }
   await emailWinner(client, period, now)
   return { period, winner: pick.agentId }
+}
+
+// ── No Agent of the Month ──────────────────────────────────────────────────────────────────────────────────────────
+
+type AgentContact = { id: string; name: string; email: string | null; emailVerified: boolean; status: string }
+
+/** Who hears that nobody won: active agents with an email they have confirmed. */
+export function noWinnerRecipients<A extends AgentContact>(agents: A[]): (A & { email: string })[] {
+  return agents.filter((a): a is A & { email: string } => a.status === 'Active' && a.emailVerified && !!a.email)
+}
+
+/** Marks a month's "no winner" news as sent, so the daily job tells agents once. */
+export const noWinnerKey = (period: string) => `agentAward:noWinner:${period}`
+
+/** Once per month with no Agent of the Month: emails every active agent. Best-effort per agent. */
+export async function announceNoWinner(client: PrismaClient, period: string, winnerMin: number): Promise<{ sent: number; failed: number } | null> {
+  try {
+    await client.platformSetting.create({ data: { key: noWinnerKey(period), value: new Date().toISOString() } })
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return null // already told
+    throw e
+  }
+  const agents = noWinnerRecipients(await client.agent.findMany({ select: { id: true, name: true, email: true, emailVerified: true, status: true } }))
+  let sent = 0, failed = 0
+  // sendMail has no environment gate of its own.
+  if (process.env.NODE_ENV === 'production') {
+    for (const a of agents) {
+      try {
+        await sendMail({ to: a.email, ...noWinnerEmail({ name: a.name, period, winnerMin }) })
+        sent++
+      } catch (err) {
+        failed++
+        console.error('[agent-award] no-winner email failed', err instanceof Error ? err.message : 'unknown')
+      }
+    }
+  }
+  logAudit({ action: 'agent_of_the_month_none', entity: 'MonthlyWinner', entityId: period, actorType: 'system', actorName: 'Monthly award', details: `No Agent of the Month for ${period} (minimum ${winnerMin}). Emailed ${sent} of ${agents.length} agents${failed ? `, ${failed} failed` : ''}.` })
+  return { sent, failed }
 }
