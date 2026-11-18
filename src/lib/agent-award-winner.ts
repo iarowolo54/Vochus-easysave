@@ -49,10 +49,10 @@ export async function emailWinner(client: PrismaClient, period: string, now = ne
   })
   if (!w) throw new Error(`No Agent of the Month for ${period}`)
   const note = async (emailNote: string | null, emailedAt: Date | null) => client.monthlyWinner.update({ where: { period }, data: { emailNote, emailedAt } })
-  if (!w.flyerJpg || !w.certificateJpg) { await note('Not emailed: the pictures aren\'t ready', null); return 'no-pictures' }
-  if (!w.agent.email || !w.agent.emailVerified) { await note('Not emailed: the agent has no confirmed email', null); return 'no-verified-email' }
+  if (!w.flyerJpg || !w.certificateJpg) { await note('The pictures aren’t ready yet', null); return 'no-pictures' }
+  if (!w.agent.email || !w.agent.emailVerified) { await note('The agent has no confirmed email', null); return 'no-verified-email' }
   // sendMail has no environment gate of its own.
-  if (process.env.NODE_ENV !== 'production') { await note('Not emailed: test system', null); return 'not-production' }
+  if (process.env.NODE_ENV !== 'production') { await note('Emails aren’t sent from the test system', null); return 'not-production' }
   try {
     await sendMail({
       to: w.agent.email,
@@ -66,7 +66,7 @@ export async function emailWinner(client: PrismaClient, period: string, now = ne
     return 'sent'
   } catch (err) {
     console.error('[agent-award] winner email failed', err instanceof Error ? err.message : 'unknown')
-    await note('Not emailed: sending failed, try Email again', null)
+    await note('Sending failed. Try Email again.', null)
     return 'failed'
   }
 }
