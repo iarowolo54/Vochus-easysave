@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer'
 
-export type MailAttachment = { filename: string; content: Buffer; contentType: string }
+/** With a `cid`, the file also shows inside the email where its HTML says `src="cid:<cid>"`. */
+export type MailAttachment = { filename: string; content: Buffer; contentType: string; cid?: string }
 
 export async function sendMail({ to, subject, html, attachments }: { to: string; subject: string; html: string; attachments?: MailAttachment[] }) {
   const transporter = nodemailer.createTransport({

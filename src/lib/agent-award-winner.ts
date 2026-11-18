@@ -4,7 +4,7 @@ import { Prisma, type PrismaClient } from '@prisma/client'
 import { logAudit } from '@/lib/audit'
 import { notifications, notify } from '@/lib/notifications'
 import { sendMail } from '@/lib/mail'
-import { winnerEmail } from '@/lib/agent-award-email'
+import { winnerEmail, WINNER_PICTURE_CID } from '@/lib/agent-award-email'
 import { renderCertificate, renderFlyer, type ArtData } from '@/lib/award-art'
 import { getAwardSettings } from '@/lib/agent-award'
 import { periodOf, periodRange, pickWinner, previousPeriod } from '@/lib/agent-award-rules'
@@ -58,7 +58,7 @@ export async function emailWinner(client: PrismaClient, period: string, now = ne
       to: w.agent.email,
       ...winnerEmail({ name: w.agent.name, period, count: w.customersCounted }),
       attachments: [
-        { filename: winnerFileName('flyer', w.agent.name, period), content: Buffer.from(w.flyerJpg), contentType: 'image/jpeg' },
+        { filename: winnerFileName('flyer', w.agent.name, period), content: Buffer.from(w.flyerJpg), contentType: 'image/jpeg', cid: WINNER_PICTURE_CID },
         { filename: winnerFileName('certificate', w.agent.name, period), content: Buffer.from(w.certificateJpg), contentType: 'image/jpeg' },
       ],
     })

@@ -16,6 +16,8 @@ export type EmailContent = {
   statusLabel: string
   heading: string
   intro?: string
+  /** A picture under the intro, centred. Only for a celebration; `src` may be `cid:` for an attached file. */
+  image?: { src: string; alt: string; width: number; height: number }
   amount?: string
   amountLabel?: string
   banner?: boolean
@@ -117,6 +119,16 @@ export function renderEmail(c: EmailContent): string {
 
   const intro = c.intro
     ? `<p class="body" style="margin:12px 0 0;font-family:${FONT};font-size:16px;line-height:26px;color:${BODY}">${e(c.intro)}</p>`
+    : ''
+
+  const image = c.image
+    ? section(
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center">` +
+          `<img src="${e(c.image.src)}" alt="${e(c.image.alt)}" width="${c.image.width}" height="${c.image.height}" ` +
+          `style="display:block;border:0;width:100%;max-width:${c.image.width}px;height:auto;border-radius:14px">` +
+          `</td></tr></table>`,
+        26,
+      )
     : ''
 
   const plainAmount = c.amount && !c.banner
@@ -246,7 +258,7 @@ export function renderEmail(c: EmailContent): string {
           status + `<h1 class="h1 ink" style="margin:0;font-family:${FONT};font-size:30px;line-height:37px;font-weight:700;letter-spacing:-0.3px;color:${INK}">${e(c.heading)}</h1>` + intro,
           36,
         ) +
-        plainAmount + banner + code + reason + nextStep + button + list + details + tips + note,
+        image + plainAmount + banner + code + reason + nextStep + button + list + details + tips + note,
     ) +
     `</td></tr>` +
     `<tr><td class="muted foot" align="center" style="padding:22px 24px 0;font-family:${FONT};font-size:13px;line-height:20px;color:${FOOT}">${footerHelp(c)}Vochus Easy Save &middot; Zipwaves Technologies Limited</td></tr>` +
