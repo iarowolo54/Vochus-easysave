@@ -39,3 +39,13 @@ test('only data-URL pictures are loaded, never a path or web address', async () 
   const png = readFileSync(join(process.cwd(), 'assets', 'award-signature.png')).toString('base64')
   assert.ok(await artImage(`data:image/png;base64,${png}`))
 })
+
+test('the picture and certificate say "started saving", matching the app and the email', async () => {
+  const { flyerStatLines, certificateSentence } = await import('../src/lib/award-art')
+  const lines = flyerStatLines('2026-10', 'Easy Save')
+  assert.equal(lines[0], 'Customers started saving')
+  assert.ok(!lines.join(' ').includes('registered'))
+  const sentence = certificateSentence(20, '2026-10', 'Easy Save').map(s => s.t).join('')
+  assert.match(sentence, /with 20 customers who started saving, the most of any agent/)
+  assert.ok(!/registered|registration/.test(sentence))
+})

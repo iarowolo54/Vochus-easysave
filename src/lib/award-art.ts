@@ -94,6 +94,20 @@ function drawRich(ctx: Ctx, segs: { t: string; b: boolean }[], cx: number, y0: n
 }
 function initials(name: string) { return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') }
 
+/** The flyer's stat card text beside the big number. Says "started saving", which is what the count is. */
+export function flyerStatLines(period: string, network: string): [string, string, string] {
+  return ['Customers started saving', 'in ' + monthLabel(period) + ', the most of any', 'agent in the ' + network + ' network']
+}
+
+/** The certificate's citation, in plain and bold pieces. */
+export function certificateSentence(count: number, period: string, network: string): { t: string; b: boolean }[] {
+  return [
+    { t: 'For outstanding performance as ', b: false }, { t: 'Agent of the Month, ' + monthLabel(period), b: true },
+    { t: ', with ', b: false }, { t: count + ' customers', b: true },
+    { t: ' who started saving, the most of any agent in the ' + network + ' network.', b: false },
+  ]
+}
+
 export async function renderFlyer(d: ArtData): Promise<Buffer> {
   registerFonts()
   const photo = await image(d.photo)
@@ -146,13 +160,13 @@ export async function renderFlyer(d: ArtData): Promise<Buffer> {
   // stat card
   rr(ctx, 65, 926, 950, 194, 28); ctx.fillStyle = 'rgba(6,38,28,0.72)'; ctx.fill(); ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke()
   ctx.font = '900 150px ' + SERIF; const nTxt = String(d.count), nW = ctx.measureText(nTxt).width
-  ctx.font = '700 38px ' + SANS; const l1W = ctx.measureText('Customers registered').width
-  const l2 = 'in ' + monthLabel(d.period) + ', the most by any', l3 = 'agent in the ' + net + ' network'
+  const [l1, l2, l3] = flyerStatLines(d.period, net)
+  ctx.font = '700 38px ' + SANS; const l1W = ctx.measureText(l1).width
   ctx.font = '500 24px ' + SANS; const tW = Math.max(l1W, ctx.measureText(l2).width, ctx.measureText(l3).width)
   let sx = 540 - (nW + 36 + tW) / 2
   ctx.fillStyle = GOLD; ctx.font = '900 150px ' + SERIF; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(nTxt, sx, 1026)
   sx += nW + 36
-  ctx.fillStyle = CREAM; ctx.font = '700 38px ' + SANS; ctx.fillText('Customers registered', sx, 988)
+  ctx.fillStyle = CREAM; ctx.font = '700 38px ' + SANS; ctx.fillText(l1, sx, 988)
   ctx.font = '500 24px ' + SANS; ctx.fillText(l2, sx, 1031); ctx.fillText(l3, sx, 1062)
   // message
   ctx.font = '500 27px ' + SANS; ctx.fillStyle = CREAM; ctx.textAlign = 'center'
@@ -187,11 +201,7 @@ export async function renderCertificate(d: ArtData): Promise<Buffer> {
   ctx.fillStyle = DK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.name, CX, 385, 900)
   ctx.fillStyle = GD; ctx.fillRect(CX - 280, 430, 560, 2)
   ctx.fillStyle = '#8A6400'; ctx.font = '600 18px ' + SANS; spaced(ctx, ('AGENT ID: ' + d.agentCode + '  ·  ' + d.location).toUpperCase(), CX, 457, 3, 'center')
-  drawRich(ctx, [
-    { t: 'For outstanding performance as ', b: false }, { t: 'Agent of the Month, ' + monthLabel(d.period), b: true },
-    { t: ', having registered ', b: false }, { t: d.count + ' customers', b: true },
-    { t: ', the highest customer registration of any agent in the ' + net + ' network.', b: false },
-  ], CX, 504, 820, 32.5, 21, '#14201B')
+  drawRich(ctx, certificateSentence(d.count, d.period, net), CX, 504, 820, 32.5, 21, '#14201B')
   // signature block (left)
   ctx.fillStyle = DK; ctx.fillRect(90, 662, 260, 2)
   ctx.font = '600 16px ' + SANS; spaced(ctx, d.signatory.toUpperCase(), 220, 683, 2, 'center')
