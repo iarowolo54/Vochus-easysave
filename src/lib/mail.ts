@@ -1,6 +1,8 @@
 import nodemailer from 'nodemailer'
 
-export async function sendMail({ to, subject, html }: { to: string; subject: string; html: string }) {
+export type MailAttachment = { filename: string; content: Buffer; contentType: string }
+
+export async function sendMail({ to, subject, html, attachments }: { to: string; subject: string; html: string; attachments?: MailAttachment[] }) {
   const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: parseInt(process.env.SMTP_PORT ?? '587'),
@@ -16,5 +18,6 @@ export async function sendMail({ to, subject, html }: { to: string; subject: str
     to,
     subject,
     html,
+    ...(attachments?.length ? { attachments } : {}),
   })
 }
