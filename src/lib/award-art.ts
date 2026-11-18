@@ -34,15 +34,18 @@ function registerFonts() {
   fontsReady = true
 }
 
-async function image(src: string | null): Promise<Image | null> {
-  if (!src) return null
+/** Loads a picture from a PNG/JPEG/WebP data URL only. Anything else (a path, a web address, SVG) is never handed to
+ *  loadImage, which would read files or fetch URLs. */
+export async function artImage(src: string | null): Promise<Image | null> {
+  const m = src ? /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(src) : null
+  if (!m) return null
   try {
-    const m = /^data:image\/[a-z+]+;base64,(.+)$/i.exec(src)
-    return await loadImage(m ? Buffer.from(m[1], 'base64') : src)
+    return await loadImage(Buffer.from(m[2], 'base64'))
   } catch {
     return null
   }
 }
+const image = artImage
 
 type Ctx = SKRSContext2D
 const GOLD = '#F5C542', CREAM = '#FFF8E7'

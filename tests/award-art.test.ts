@@ -3,6 +3,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadImage } from '@napi-rs/canvas'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { renderFlyer, renderCertificate, type ArtData } from '../src/lib/award-art'
 
 const data: ArtData = {
@@ -27,4 +29,13 @@ test('certificate is a 2246×1588 JPEG', async () => {
   const img = await loadImage(buf)
   assert.equal(img.width, 2246)
   assert.equal(img.height, 1588)
+})
+
+test('only data-URL pictures are loaded, never a path or web address', async () => {
+  const { artImage } = await import('../src/lib/award-art')
+  assert.equal(await artImage(join(process.cwd(), 'assets', 'award-signature.png')), null)
+  assert.equal(await artImage('https://example.com/a.png'), null)
+  assert.equal(await artImage('data:image/svg+xml;base64,PHN2Zy8+'), null)
+  const png = readFileSync(join(process.cwd(), 'assets', 'award-signature.png')).toString('base64')
+  assert.ok(await artImage(`data:image/png;base64,${png}`))
 })
