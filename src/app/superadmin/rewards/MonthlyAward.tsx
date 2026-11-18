@@ -129,8 +129,8 @@ export default function MonthlyAward() {
       <section className="card am-section" aria-labelledby="ma-set-h">
         <div className="card-hd">
           <div>
-            <h3 id="ma-set-h">Monthly bonus</h3>
-            <p className="am-card-sub">An agent is paid once a month when this many of their customers make their first saving. Savings the agent pays in don’t count.</p>
+            <h3 id="ma-set-h">Settings</h3>
+            <p className="am-card-sub">A bonus for every agent who reaches the target, and one Agent of the Month. Only customers’ own first savings count, not ones the agent pays in.</p>
           </div>
           <button type="button" className="btn btn-sm btn-outline" onClick={openEdit} disabled={!data}>Edit</button>
         </div>
@@ -238,7 +238,7 @@ export default function MonthlyAward() {
       {failed && data && <p className="a-alert a-alert-a am-refresh-err" role="status">We couldn’t refresh the monthly bonus. <button type="button" className="card-link" onClick={load}>Try again</button></p>}
 
       {form && (
-        <Modal icon="gift" title="Monthly bonus" sub="Changes apply from now. Bonuses already paid don’t change." error={formErr || undefined}
+        <Modal icon="gift" title="Bonus and Agent of the Month" sub="Changes apply from now. Bonuses already paid don’t change." error={formErr || undefined}
           onClose={() => setForm(null)} busy={saving}
           footer={<>
             <button type="button" className="btn btn-outline" onClick={() => setForm(null)} disabled={saving}>Cancel</button>
