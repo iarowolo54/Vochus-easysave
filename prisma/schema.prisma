@@ -65,6 +65,8 @@ model Agent {
   /// Set when this agent was converted from a customer (AgentUpgradeRequest). That customer record is closed and kept as history.
   fromCustomerId      String?                @unique
   upgradeRequests     AgentUpgradeRequest[]
+  monthlyAwards       AgentMonthlyAward[]
+  monthlyWins         MonthlyWinner[]
 }
 
 model AgentDocument {
@@ -153,6 +155,11 @@ model Customer {
   convertedToAgentId  String?                @unique
   convertedAt         DateTime?
   upgradeRequests     AgentUpgradeRequest[]
+  /// First saving the customer made themselves (agent-paid savings don't count) and the agent they had then — counts toward the monthly award (src/lib/agent-award.ts). Write-once.
+  firstSavedAt        DateTime?
+  firstSavedAgentId   String?
+
+  @@index([firstSavedAgentId, firstSavedAt])
 }
 
 /// An agent's request to turn one of their online customers into an agent (src/lib/agent-upgrade.ts).
@@ -1096,4 +1103,33 @@ model SupportMessage {
   @@index([threadId, createdAt])
   @@index([threadId, sender, readByAdmin])
   @@index([threadId, sender, readByParty])
+}
+
+/// Monthly target bonus paid to an agent (src/lib/agent-award.ts). One per agent per Lagos month; the unique key stops a double pay.
+model AgentMonthlyAward {
+  id               String   @id @default(cuid())
+  agentId          String
+  agent            Agent    @relation(fields: [agentId], references: [id])
+  period           String // 'YYYY-MM', Africa/Lagos
+  customersCounted Int
+  requiredSnapshot Int
+  amount           Float
+  createdAt        DateTime @default(now())
+
+  @@unique([agentId, period])
+  @@index([createdAt])
+}
+
+/// Agent of the Month. The flyer and certificate JPGs are kept here; never select them into a list.
+model MonthlyWinner {
+  period           String    @id // 'YYYY-MM', Africa/Lagos
+  agentId          String
+  agent            Agent     @relation(fields: [agentId], references: [id])
+  customersCounted Int
+  flyerJpg         Bytes?
+  certificateJpg   Bytes?
+  emailedAt        DateTime?
+  emailNote        String?
+  generatedAt      DateTime  @default(now())
+  regeneratedCount Int       @default(0)
 }
