@@ -108,6 +108,38 @@ export function certificateSentence(count: number, period: string, network: stri
   ]
 }
 
+/** Measures text at a font size (in the real drawing: the canvas with that font set). */
+export type Measure = (text: string, size: number) => number
+
+/**
+ * Fits a name in its space. Full size on one line while it fits down to `minOneLine`; a longer name goes onto two
+ * lines split where they're most even, at up to `maxTwoLine`; only a name that can't wrap shrinks further, to `min`.
+ */
+export function fitName(name: string, measure: Measure, o: { maxWidth: number; max: number; minOneLine: number; maxTwoLine: number; min: number }): { lines: string[]; size: number } {
+  for (let size = o.max; size >= o.minOneLine; size -= 2) if (measure(name, size) <= o.maxWidth) return { lines: [name], size }
+  const words = name.split(/\s+/).filter(Boolean)
+  if (words.length >= 2) {
+    let best: string[] = []
+    let bestW = Infinity
+    for (let i = 1; i < words.length; i++) {
+      const pair = [words.slice(0, i).join(' '), words.slice(i).join(' ')]
+      const w = Math.max(measure(pair[0], 1), measure(pair[1], 1))
+      if (w < bestW) { bestW = w; best = pair }
+    }
+    for (let size = o.maxTwoLine; size >= o.min; size -= 2) if (best.every(l => measure(l, size) <= o.maxWidth)) return { lines: best, size }
+  }
+  for (let size = o.minOneLine; size >= o.min; size -= 2) if (measure(name, size) <= o.maxWidth) return { lines: [name], size }
+  return { lines: [name], size: o.min }
+}
+
+/** Fits one line of small text: shrinks to `min`, then cuts it with "…". */
+export function fitText(text: string, measure: Measure, o: { maxWidth: number; max: number; min: number }): { text: string; size: number } {
+  for (let size = o.max; size >= o.min; size -= 1) if (measure(text, size) <= o.maxWidth) return { text, size }
+  let t = text
+  while (t.length > 1 && measure(t.trimEnd() + '…', o.min) > o.maxWidth) t = t.slice(0, -1)
+  return { text: t.trimEnd() + '…', size: o.min }
+}
+
 export async function renderFlyer(d: ArtData): Promise<Buffer> {
   registerFonts()
   const photo = await image(d.photo)
@@ -147,16 +179,22 @@ export async function renderFlyer(d: ArtData): Promise<Buffer> {
   ctx.beginPath(); ctx.arc(654, 666, 52, 0, 7); ctx.fillStyle = '#0A3B2C'; ctx.fill()
   ctx.beginPath(); ctx.arc(654, 666, 46, 0, 7); ctx.fillStyle = GOLD; ctx.fill(); star(ctx, 654, 666, 48, '#0A3B2C')
   // name
-  let fs = 78; ctx.font = '800 ' + fs + 'px ' + SERIF; while (ctx.measureText(d.name).width > 900 && fs > 40) { fs -= 2; ctx.font = '800 ' + fs + 'px ' + SERIF }
-  ctx.fillStyle = CREAM; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.name, 540, 787, 960)
+  // Name: one line, or two for a long name (they sit between the photo badge and the chips).
+  const nameFit = fitName(d.name, (t, sz) => { ctx.font = '800 ' + sz + 'px ' + SERIF; return ctx.measureText(t).width }, { maxWidth: 900, max: 78, minOneLine: 56, maxTwoLine: 46, min: 30 })
+  ctx.font = '800 ' + nameFit.size + 'px ' + SERIF; ctx.fillStyle = CREAM; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  const nameLh = nameFit.size * 1.08
+  const nameY = nameFit.lines.length > 1 ? 778 : 787 // two lines sit a little higher, clear of the chips
+  nameFit.lines.forEach((ln, i) => ctx.fillText(ln, 540, nameY + (i - (nameFit.lines.length - 1) / 2) * nameLh, 960))
   // chips
   ctx.font = '700 24px ' + SANS; const w1 = spacedWidth(ctx, d.agentCode, 2) + 56
-  const locT = d.location.toUpperCase(); ctx.font = '600 24px ' + SANS; const w2 = spacedWidth(ctx, locT, 2) + 60
+  // Location chip: shrinks, then is cut with "…", so both chips stay inside 900px.
+  const loc = fitText(d.location.toUpperCase(), (t, sz) => { ctx.font = '600 ' + sz + 'px ' + SANS; return spacedWidth(ctx, t, 2) }, { maxWidth: 900 - w1 - 16 - 60, max: 24, min: 18 })
+  const locT = loc.text; ctx.font = '600 ' + loc.size + 'px ' + SANS; const w2 = spacedWidth(ctx, locT, 2) + 60
   const x0 = 540 - (w1 + 16 + w2) / 2
   rr(ctx, x0, 842, w1, 60, 30); ctx.fillStyle = GOLD; ctx.fill()
   ctx.fillStyle = '#06261C'; ctx.font = '700 24px ' + SANS; spaced(ctx, d.agentCode, x0 + w1 / 2, 872, 2, 'center')
   rr(ctx, x0 + w1 + 17, 843, w2 - 2, 58, 29); ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke()
-  ctx.fillStyle = CREAM; ctx.font = '600 24px ' + SANS; spaced(ctx, locT, x0 + w1 + 16 + w2 / 2, 872, 2, 'center')
+  ctx.fillStyle = CREAM; ctx.font = '600 ' + loc.size + 'px ' + SANS; spaced(ctx, locT, x0 + w1 + 16 + w2 / 2, 872, 2, 'center')
   // stat card
   rr(ctx, 65, 926, 950, 194, 28); ctx.fillStyle = 'rgba(6,38,28,0.72)'; ctx.fill(); ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke()
   ctx.font = '900 150px ' + SERIF; const nTxt = String(d.count), nW = ctx.measureText(nTxt).width
@@ -197,10 +235,15 @@ export async function renderCertificate(d: ArtData): Promise<Buffer> {
   ctx.fillStyle = GD; ctx.fillRect(398.5, 267, 90, 2); ctx.fillRect(CX + 163 - 90, 267, 90, 2)
   star(ctx, 398.5 + 90 + 14 + 13, 268, 26, GD); star(ctx, CX, 268, 38, GD); star(ctx, CX + 163 - 90 - 14 - 13, 268, 26, GD)
   ctx.fillStyle = '#2B4A3F'; ctx.font = '500 17px ' + SANS; spaced(ctx, 'THIS STAR ACHIEVER AWARD IS PROUDLY PRESENTED TO', CX, 318, 3, 'center')
-  let fs = 78; ctx.font = 'italic 400 ' + fs + 'px ' + SERIF; while (ctx.measureText(d.name).width > 780 && fs > 40) { fs -= 2; ctx.font = 'italic 400 ' + fs + 'px ' + SERIF }
-  ctx.fillStyle = DK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.name, CX, 385, 900)
+  // Name: one line, or two for a long name (between the "presented to" line and the gold rule).
+  const nameFit = fitName(d.name, (t, sz) => { ctx.font = 'italic 400 ' + sz + 'px ' + SERIF; return ctx.measureText(t).width }, { maxWidth: 780, max: 78, minOneLine: 54, maxTwoLine: 36, min: 26 })
+  ctx.font = 'italic 400 ' + nameFit.size + 'px ' + SERIF; ctx.fillStyle = DK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  const nameLh = nameFit.size * 1.05
+  const nameY = nameFit.lines.length > 1 ? 374 : 385 // two lines sit a little higher, clear of the gold rule
+  nameFit.lines.forEach((ln, i) => ctx.fillText(ln, CX, nameY + (i - (nameFit.lines.length - 1) / 2) * nameLh, 900))
   ctx.fillStyle = GD; ctx.fillRect(CX - 280, 430, 560, 2)
-  ctx.fillStyle = '#8A6400'; ctx.font = '600 18px ' + SANS; spaced(ctx, ('AGENT ID: ' + d.agentCode + '  ·  ' + d.location).toUpperCase(), CX, 457, 3, 'center')
+  const idLine = fitText(('AGENT ID: ' + d.agentCode + '  ·  ' + d.location).toUpperCase(), (t, sz) => { ctx.font = '600 ' + sz + 'px ' + SANS; return spacedWidth(ctx, t, 3) }, { maxWidth: 900, max: 18, min: 14 })
+  ctx.fillStyle = '#8A6400'; ctx.font = '600 ' + idLine.size + 'px ' + SANS; spaced(ctx, idLine.text, CX, 457, 3, 'center')
   drawRich(ctx, certificateSentence(d.count, d.period, net), CX, 504, 820, 32.5, 21, '#14201B')
   // signature block (left)
   ctx.fillStyle = DK; ctx.fillRect(90, 662, 260, 2)
