@@ -66,7 +66,7 @@ export const notifications = {
     return [{
       recipient: agent(f.agentId), kind: 'agent_of_the_month', title: `You're Agent of the Month for ${monthLabel(f.period)}`,
       body: `${f.count} of your customers started saving, the most of any agent. Well done!`,
-      href: '/dashboard', dedupeKey: `agent-of-month:${f.period}`,
+      href: '/dashboard#agent-of-the-month', dedupeKey: `agent-of-month:${f.period}`,
     }]
   },
 

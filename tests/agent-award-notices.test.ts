@@ -22,6 +22,7 @@ test('Agent of the Month notice is keyed on the month', () => {
   const [e] = notifications.agentOfTheMonth({ agentId: 'g1', period: '2026-10', count: 20 })
   assert.match(e.title, /October 2026/)
   assert.equal(e.dedupeKey, 'agent-of-month:2026-10')
+  assert.equal(e.href, '/dashboard#agent-of-the-month')
 })
 
 test('the safety net rebuilds both with the live keys', () => {

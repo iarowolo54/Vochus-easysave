@@ -2781,3 +2781,16 @@ button.ui-cal-day:disabled:active { transform: none; }
 .photo-remind-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.75); }
 .photo-remind-list .ui-btn { flex: none; min-height: 44px; }
 .photo-remind-who { display: grid; gap: 4px; min-width: 0; justify-items: start; }
+
+/* Agent home: Agent of the Month card (dashboard/page.tsx) */
+.ag-aotm { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--ui-s4); align-items: center; margin-bottom: var(--ui-s5); scroll-margin-top: 80px; }
+.ag-aotm:not(:has(.ag-aotm-pic)) { grid-template-columns: minmax(0, 1fr); }
+.ag-aotm-pic { width: 100%; height: auto; border-radius: var(--ui-r-sm, 8px); display: block; }
+.ag-aotm-kicker { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--ui-brand-ink); text-transform: uppercase; letter-spacing: .5px; }
+.ag-aotm-title { margin: 0 0 4px; font-size: var(--ui-fs-md, 18px); }
+.ag-aotm-actions { display: flex; gap: var(--ui-s2, 8px); flex-wrap: wrap; margin-top: var(--ui-s3); }
+.ag-aotm-actions .ui-btn { flex: 1 1 140px; }
+@media (max-width: 520px) {
+  .ag-aotm { grid-template-columns: 1fr; }
+  .ag-aotm-pic { max-width: 280px; margin: 0 auto; }
+}

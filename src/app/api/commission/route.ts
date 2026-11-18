@@ -17,7 +17,7 @@ export async function GET() {
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59)
 
-  const [registrationTxns, savingTxns, redemptionTxns, rewardsThisMonth, entries, recentRewards] = await Promise.all([
+  const [registrationTxns, savingTxns, redemptionTxns, rewardsThisMonth, entries, recentRewards, bonusesThisMonth] = await Promise.all([
     prisma.transaction.findMany({
       where: { agentId: agent.id, type: 'registration', createdAt: { gte: startOfMonth, lte: endOfMonth } },
       select: { id: true },
@@ -41,6 +41,11 @@ export async function GET() {
       orderBy: { createdAt: 'desc' },
       take: 20,
       include: { customer: { select: { firstName: true, lastName: true, customerId: true } } },
+    }),
+    prisma.agentMonthlyAward.findMany({
+      where: { agentId: agent.id, createdAt: { gte: startOfMonth, lte: endOfMonth } },
+      select: { id: true, period: true, amount: true, customersCounted: true },
+      orderBy: { createdAt: 'asc' },
     }),
   ])
 
@@ -74,6 +79,11 @@ export async function GET() {
       amount: r.amount,
     }))
     breakdown.rewardsTotal = rewardsTotal
+  }
+
+  // The monthly bonus (src/lib/agent-award.ts): its own line, so the total isn't left unexplained.
+  if (bonusesThisMonth.length > 0) {
+    breakdown.monthlyBonuses = bonusesThisMonth.map(b => ({ id: b.id, period: b.period, amount: b.amount, count: b.customersCounted }))
   }
 
   const currentMonth = {

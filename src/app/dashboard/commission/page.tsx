@@ -1,5 +1,6 @@
 'use client'
 
+import { monthLabel } from '@/lib/agent-award-rules'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import EmptyState from '@/components/ui/EmptyState'
@@ -23,6 +24,7 @@ interface Breakdown {
   loans?: { commission: number }
   enrolments?: { count: number }
   rewards?: { customerId: string; customerName: string; amount: number; type: string }[]
+  monthlyBonuses?: { id: string; period: string; amount: number; count: number }[]
 }
 
 const MONTHS = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -108,6 +110,10 @@ export default function CommissionPage() {
                 {breakdown.loans && (
                   <ListRow icon="loan" title="Loans" value={<span className="ui-value-stack ui-amount--positive">{formatNaira(breakdown.loans.commission)}</span>} />
                 )}
+                {breakdown.monthlyBonuses?.map(b => (
+                  <ListRow key={b.id} icon="gift" title={`Monthly bonus · ${monthLabel(b.period)}`} sub={`${b.count} customers started saving`}
+                    value={<span className="ui-value-stack ui-amount--positive">{formatNaira(b.amount)}</span>} />
+                ))}
                 {breakdown.rewards?.map(r => (
                   <ListRow key={r.customerId} icon="commission" title={`Reward · ${displayName(r.customerName)}`} sub={r.type === 'online' ? 'Online sign-up' : 'Enrolled by you'}
                     value={<span className="ui-value-stack ui-amount--positive">{formatNaira(r.amount)}</span>} />

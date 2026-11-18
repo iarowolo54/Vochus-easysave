@@ -9,7 +9,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { redirect } from 'next/navigation'
 import { countFirstSavers, getAwardSettings } from '@/lib/agent-award'
-import { monthLabel, periodOf } from '@/lib/agent-award-rules'
+import { monthLabel, periodOf, previousPeriod } from '@/lib/agent-award-rules'
 
 const PAGE_SIZE = 5
 
@@ -127,6 +127,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       prisma.agentMonthlyAward.findUnique({ where: { agentId_period: { agentId: agent.id, period: awardPeriod } }, select: { amount: true } }),
     ])
     : [0, null]
+  // Agent of the Month for the month just ended: shown on Home all through the following month.
+  const win = await prisma.monthlyWinner.findFirst({
+    where: { agentId: agent.id, period: previousPeriod(awardPeriod) },
+    select: { period: true, customersCounted: true, generatedAt: true },
+  })
+  const winPictures = win ? (await prisma.monthlyWinner.count({ where: { period: win.period, flyerJpg: { not: null }, certificateJpg: { not: null } } })) > 0 : false
 
   // Show actual credited commission balance (matches Withdraw page)
   const commissionAmount = Math.round(agent.commissionBalance * 100) / 100
@@ -193,6 +199,26 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <Collected label="Collected today" cash={cashToday} online={onlineToday} />
         <Collected label="Collected this week" cash={cashWeek} online={onlineWeek} />
       </div>
+
+      {win && (
+        <section id="agent-of-the-month" className="ui-card ag-aotm" aria-labelledby="aotm-h">
+          {winPictures && (
+            // eslint-disable-next-line @next/next/no-img-element -- a private, per-agent JPEG served by our own route
+            <img className="ag-aotm-pic" src={`/api/agent/agent-of-the-month/${win.period}/flyer.jpg`} alt={`Your Star Achiever picture for ${monthLabel(win.period)}`} />
+          )}
+          <div className="ag-aotm-body">
+            <p className="ag-aotm-kicker"><Icons.gift size={16} aria-hidden="true" /> Star Achiever</p>
+            <h2 id="aotm-h" className="ag-aotm-title">Agent of the Month · {monthLabel(win.period)}</h2>
+            <p className="ui-row-sub">{win.customersCounted} of your customers started saving, the most of any agent. Well done!</p>
+            {winPictures ? (
+              <div className="ag-aotm-actions">
+                <a href={`/api/agent/agent-of-the-month/${win.period}/flyer.jpg?download=1`} className="ui-btn ui-btn--primary"><Icons.download size={18} aria-hidden="true" /> Picture</a>
+                <a href={`/api/agent/agent-of-the-month/${win.period}/certificate.jpg?download=1`} className="ui-btn ui-btn--secondary"><Icons.download size={18} aria-hidden="true" /> Certificate</a>
+              </div>
+            ) : <p className="ui-row-sub">Your picture and certificate are being made. Check back soon.</p>}
+          </div>
+        </section>
+      )}
 
       <TodayRound />
 
