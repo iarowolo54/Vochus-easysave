@@ -148,3 +148,9 @@ export function pickWinner(rows: { agentId: string; firstSavedAt: Date[] }[], wi
   }
   return best && { agentId: best.agentId, count: best.count }
 }
+
+/** Months the nightly re-check looks at: last month (a bonus missed on its last evening) and this month. */
+export function reconcilePeriods(now: Date): string[] {
+  const current = periodOf(now)
+  return [previousPeriod(current), current]
+}

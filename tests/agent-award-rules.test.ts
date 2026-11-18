@@ -92,3 +92,9 @@ test('parseAwardSettings falls back to defaults', () => {
   assert.equal(parseAwardSettings('{"requiredCustomers":5}').requiredCustomers, 5)
   assert.equal(parseAwardSettings('{"requiredCustomers":5}').rewardAmount, 10000)
 })
+
+test('the nightly re-check covers last month too, so a bonus missed on the last evening is still paid', async () => {
+  const { reconcilePeriods } = await import('../src/lib/agent-award-rules')
+  assert.deepEqual(reconcilePeriods(new Date('2026-11-01T00:30:00Z')), ['2026-10', '2026-11'])
+  assert.deepEqual(reconcilePeriods(new Date('2027-01-15T10:00:00Z')), ['2026-12', '2027-01'])
+})

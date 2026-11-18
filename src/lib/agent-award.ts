@@ -7,7 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
 import { notifications, notify } from '@/lib/notifications'
 import {
-  AWARD_SETTINGS_KEY, awardDecision, parseAwardSettings, periodOf, periodRange,
+  AWARD_SETTINGS_KEY, awardDecision, parseAwardSettings, periodOf, periodRange, reconcilePeriods,
   type AwardDecision, type AwardSettings, type EditableAwardSettings,
 } from '@/lib/agent-award-rules'
 
@@ -81,26 +81,29 @@ export async function evaluateAward(client: PrismaClient, agentId: string, now =
   }
 }
 
-/** Nightly: pays everyone at the target this month that a live path missed (or after the target was lowered). */
+/** Nightly: pays everyone at the target that a live path missed (or after the target was lowered). Looks at last
+ *  month as well as this one, so a bonus missed on a month's last evening is still paid the next night. */
 export async function reconcileAwards(client: PrismaClient, now = new Date()): Promise<{ paid: number }> {
   const settings = await getAwardSettings(client)
   if (!settings.enabled) return { paid: 0 }
-  const period = periodOf(now)
-  const { start, end } = periodRange(period)
-  const groups = await client.customer.groupBy({
-    by: ['firstSavedAgentId'],
-    where: { firstSavedAgentId: { not: null }, firstSavedAt: { gte: start, lt: end } },
-    _count: { _all: true },
-  })
-  const due = groups.filter(g => g.firstSavedAgentId && g._count._all >= settings.requiredCustomers).map(g => g.firstSavedAgentId as string)
-  const already = new Set((await client.agentMonthlyAward.findMany({ where: { period, agentId: { in: due } }, select: { agentId: true } })).map(a => a.agentId))
   let paid = 0
-  for (const agentId of due) {
-    if (already.has(agentId)) continue
-    const r = await evaluateAward(client, agentId, now)
-    if (r === 'paid') paid++
-    if (r === 'agent-inactive') {
-      logAudit({ action: 'agent_award_blocked', entity: 'Agent', entityId: agentId, actorType: 'system', actorName: 'Monthly award', details: `Reached the ${period} target but the agent isn't active — no bonus paid` })
+  for (const period of reconcilePeriods(now)) {
+    const { start, end } = periodRange(period)
+    const groups = await client.customer.groupBy({
+      by: ['firstSavedAgentId'],
+      where: { firstSavedAgentId: { not: null }, firstSavedAt: { gte: start, lt: end } },
+      _count: { _all: true },
+    })
+    const due = groups.filter(g => g.firstSavedAgentId && g._count._all >= settings.requiredCustomers).map(g => g.firstSavedAgentId as string)
+    const already = new Set((await client.agentMonthlyAward.findMany({ where: { period, agentId: { in: due } }, select: { agentId: true } })).map(a => a.agentId))
+    for (const agentId of due) {
+      if (already.has(agentId)) continue
+      // Any instant inside the period makes evaluateAward judge that month.
+      const r = await evaluateAward(client, agentId, start)
+      if (r === 'paid') paid++
+      if (r === 'agent-inactive') {
+        logAudit({ action: 'agent_award_blocked', entity: 'Agent', entityId: agentId, actorType: 'system', actorName: 'Monthly award', details: `Reached the ${period} target but the agent isn't active — no bonus paid` })
+      }
     }
   }
   return { paid }
