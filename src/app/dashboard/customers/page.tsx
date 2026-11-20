@@ -15,6 +15,7 @@ import { avatarTint } from '@/lib/avatar'
 import { displayName, formatDate, formatNaira, formatTime } from '@/lib/format'
 import { isFlexible } from '@/lib/flexible-savings'
 import { isOpenForSaving } from '@/lib/plan-credit'
+import { PLAN_LENGTHS } from '@/lib/plan-length-filter'
 
 interface Plan {
   id: string; goal: string; status: string; balance: number; dailyAmount: number
@@ -444,8 +445,7 @@ export default function CustomersPage() {
             </div>
             <select className="ui-input ui-select ag-plan-filter" aria-label="Plan length" value={plan} onChange={e => { setPlan(e.target.value); setPage(1) }}>
               <option value="">All plans</option>
-              <option value="30">30 days</option><option value="60">60 days</option>
-              <option value="90">90 days</option><option value="180">180 days</option>
+              {PLAN_LENGTHS.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
             </select>
           </div>
 

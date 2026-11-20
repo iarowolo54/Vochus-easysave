@@ -7,6 +7,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { asCustomerType } from '@/lib/customer-type'
 import { money } from '@/lib/wallet-guard'
+import { planLengthRange } from '@/lib/plan-length-filter'
 import { latestPhotoRequests } from '@/lib/customer-photo-request'
 import { photoBlockedIds, photoStatusOf } from '@/lib/photo-deadline'
 
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
   const skip = (page - 1) * limit
   const typeFilter = searchParams.get('type')
   const sortLastPaid = searchParams.get('sort') === 'lastPaid'
-  const planDays = planFilter ? parseInt(planFilter) : NaN
+  const planRange = planLengthRange(planFilter)
 
   const searchTerms = search.slice(0, 100).trim().split(/\s+/).filter(Boolean).slice(0, 5)
 
@@ -50,8 +51,8 @@ export async function GET(req: NextRequest) {
   }
   // Plan-length filter lives in the where (before paging) so pages and total are right.
   // It is a second savingsPlans condition, so combine with AND rather than overwrite the type clause.
-  if (!Number.isNaN(planDays)) {
-    where.AND = [{ savingsPlans: { some: { status: 'Active', periodDays: planDays } } }]
+  if (planRange) {
+    where.AND = [{ savingsPlans: { some: { status: 'Active', periodDays: planRange } } }]
   }
 
   const lastPaidMap = async (ids: string[]) => {
