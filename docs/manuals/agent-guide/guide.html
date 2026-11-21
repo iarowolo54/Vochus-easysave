@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vochus Easy Save — Agent guide</title>
+<style>
+  @font-face { font-family: 'Source Sans 3'; font-weight: 400; font-style: normal; src: url(fonts/SourceSans3-Regular.ttf); }
+  @font-face { font-family: 'Source Sans 3'; font-weight: 400; font-style: italic; src: url(fonts/SourceSans3-Italic.ttf); }
+  @font-face { font-family: 'Source Sans 3'; font-weight: 600; font-style: normal; src: url(fonts/SourceSans3-SemiBold.ttf); }
+  @font-face { font-family: 'Source Sans 3'; font-weight: 700; font-style: normal; src: url(fonts/SourceSans3-Bold.ttf); }
+  @font-face { font-family: 'Source Serif 4'; font-weight: 700; font-style: normal; src: url(fonts/SourceSerif4-Bold.ttf); }
+</style>
+<style>
+  @page { size: A4; margin: 20mm 20mm 24mm 20mm; }
+  @page :first { margin: 0; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: 'Source Sans 3', sans-serif; font-size: 12pt; line-height: 1.5; color: #1a1a1a; background: #fff; }
+  h1, h2, h3 { font-family: 'Source Serif 4', serif; font-weight: 700; color: #111; margin: 0; }
+  p { margin: 0 0 3mm; }
+  b, strong { font-weight: 700; }
+  .muted { color: #555; }
+
+  /* Cover */
+  .cover { height: 297mm; padding: 30mm 22mm 24mm; display: flex; flex-direction: column; page-break-after: always; }
+  .cover .brand { display: flex; align-items: center; gap: 4mm; font-weight: 600; font-size: 13pt; }
+  .cover .brand img { width: 11mm; height: 11mm; }
+  .cover h1 { font-size: 38pt; line-height: 1.08; margin-top: 62mm; letter-spacing: -0.3pt; }
+  .cover .sub { font-size: 15pt; color: #333; margin-top: 6mm; max-width: 130mm; line-height: 1.4; }
+  .cover .foot { margin-top: auto; border-top: 0.75pt solid #222; padding-top: 4mm; display: flex; justify-content: space-between; font-size: 10.5pt; color: #333; }
+
+  /* Contents */
+  .toc { page-break-after: always; }
+  .toc h2 { font-size: 22pt; margin-bottom: 8mm; }
+  .toc ol { list-style: none; padding: 0; margin: 0; }
+  .toc li { border-bottom: 0.5pt solid #d6d6d6; font-size: 12.5pt; }
+  .toc li a { display: flex; align-items: baseline; padding: 2.4mm 0; color: inherit; text-decoration: none; }
+  .toc li .n { width: 10mm; color: #555; }
+  .toc li .t { flex: 1; }
+  .toc li .p { width: 12mm; text-align: right; color: #333; }
+
+  /* Chapters */
+  .chapter { page-break-before: always; }
+  .chapter-head { break-after: avoid; border-bottom: 0.75pt solid #222; padding-bottom: 4mm; margin-bottom: 6mm; }
+  .chapter-head .num { font-size: 11pt; color: #555; margin-bottom: 1mm; }
+  .chapter-head h2 { font-size: 24pt; line-height: 1.15; }
+  .chapter-head p { margin: 3mm 0 0; font-size: 13pt; color: #333; max-width: 150mm; }
+
+  .task { margin: 0 0 9mm; }
+  .task h3 { break-after: avoid; }
+  .with-shot, .note, ul.plain li, ol.steps > li { break-inside: avoid; }
+  .task h3 { font-size: 15pt; margin-bottom: 2mm; }
+  .task > p { max-width: 160mm; }
+  .with-shot { display: grid; grid-template-columns: 1fr 52mm; column-gap: 9mm; align-items: start; margin-top: 3mm; }
+  .with-shot.two { grid-template-columns: 1fr 1fr; column-gap: 8mm; }
+
+  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 0 0 3mm; }
+  ol.steps > li { counter-increment: s; position: relative; padding-left: 9mm; margin-bottom: 2.6mm; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 6mm; font-weight: 700; color: #17703a; font-size: 12.5pt; }
+  ol.steps.from-5 { counter-reset: s 4; }
+  ol.steps.from-4 { counter-reset: s 3; }
+  ol.steps.from-6 { counter-reset: s 5; }
+  ul.plain { padding-left: 5mm; margin: 0 0 3mm; }
+  ul.plain li { margin-bottom: 1.6mm; }
+
+  .note { border-left: 1.5pt solid #9a9a9a; padding: 0.5mm 0 0.5mm 4mm; margin: 3mm 0 0; font-size: 11.5pt; color: #333; }
+  .note b { color: #111; }
+
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; border: 0.75pt solid #c8c8c8; border-radius: 3mm; }
+  figcaption { font-size: 9.5pt; color: #555; margin-top: 2mm; line-height: 1.35; }
+  .shots-row { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 7mm; margin-top: 4mm; }
+
+  table.words { width: 100%; border-collapse: collapse; margin-top: 2mm; }
+  table.words td { padding: 2.6mm 0; border-bottom: 0.5pt solid #d6d6d6; vertical-align: top; }
+  table.words td:first-child { width: 42mm; font-weight: 700; padding-right: 5mm; }
+
+  .qa { break-inside: avoid; padding: 3.5mm 0; border-bottom: 0.5pt solid #d6d6d6; }
+  .qa h3 { font-family: 'Source Sans 3', sans-serif; font-size: 12.5pt; margin-bottom: 1mm; }
+  .qa p { margin: 0; }
+  .keep { break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<section class="cover">
+  <div class="brand"><img src="logo.svg" alt="">Vochus Easy Save</div>
+  <h1>Agent guide</h1>
+  <p class="sub">How to use the Vochus Easy Save Agent app, step by step, for your daily work with customers.</p>
+  <div class="foot"><span>For agents and sub-agents</span><span>November 2026</span></div>
+</section>
+
+<!-- CONTENTS -->
+<section class="toc">
+  <h2>What is in this guide</h2>
+  <ol>
+    <li><a href="#c1"><span class="n">1</span><span class="t">Before you start</span><span class="p">{p1}</span></a></li>
+    <li><a href="#c2"><span class="n">2</span><span class="t">Signing in</span><span class="p">{p2}</span></a></li>
+    <li><a href="#c3"><span class="n">3</span><span class="t">Finding your way around the app</span><span class="p">{p3}</span></a></li>
+    <li><a href="#c4"><span class="n">4</span><span class="t">Setting up your account</span><span class="p">{p4}</span></a></li>
+    <li><a href="#c5"><span class="n">5</span><span class="t">Adding money to your wallet</span><span class="p">{p5}</span></a></li>
+    <li><a href="#c6"><span class="n">6</span><span class="t">Recording a saving</span><span class="p">{p6}</span></a></li>
+    <li><a href="#c7"><span class="n">7</span><span class="t">Registering a new customer</span><span class="p">{p7}</span></a></li>
+    <li><a href="#c8"><span class="n">8</span><span class="t">Looking after your customers</span><span class="p">{p8}</span></a></li>
+    <li><a href="#c9"><span class="n">9</span><span class="t">Paying out a customer’s savings</span><span class="p">{p9}</span></a></li>
+    <li><a href="#c10"><span class="n">10</span><span class="t">Transactions and receipts</span><span class="p">{p10}</span></a></li>
+    <li><a href="#c11"><span class="n">11</span><span class="t">Your commission</span><span class="p">{p11}</span></a></li>
+    <li><a href="#c12"><span class="n">12</span><span class="t">Getting help</span><span class="p">{p12}</span></a></li>
+    <li><a href="#c13"><span class="n">13</span><span class="t">Keeping your account safe</span><span class="p">{p13}</span></a></li>
+    <li><a href="#c14"><span class="n">14</span><span class="t">Common questions</span><span class="p">{p14}</span></a></li>
+  </ol>
+</section>
+
+<!-- 1 -->
+<section class="chapter" id="c1">
+  <div class="chapter-head">
+    <div class="num">Chapter 1</div>
+    <h2>Before you start</h2>
+    <p>Read this short chapter first. It tells you what you need and explains the words the app uses.</p>
+  </div>
+
+  <div class="task">
+    <h3>What you need</h3>
+    <ul class="plain">
+      <li>An Android phone with the <b>Vochus Easy Save Agent</b> app on it, and mobile data or Wi-Fi.</li>
+      <li>Your <b>agent ID</b> (it looks like AGT-00287) or the phone number you registered with.</li>
+      <li>Your <b>password</b>. The office gives you this when your account is created.</li>
+      <li>Money in your <b>wallet</b> before you go out to collect cash. Chapter 5 shows you how to add it.</li>
+    </ul>
+  </div>
+
+  <div class="task">
+    <h3>How to use this guide</h3>
+    <p>Each task has numbered steps. Do them in order. Next to the steps is a picture of the screen you should see on your phone.</p>
+    <p>Words in <b>bold</b> are the words written on the screen, for example a button you tap. The pictures in this guide use a sample agent called Ngozi Adekunle and sample customers. Your own names and amounts will be different.</p>
+    <p>You can open this guide again at any time on your phone: tap <b>More</b>, then <b>How to use the app</b>. It is also in <b>Settings</b>.</p>
+  </div>
+
+  <div class="task">
+    <h3>Words the app uses</h3>
+    <table class="words">
+      <tr><td>Wallet</td><td>Your own money inside the app. When a customer gives you cash to save, the same amount moves from your wallet into the customer’s savings. You keep the cash.</td></tr>
+      <tr><td>Commission</td><td>The money you earn for your work. You can send it to your bank account.</td></tr>
+      <tr><td>Plan</td><td>A customer’s savings plan: how much they save, how often, and for how long.</td></tr>
+      <tr><td>Record saving</td><td>Telling the app that a customer has paid you. You do this every time you collect money.</td></tr>
+      <tr><td>Redemption</td><td>When a customer takes out their savings.</td></tr>
+      <tr><td>Offline customer</td><td>A customer you registered. They pay you cash and you record it for them.</td></tr>
+      <tr><td>Online customer</td><td>A customer who uses the customer app on their own phone. They can pay into their plan themselves.</td></tr>
+      <tr><td>PIN</td><td>A short number (4 to 6 digits) that only you know. You type it to confirm each saving you record.</td></tr>
+      <tr><td>Reference</td><td>A code that starts with TXN-. Every payment has one. Use it when you report a problem.</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="chapter" id="c2">
+  <div class="chapter-head">
+    <div class="num">Chapter 2</div>
+    <h2>Signing in</h2>
+    <p>You sign in with your agent ID or phone number and your password.</p>
+  </div>
+
+  <div class="task">
+    <h3>Sign in to the app</h3>
+    <div class="with-shot">
+      <div>
+        <ol class="steps">
+          <li>Open the <b>Vochus Easy Save Agent</b> app.</li>
+          <li>In the first box, type your agent ID (for example AGT-00287) or your phone number.</li>
+          <li>In the <b>Password</b> box, type your password. Tap <b>Show</b> if you want to check what you typed.</li>
+          <li>Tap <b>Sign in</b>. The Home screen opens.</li>
+        </ol>
+        <p class="note"><b>Good to know:</b> if you leave the app unused for a while, it signs you out by itself to protect your money. Just sign in again.</p>
+      </div>
+      <figure><img src="shots/login.png" alt=""><figcaption>The sign-in screen.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="task">
+    <h3>If you forget your password</h3>
+    <div class="with-shot">
+      <div>
+        <ol class="steps">
+          <li>On the sign-in screen, tap <b>Forgot password?</b></li>
+          <li>Type your agent ID or phone number.</li>
+          <li>Tap <b>Send Reset Code</b>. A code is sent to you.</li>
+          <li>Type the code, then choose a new password.</li>
+        </ol>
+      </div>
+      <figure><img src="shots/forgot.png" alt=""><figcaption>The screen for getting a new password.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="task">
+    <h3>If your account is locked</h3>
+    <div class="with-shot">
+      <div>
+        <p>Your account can be locked to keep it safe, for example after too many wrong passwords. You can open it again yourself.</p>
+        <ol class="steps">
+          <li>On the sign-in screen, tap <b>Account locked?</b></li>
+          <li>Type your agent ID or phone number.</li>
+          <li>Tap <b>Send Unlock Code</b>. The code goes to your email if you have confirmed one, or by text message if you have not.</li>
+          <li>Type the code to open your account.</li>
+        </ol>
+        <p class="note"><b>Good to know:</b> if no code comes after a few minutes, call or message the Vochus office.</p>
+      </div>
+      <figure><img src="shots/locked.png" alt=""><figcaption>The screen for opening a locked account.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="chapter" id="c3">
+  <div class="chapter-head">
+    <div class="num">Chapter 3</div>
+    <h2>Finding your way around the app</h2>
+    <p>Most of your work starts from the Home screen and the bar at the bottom of every screen.</p>
+  </div>
+
+  <div class="task">
+    <h3>The Home screen</h3>
+    <div class="with-shot">
+      <div>
+        <p>When you sign in, you see the Home screen. From the top, it shows:</p>
+        <ul class="plain">
+          <li><b>Wallet balance</b> and <b>Commission</b>, with buttons to <b>Add money</b> and <b>Withdraw</b>.</li>
+          <li>Three big buttons for your main jobs: <b>Record saving</b>, <b>Enrol</b> (register a customer) and <b>Redemptions</b> (pay out savings).</li>
+          <li><b>Collected today</b> and <b>Collected this week</b>, split into cash and online.</li>
+          <li><b>Today’s round</b>: the customers you still need to visit today, with a <b>Record</b> button next to each one.</li>
+          <li><b>Recent transactions</b>: the last payments you recorded.</li>
+        </ul>
+        <p>Tap the bell at the top to see your messages from the app.</p>
+      </div>
+      <figure><img src="shots/home.png" alt=""><figcaption>The Home screen.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="task">
+    <h3>The bar at the bottom and the menu</h3>
+    <div class="with-shot">
+      <div>
+        <p>The bar at the bottom of every screen has five buttons:</p>
+        <ul class="plain">
+          <li><b>Home</b> takes you back to the Home screen.</li>
+          <li><b>Customers</b> shows all your customers.</li>
+          <li><b>Record</b>, the big round button in the middle, is for recording a saving.</li>
+          <li><b>Redemptions</b> is for paying out a customer’s savings.</li>
+          <li><b>More</b> opens the full menu.</li>
+        </ul>
+        <p>The full menu lists everything else, in groups: <b>Daily work</b>, <b>Loans</b>, <b>Money</b>, <b>Team</b>, <b>Messages</b> and <b>Account</b>. <b>Sign out</b> is at the very bottom of the menu.</p>
+        <p class="note"><b>Good to know:</b> you can also open the menu by tapping the three lines at the top left of any screen.</p>
+      </div>
+      <figure><img src="shots/more.png" alt=""><figcaption>The menu, opened with More.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="chapter" id="c4">
+  <div class="chapter-head">
+    <div class="num">Chapter 4</div>
+    <h2>Setting up your account</h2>
+    <p>Do these two things on your first day. Without a PIN you cannot record savings, and without a bank account you cannot receive your commission.</p>
+  </div>
+
+  <div class="task">
+    <h3>Set your PIN</h3>
+    <div class="with-shot">
+      <div>
+        <ol class="steps">
+          <li>Tap <b>More</b>, then <b>Settings</b>.</li>
+          <li>Under <b>Security</b>, tap <b>Transaction PIN</b> (it says <b>Set</b> next to it once you have one).</li>
+          <li>Type a PIN of 4 to 6 numbers, then type it again.</li>
+          <li>Type your sign-in password to confirm, and save. You will see <b>Transaction PIN set</b>.</li>
+        </ol>
+        <p class="note"><b>Good to know:</b> choose numbers that are easy for you to remember but hard for others to guess. Do not use 1234 or your birthday. Never tell anyone your PIN, not even someone who says they work for Vochus.</p>
+      </div>
+      <figure><img src="shots/settings.png" alt=""><figcaption>The Settings screen.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="task">
+    <h3>Add the bank account for your commission</h3>
+    <ol class="steps">
+      <li>Tap <b>More</b>, then <b>Settings</b>.</li>
+      <li>Under <b>Payout account</b>, tap <b>Add payout account</b> (or <b>Change account</b> if one is already there).</li>
+      <li>Choose your bank and type your 10-digit account number.</li>
+      <li>Type the account name exactly as your bank shows it, then tap <b>Save account</b>.</li>
+    </ol>
+    <p class="note"><b>Good to know:</b> your name, phone number and location are set by the office. To change them, ask the office to unlock your profile.</p>
+  </div>
+
+  <div class="task">
+    <h3>Change your password</h3>
+    <ol class="steps">
+      <li>Tap <b>More</b>, then <b>Settings</b>.</li>
+      <li>Under <b>Security</b>, tap <b>Password</b>.</li>
+      <li>Type your current password, then your new password twice, and save.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="chapter" id="c5">
+  <div class="chapter-head">
+    <div class="num">Chapter 5</div>
+    <h2>Adding money to your wallet</h2>
+    <p>Your wallet pays for the cash savings you record. When a customer gives you ₦1,000, you keep the ₦1,000 cash and the app moves ₦1,000 from your wallet into their savings. So add money to your wallet before you go out to collect.</p>
+  </div>
+
+  <div class="task">
+    <h3>Add money by bank transfer</h3>
+    <div class="with-shot">
+      <div>
+        <ol class="steps">
+          <li>On the Home screen, tap <b>Add money</b>. (Or tap <b>More</b>, then <b>Wallet</b>.)</li>
+          <li>Type the amount, or tap one of the ready amounts such as <b>₦10,000</b>. The smallest amount is ₦100.</li>
+          <li>Check <b>Wallet after</b>. This is what your wallet will have once the money arrives.</li>
+          <li>Tap the green <b>Pay … by transfer</b> button.</li>
+          <li>The app shows an account number and the exact amount to send. Open your bank app and send <b>exactly</b> that amount, including the kobo.</li>
+          <li>Come back to the Vochus app and wait. When the money arrives you will see <b>Your wallet is topped up</b>.</li>
+        </ol>
+        <p class="note"><b>Why the extra kobo?</b> The few kobo at the end of the amount tell Vochus that the money is yours. If you leave them out, your money can take longer to reach your wallet.</p>
+      </div>
+      <figure><img src="shots/wallet-amt.png" alt=""><figcaption>Adding ₦10,000. The green button shows the amount.</figcaption></figure>
+    </div>
+    <p class="note"><b>If something goes wrong:</b> if you sent the money but it has not arrived, do not send it again. Wait a few minutes. If it still has not arrived, use <b>Report a problem</b> and choose <b>Wallet Funding Issue</b> (see Chapter 12).</p>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="chapter" id="c6">
+  <div class="chapter-head">
+    <div class="num">Chapter 6</div>
+    <h2>Recording a saving</h2>
+    <p>Record every payment as soon as a customer pays you, while you are still with them. This is the most important job you do in the app.</p>
+  </div>
+
+  <div class="task">
+    <h3>Record today’s saving</h3>
+    <div class="with-shot">
+      <div>
+        <ol class="steps">
+          <li>Tap the big <b>Record</b> button in the middle of the bottom bar.</li>
+          <li>In <b>Find the customer</b>, type the customer’s name, phone number or customer ID. You can also tap a face under <b>Recent</b>.</li>
+          <li>Tap the right customer from the list. Check the name and phone number at the top.</li>
+        </ol>
+      </div>
+      <figure><img src="shots/record.png" alt=""><figcaption>Find the customer who has paid you.</figcaption></figure>
+    </div>
+    <div class="with-shot">
+      <div>
+        <ol class="steps from-4">
+          <li>Make sure <b>Today</b> is chosen. The amount shown is the customer’s agreed amount for one day.</li>
+          <li>Look at <b>Wallet after</b>. Your wallet must have enough money. If it does not, tap <b>Top up wallet</b> first.</li>
+          <li>Tap the green <b>Record ₦…</b> button.</li>
+        </ol>
+        <p class="note"><b>Good to know:</b> if the customer has already paid today, the button says <b>Already recorded</b>. This stops the same payment being recorded twice.</p>
+      </div>
+      <figure><img src="shots/rec-form.png" alt=""><figcaption>The customer’s amount for today.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="with-shot">
+      <div>
+        <ol class="steps" style="counter-reset: s 6">
+          <li>Type your PIN on the number pad, then tap the green tick.</li>
+        </ol>
+        <p class="note"><b>Good to know:</b> if you type the wrong PIN, tap the back arrow on the number pad to remove a number.</p>
+      </div>
+      <figure><img src="shots/rec-pin.png" alt=""><figcaption>Type your PIN to confirm.</figcaption></figure>
+    </div>
+    <div class="with-shot" style="margin-top:5mm">
+      <div>
+        <ol class="steps" style="counter-reset: s 7">
+          <li>You will see <b>Saving recorded</b>, with the customer’s new balance and a reference number.</li>
+          <li>Tap <b>Send to customer</b> or <b>Send receipt on WhatsApp</b> so the customer has proof of payment.</li>
+          <li>Tap <b>Record another</b> to go to your next customer.</li>
+        </ol>
+        <p class="note"><b>Good to know:</b> if you have a Bluetooth printer connected, you can print a paper receipt from this screen too.</p>
+      </div>
+      <figure><img src="shots/rec-done.png" alt=""><figcaption>The saving is recorded. Send the receipt.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="task">
+    <h3>Record several days at once</h3>
+    <div class="with-shot">
+      <div>
+        <p>Use this when a customer pays for days they missed, or pays for coming days in advance.</p>
+        <ol class="steps">
+          <li>Find the customer as in steps 1 to 3 above.</li>
+          <li>Tap <b>Bulk Savings</b>.</li>
+          <li>On the calendar, tap each day the customer is paying for. Days already paid are filled in. The days you pick now are marked <b>Paying now</b>.</li>
+          <li>Check the total, then tap <b>Record saving</b> and type your PIN.</li>
+        </ol>
+        <p class="note"><b>Good to know:</b> you can also do this from the customer’s calendar with the <b>Catch up or pay ahead</b> button (see Chapter 8).</p>
+      </div>
+      <figure><img src="shots/rec-bulk.png" alt=""><figcaption>Bulk Savings: tap each day being paid for.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="task keep">
+    <h3>When the app will not let you record a saving</h3>
+    <ul class="plain">
+      <li><b>“You need a transaction PIN”</b>: set your PIN first (Chapter 4).</li>
+      <li><b>Your wallet is too low</b>: add money to your wallet (Chapter 5).</li>
+      <li><b>“Saving is paused until … photo is added”</b>: the customer has no approved photo. Take their photo with <b>Retake photo</b> on their customer page. Saving starts again once the office approves it.</li>
+      <li><b>“No plan open for saving”</b>: the customer’s plan has ended. Tap <b>Roll over</b> to keep saving into it, or start a new plan.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="chapter" id="c7">
+  <div class="chapter-head">
+    <div class="num">Chapter 7</div>
+    <h2>Registering a new customer</h2>
+    <p>In the app this is called <b>Enrol</b>. There are five short parts. You need money in your wallet for the registration fee, and the office must approve the customer before they can start saving.</p>
+  </div>
+
+  <div class="task">
+    <div class="with-shot">
+      <div>
+        <h3>Before you begin</h3>
+        <ul class="plain">
+          <li>The customer must be with you, because you will take their photo.</li>
+          <li>Have their full name, phone number, date of birth, home address and the name and phone number of someone close to them (next of kin).</li>
+          <li>Ask what they are saving for, how much, how often and for how long.</li>
+        </ul>
+        <h3 style="margin-top:5mm">Register the customer</h3>
+        <ol class="steps">
+          <li>On the Home screen, tap <b>Enrol</b>. (Or tap <b>Customers</b>, then <b>Enrol customer</b>.)</li>
+          <li><b>Personal details.</b> Fill in every box marked with a star (*): first name, last name, gender, date of birth, phone number, home address, state and local government. Use the name on their ID card. Tap <b>Continue</b>.</li>
+        </ol>
+      </div>
+      <figure><img src="shots/enrol.png" alt=""><figcaption>Part 1 of 5: the customer’s details.</figcaption></figure>
+    </div>
+    <ol class="steps from-4" style="counter-reset: s 2; margin-top: 2mm">
+      <li><b>Photo.</b> Tap <b>Take photo</b>. Ask the customer to face the camera in good light, with no sunglasses, and fit their face inside the oval. Retake it if the face is not clear. Tap <b>Continue</b>.</li>
+      <li><b>Savings plan.</b> Type what they are saving for, the amount, how often (daily, weekly or monthly) and for how long. A <b>flexible</b> plan lets them pay any amount, any time, until an end date. The start date is today unless you pick another day. You can add more than one plan. Tap <b>Continue</b>.</li>
+      <li><b>Card and fee.</b> If the customer has a Vochus savings card, scan the code on the card or type its number. If not, tap <b>Continue without a card</b>. You can link a card later. The registration fee is shown here.</li>
+      <li><b>Check.</b> Read everything again with the customer. You can change any part. Tick the box to show the customer agreed to the terms, then tap <b>Submit for approval</b>.</li>
+    </ol>
+    <p class="note"><b>What happens next:</b> the office checks the details and the photo. You will be told when the customer is approved or not. To see where things are, tap <b>More</b>, then <b>Sign-ups &amp; upgrades</b>. If the office sends a registration back, it shows what to fix.</p>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="chapter" id="c8">
+  <div class="chapter-head">
+    <div class="num">Chapter 8</div>
+    <h2>Looking after your customers</h2>
+    <p>The Customers screen lists everyone you look after. Use it to find a customer, check their savings and see who has stopped paying.</p>
+  </div>
+
+  <div class="task">
+    <h3>Find a customer</h3>
+    <div class="with-shot">
+      <div>
+        <ol class="steps">
+          <li>Tap <b>Customers</b> on the bottom bar.</li>
+          <li>Type a name in <b>Search name</b>, or use the tabs to show only <b>Offline</b> or <b>Online</b> customers, or only <b>Active</b> or <b>Not active</b> ones.</li>
+          <li>Tap <b>View</b> next to a customer to open their page.</li>
+        </ol>
+        <p>Under each name you can see when they last paid (for example <b>Paid today</b> or <b>Paid yesterday</b>) and how much of their plan is done.</p>
+      </div>
+      <figure><img src="shots/customers.png" alt=""><figcaption>Your list of customers.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="task">
+    <h3>A customer’s page</h3>
+    <div class="with-shot">
+      <div>
+        <p>The customer’s page shows their phone number, how many days they saved this month, their total savings and their plans. Tap the phone number to call them.</p>
+        <p>From here you can:</p>
+        <ul class="plain">
+          <li><b>Record saving</b> for this customer.</li>
+          <li>Start a <b>New plan</b>.</li>
+          <li><b>Retake photo</b> if their photo is missing or not clear.</li>
+        </ul>
+        <p class="note"><b>Good to know:</b> a red box like “Missing most days. Worth a call.” means the customer has missed many days. A friendly call or visit often helps.</p>
+      </div>
+      <figure><img src="shots/cust-detail.png" alt=""><figcaption>A customer’s page.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="task">
+    <h3>See which days a customer saved</h3>
+    <div class="with-shot">
+      <div>
+        <ol class="steps">
+          <li>Tap <b>More</b>, then <b>Savings calendar</b>.</li>
+          <li>Tap the customer.</li>
+          <li>Read the calendar. Green days are <b>Saved</b>. Red days are <b>Missed</b>. Today has a dark ring.</li>
+          <li>To collect for missed days or days ahead, tap <b>Catch up or pay ahead</b>.</li>
+        </ol>
+      </div>
+      <figure><img src="shots/calendar-2.png" alt=""><figcaption>The savings calendar for one customer.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="chapter" id="c9">
+  <div class="chapter-head">
+    <div class="num">Chapter 9</div>
+    <h2>Paying out a customer’s savings</h2>
+    <p>In the app this is called a <b>Redemption</b>. The customer gets a code to confirm that they really want their money. The office approves every payout.</p>
+  </div>
+
+  <div class="task">
+    <div class="with-shot">
+      <div>
+        <ol class="steps">
+          <li>Tap <b>Redemptions</b> on the bottom bar.</li>
+          <li>Find the customer. Customers whose plans end this week are listed under <b>Ending this week</b>. Tap the customer.</li>
+        </ol>
+        <p class="note"><b>Online customers</b> take out their savings in their own Vochus app. The app will tell you if this is the case.</p>
+      </div>
+      <figure><img src="shots/redeem.png" alt=""><figcaption>Choose the customer to pay out.</figcaption></figure>
+    </div>
+    <div class="with-shot" style="margin-top:4mm">
+      <div>
+        <ol class="steps from-4" style="counter-reset: s 2">
+          <li>Check <b>They’ll receive</b>. This is their total savings, less any fee. Tell the customer the amount.</li>
+          <li>Under <b>How are you paying them?</b> choose <b>Cash</b> (you hand it to them) or <b>Bank transfer</b> (it goes to their bank account).</li>
+          <li>For a bank transfer, type the bank, the 10-digit account number and the account name exactly as the bank shows it. Check every number with the customer. One wrong number sends the money to someone else.</li>
+          <li>Tap <b>Send code to customer</b>. The customer gets a 6-digit code by text message or email.</li>
+          <li>Ask the customer to read the code to you. Tap <b>They have the code</b>, type it, and tap <b>Confirm code</b>.</li>
+          <li>You will see <b>Sent for approval</b>. Nothing has been paid yet. The office now checks the payout.</li>
+        </ol>
+      </div>
+      <figure><img src="shots/redeem-2.png" alt=""><figcaption>Check the amount and choose how to pay.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="task keep">
+    <h3>After the office decides</h3>
+    <ul class="plain">
+      <li><b>If the office approves:</b> you get a message under the bell saying the customer’s redemption was paid. The customer is told too. For a bank transfer, the money goes to their account.</li>
+      <li><b>For a cash payout, give the customer the cash only after you see that message.</b> At the same moment, the app puts the same amount back into your wallet, so you get back the cash you hand over.</li>
+      <li><b>If the office turns it down:</b> the savings stay in the customer’s plan, and nothing is added to your wallet. Do not give any cash.</li>
+    </ul>
+    <p class="note"><b>Important:</b> if you hand over cash before the office approves and the payout is then turned down, that money will not come back to your wallet.</p>
+  </div>
+
+  <div class="task">
+    <p class="note"><b>If the customer already has a code</b> (for example they asked for the payout earlier), tap <b>Customer already has a code?</b> on the Redemptions screen and type it there.</p>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="chapter" id="c10">
+  <div class="chapter-head">
+    <div class="num">Chapter 10</div>
+    <h2>Transactions and receipts</h2>
+    <p>Every payment you record is kept in your list of transactions. You can open any one of them to see or share its receipt.</p>
+  </div>
+
+  <div class="task">
+    <div class="with-shot">
+      <div>
+        <ol class="steps">
+          <li>Tap <b>More</b>, then <b>Transactions</b>. (Or tap <b>See all</b> under <b>Recent transactions</b> on the Home screen.)</li>
+          <li>The top box shows today’s total. Tap <b>Savings</b>, <b>Redemptions</b> and the other buttons to show one kind only, or <b>Any date</b> to pick a day.</li>
+        </ol>
+        <p class="note"><b>Good to know:</b> at the end of each day, check that the cash in your hand matches <b>Today’s activity</b>.</p>
+      </div>
+      <figure><img src="shots/transactions.png" alt=""><figcaption>Your transactions for today.</figcaption></figure>
+    </div>
+    <div class="with-shot" style="margin-top:5mm">
+      <div>
+        <ol class="steps" style="counter-reset: s 2">
+          <li>Tap a transaction to open its receipt.</li>
+        </ol>
+        <p>The receipt shows the date and time, how it was paid, the customer, the plan, your name and the reference number. Show it to a customer who wants proof of a payment.</p>
+      </div>
+      <figure><img src="shots/receipt.png" alt=""><figcaption>A receipt.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section class="chapter" id="c11">
+  <div class="chapter-head">
+    <div class="num">Chapter 11</div>
+    <h2>Your commission</h2>
+    <p>You earn commission from the savings you collect and from rewards, such as for each new customer you register.</p>
+  </div>
+
+  <div class="task">
+    <h3>See what you earned</h3>
+    <div class="with-shot">
+      <div>
+        <ol class="steps">
+          <li>Tap <b>More</b>, then <b>Commission</b>.</li>
+          <li>The top shows what you earned this month and how much you can withdraw.</li>
+          <li><b>How you earned it</b> lists each kind of earning. <b>Sign-up rewards</b> lists the customers you were rewarded for.</li>
+        </ol>
+      </div>
+      <figure><img src="shots/commission.png" alt=""><figcaption>Your commission for the month.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="task">
+    <h3>Send your commission to your bank</h3>
+    <div class="with-shot">
+      <div>
+        <ol class="steps">
+          <li>On the Home screen, tap <b>Withdraw</b>. (Or tap <b>More</b>, then <b>Withdraw commission</b>.)</li>
+          <li>Check the bank account under <b>Paid into</b>. Tap <b>Change</b> if it is wrong.</li>
+          <li>Type the amount, or tap <b>Withdraw all</b>.</li>
+          <li>If you want, write a short note for the office.</li>
+          <li>Check <b>You receive</b>, then tap <b>Request withdrawal</b>.</li>
+        </ol>
+        <p class="note"><b>Good to know:</b> the office approves every withdrawal before it is paid. You can follow your request under <b>All requests</b> on the same screen.</p>
+      </div>
+      <figure><img src="shots/withdraw.png" alt=""><figcaption>Asking for your commission.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 12 -->
+<section class="chapter" id="c12">
+  <div class="chapter-head">
+    <div class="num">Chapter 12</div>
+    <h2>Getting help</h2>
+    <p>There are two ways to reach the Vochus office from the app.</p>
+  </div>
+
+  <div class="task">
+    <h3>Send a message to the office</h3>
+    <div class="with-shot">
+      <div>
+        <p>Use this for questions about your wallet, your commission, a customer, or anything else.</p>
+        <ol class="steps">
+          <li>Tap <b>More</b>, then <b>Chat with Vochus</b>.</li>
+          <li>Type your message at the bottom and tap the send arrow. You can also send a picture, such as a bank receipt.</li>
+        </ol>
+        <p>The office replies in the same chat. A number next to <b>Chat with Vochus</b> in the menu means you have a new reply.</p>
+      </div>
+      <figure><img src="shots/support.png" alt=""><figcaption>Chat with the Vochus office.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="task">
+    <h3>Report a problem</h3>
+    <div class="with-shot">
+      <div>
+        <p>Use this when something has gone wrong, for example a payment that did not show, a wrong amount, or a card that does not work.</p>
+        <ol class="steps">
+          <li>Tap <b>More</b>, then <b>Report a problem</b>.</li>
+          <li>Under <b>What is it about?</b> tap the closest choice, such as <b>Transaction Dispute</b> or <b>Wallet Funding Issue</b>.</li>
+          <li>In <b>Summary</b>, write the problem in a few words.</li>
+          <li>In <b>What happened</b>, give the details: the customer’s name, the amount, the time, and the reference number (TXN-…) if there is one.</li>
+          <li>Tap <b>Send report</b>.</li>
+        </ol>
+        <p>Your report and its progress are shown under <b>Your reports</b> on the same screen.</p>
+      </div>
+      <figure><img src="shots/report.png" alt=""><figcaption>Reporting a problem.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 13 -->
+<section class="chapter" id="c13">
+  <div class="chapter-head">
+    <div class="num">Chapter 13</div>
+    <h2>Keeping your account safe</h2>
+    <p>Your account holds your customers’ money and your own. Follow these rules every day.</p>
+  </div>
+  <div class="task">
+    <ul class="plain">
+      <li>Never tell anyone your password or your PIN, not even someone who says they work for Vochus.</li>
+      <li>Never give your customers’ codes to anyone else, and never ask a customer for their code unless you are paying out their savings with them in front of you.</li>
+      <li>Do not let anyone else use the app on your phone.</li>
+      <li>Record each payment while you are with the customer, and send them the receipt.</li>
+      <li>Put a screen lock on your phone. If your phone is lost or stolen, tell the Vochus office straight away.</li>
+      <li>Sign out with <b>More</b>, then <b>Sign out</b>, if you have to hand your phone to someone.</li>
+      <li>Only send money for your wallet to the account number the app shows you at that moment.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 14 -->
+<section class="chapter" id="c14">
+  <div class="chapter-head">
+    <div class="num">Chapter 14</div>
+    <h2>Common questions</h2>
+  </div>
+
+  <div class="qa"><h3>I recorded a saving for the wrong customer or the wrong amount. What do I do?</h3><p>Do not record it again to “fix” it. Use <b>Report a problem</b>, choose <b>Transaction Dispute</b>, and give the reference number from the receipt. The office will correct it.</p></div>
+  <div class="qa"><h3>Why did my wallet go down when a customer paid me?</h3><p>Because you are holding the customer’s cash. The app moves the same amount from your wallet into the customer’s savings. Your wallet plus the cash in your hand stays the same.</p></div>
+  <div class="qa"><h3>The customer says they paid, but the app says “Already recorded”.</h3><p>The payment for today is already in. Open <b>Transactions</b> and show the customer the receipt. If they want to pay for another day, use <b>Bulk Savings</b>.</p></div>
+  <div class="qa"><h3>I sent money for my wallet but it has not arrived.</h3><p>Wait a few minutes and do not send it again. If you left out the kobo, the app will ask you about it. If it still has not arrived, report it with <b>Wallet Funding Issue</b>.</p></div>
+  <div class="qa"><h3>My new customer is not in my list yet.</h3><p>The office must approve them first. Check <b>More</b>, then <b>Sign-ups &amp; upgrades</b>, to see where it is.</p></div>
+  <div class="qa"><h3>When do I give a customer their cash payout?</h3><p>Only after the office approves it and you get the message that their redemption was paid. Your wallet is paid back at the same time. Not when you confirm the code.</p></div>
+  <div class="qa"><h3>The customer did not get their payout code.</h3><p>Check the phone number and email on their customer page with them. Ask them to look in their text messages and email. If it still does not come, chat with the office.</p></div>
+  <div class="qa"><h3>When will my commission reach my bank?</h3><p>After the office approves your withdrawal. You can follow it under <b>All requests</b> on the <b>Withdraw commission</b> screen.</p></div>
+  <div class="qa"><h3>The app says my account is locked.</h3><p>On the sign-in screen tap <b>Account locked?</b> and follow Chapter 2.</p></div>
+</section>
+
+</body>
+</html>

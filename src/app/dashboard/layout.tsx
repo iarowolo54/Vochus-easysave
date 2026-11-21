@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { leaveEndedSession, sessionHasEnded } from '@/lib/session-ended'
 import BottomNav from '@/components/BottomNav'
 import { AGENT_NAV } from '@/components/nav-items'
+import { AGENT_GUIDE_URL } from '@/lib/agent-guide'
 import SessionKeepAlive from '@/components/SessionKeepAlive'
 import IdleSignOut from '@/components/IdleSignOut'
 import Logo from '@/components/Logo'
@@ -17,7 +18,8 @@ import { Icons, type IconName } from '@/components/ui/icons'
 import NotificationBell from '@/components/ui/NotificationBell'
 import { displayName, formatNaira } from '@/lib/format'
 
-const navItems: { section: string; items: { label: string; icon: IconName; href: string }[] }[] = [
+// `file` items are documents, not app pages: a plain link, so the Android app can pass them to the phone's browser.
+const navItems: { section: string; items: { label: string; icon: IconName; href: string; file?: boolean }[] }[] = [
   { section: 'Main', items: [
     { label: 'Home', icon: 'home', href: '/dashboard' },
     { label: 'Customers', icon: 'customers', href: '/dashboard/customers' },
@@ -50,6 +52,9 @@ const navItems: { section: string; items: { label: string; icon: IconName; href:
     { label: 'Chat with customers', icon: 'chat', href: '/dashboard/chat' },
     { label: 'Chat with Vochus', icon: 'support', href: '/dashboard/support' },
     { label: 'Report a problem', icon: 'report', href: '/dashboard/report' },
+  ]},
+  { section: 'Help', items: [
+    { label: 'How to use the app', icon: 'guide', href: AGENT_GUIDE_URL, file: true },
   ]},
   { section: 'Account', items: [
     { label: 'Settings', icon: 'settings', href: '/dashboard/settings' },
@@ -268,6 +273,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               {group.items.map(item => {
                 const Icon = Icons[item.icon]
                 const badge = item.href === '/dashboard/chat' ? chatUnread : item.href === '/dashboard/support' ? supportUnread : item.href === '/dashboard/customers/requests' ? requestsToFix : 0
+                if (item.file) return (
+                  <a key={item.href} href={item.href} target="_blank" rel="noopener" className="ag-nav-item">
+                    <Icon size={20} aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </a>
+                )
                 return (
                   <Link
                     key={item.href}
