@@ -83,6 +83,8 @@ export async function GET(req: NextRequest) {
   const session = guard.session
 
   const invites = await prisma.agentInvite.findMany({
+    // Not the draft: it holds the invited agent's photo and details.
+    select: { id: true, token: true, email: true, status: true, createdAt: true, expiresAt: true },
     orderBy: { createdAt: 'desc' },
     take: 50,
   })

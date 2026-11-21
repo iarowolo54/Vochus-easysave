@@ -618,6 +618,9 @@ model AgentInvite {
   status    String   @default("Pending")
   createdAt DateTime @default(now())
   expiresAt DateTime
+  /// What the invited agent has filled in so far (JSON, no password), so tapping the email's button again resumes
+  /// in any browser. Cleared when registration completes. Holds the photo: never select it into lists.
+  draft     String?
 }
 
 model GiftCardCategory {

@@ -5,6 +5,7 @@ import { logAudit } from '@/lib/audit'
 import { validatePhoto } from '@/lib/photo'
 import { findIdentityConflict } from '@/lib/identity'
 import { identityConflictResponse } from '@/lib/identity-response'
+import { findConfirmedEmail, parseDraft, resumeStep } from '@/lib/agent-onboard-draft'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
@@ -12,7 +13,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
   if (!invite) return NextResponse.json({ error: 'Invalid invite link' }, { status: 404 })
   if (invite.status === 'Completed') return NextResponse.json({ error: 'This invite has already been used' }, { status: 410 })
   if (invite.expiresAt < new Date()) return NextResponse.json({ error: 'This invite link has expired' }, { status: 410 })
-  return NextResponse.json({ email: invite.email })
+  // Progress saved from any browser, so tapping the email's button again carries on where they left off.
+  const emailVerified = !!(await findConfirmedEmail(prisma, invite.email))
+  const codePending = !emailVerified && !!(await prisma.emailOTP.findFirst({
+    where: { email: invite.email, verified: false, expiresAt: { gte: new Date() } }, select: { id: true },
+  }))
+  const saved = parseDraft(invite.draft)
+  const draft = saved && { ...saved, step: resumeStep(saved, emailVerified) }
+  return NextResponse.json({ email: invite.email, emailVerified, codePending, draft })
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -39,10 +47,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (!photoCheck.ok) return NextResponse.json({ error: photoCheck.error }, { status: 400 })
 
   // Email must have been verified recently. The browser check alone is not enough.
-  const verifiedOtp = await prisma.emailOTP.findFirst({
-    where: { email: invite.email, verified: true, createdAt: { gte: new Date(Date.now() - 60 * 60_000) } },
-    orderBy: { createdAt: 'desc' },
-  })
+  const verifiedOtp = await findConfirmedEmail(prisma, invite.email)
   if (!verifiedOtp) return NextResponse.json({ error: 'Confirm your email first' }, { status: 400 })
 
   const conflict = await findIdentityConflict(prisma, { phone, email: invite.email })
@@ -88,7 +93,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   await prisma.agentInvite.update({
     where: { token },
-    data: { status: 'Completed' },
+    data: { status: 'Completed', draft: null },
   })
   await prisma.emailOTP.deleteMany({ where: { id: verifiedOtp.id } })
 

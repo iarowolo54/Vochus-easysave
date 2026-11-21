@@ -37,9 +37,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ to
     to: invite.email,
     ...codeEmailMessage({
       subject: 'Your Vochus Easy Save verification code',
-      preheader: 'Use this code to verify your email address.',
+      preheader: 'Enter it on the registration page. If the page has closed, open your invitation email and tap Complete registration.',
       heading: 'Confirm your email',
-      intro: 'Use the code below to verify your email address during agent onboarding.',
+      intro: 'Go back to the registration page and enter this code there. If the page has closed, open your invitation email and tap "Complete registration" again. Your details are saved.',
       code,
       caption: 'This code expires in 10 minutes. Do not share it with anyone.',
       audience: 'agent',

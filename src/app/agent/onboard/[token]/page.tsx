@@ -48,13 +48,24 @@ export default function AgentOnboardPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState<{ agentId: string; name: string } | null>(null)
+  const [resumed, setResumed] = useState(false)
 
   useEffect(() => {
     fetch(`/api/agent/onboard/${token}`)
       .then(r => r.json())
       .then(d => {
-        if (d.email) setEmail(d.email)
-        else setInvalidMsg(d.error ?? 'Invalid invite link')
+        if (!d.email) { setInvalidMsg(d.error ?? 'Invalid invite link'); return }
+        setEmail(d.email)
+        setEmailVerified(d.emailVerified === true)
+        if (d.codePending === true) setOtpSent(true) // back with a code in hand: show the box, not Send
+        // Saved progress (from this or another browser): skip the welcome screens and carry on.
+        if (d.draft) {
+          setForm({ ...emptyForm, ...d.draft.form })
+          setPhoto(d.draft.photo ?? null)
+          setStep(d.draft.step)
+          setScreen('form')
+          setResumed(true)
+        }
       })
       .catch(() => setInvalidMsg('Network error'))
       .finally(() => setValidating(false))
@@ -83,6 +94,40 @@ export default function AgentOnboardPage() {
 
   const set = (k: keyof typeof emptyForm, v: string) => setForm(f => ({ ...f, [k]: v }))
 
+  // Progress is kept against the invite, not in this browser: Gmail's in-app browser closes when the agent goes back
+  // to the inbox for the code, and the email's button then opens a fresh page. The server keeps no NIN; no password is sent.
+  const latest = useRef({ step, form, photo })
+  latest.current = { step, form, photo }
+  const unsaved = useRef(false)
+  useEffect(() => { unsaved.current = true }, [form, photo])
+
+  function saveDraft(next?: { step?: number; photo?: string | null }) {
+    if (screen !== 'form') return
+    const draft = { step: next?.step ?? latest.current.step, form: latest.current.form, photo: next?.photo !== undefined ? next.photo : latest.current.photo }
+    unsaved.current = false
+    fetch(`/api/agent/onboard/${token}/draft`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft),
+    }).catch(() => { unsaved.current = true })
+  }
+  const saveRef = useRef(saveDraft)
+  saveRef.current = saveDraft
+
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden' && unsaved.current) saveRef.current() }
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  }, [])
+
+  function goTo(n: number) {
+    setStep(n)
+    saveDraft({ step: n })
+  }
+
+  function changePhoto(p: string | null) {
+    setPhoto(p)
+    saveDraft({ photo: p })
+  }
+
   function validateStep(): boolean {
     setError('')
     if (step === 1) {
@@ -103,6 +148,7 @@ export default function AgentOnboardPage() {
   }
 
   async function sendOtp() {
+    saveDraft() // they are about to leave for their inbox
     setLoading(true); setError('')
     try {
       const res = await fetch(`/api/agent/onboard/${token}/send-otp`, { method: 'POST' })
@@ -345,6 +391,11 @@ export default function AgentOnboardPage() {
           </div>
         </div>
         <div style={{ fontSize: 13, color: '#555' }}>Completing registration for <strong>{email}</strong></div>
+        {resumed && (
+          <div style={{ marginTop: 10, background: '#f0faf4', border: '1px solid #b6e8c8', borderRadius: 10, padding: '10px 14px', fontSize: 13, color: '#2e7d4f' }}>
+            Welcome back. We kept what you filled in.
+          </div>
+        )}
       </div>
 
       {/* Step indicator */}
@@ -399,7 +450,7 @@ export default function AgentOnboardPage() {
               <div><label style={lbl}>Next of Kin Phone *</label><input style={inp} type="tel" inputMode="numeric" maxLength={11} placeholder="Phone number" value={form.nokPhone} onKeyDown={blockNonDigit} onChange={e => set('nokPhone', digitsOnly(e.target.value).slice(0, 11))} /></div>
             </div>
             <div style={btnRow}>
-              <button style={btnPrimary} onClick={() => { if (validateStep()) setStep(2) }}>Next: Photo →</button>
+              <button style={btnPrimary} onClick={() => { if (validateStep()) goTo(2) }}>Next: Photo →</button>
             </div>
           </>
         )}
@@ -411,11 +462,11 @@ export default function AgentOnboardPage() {
               Take a clear photo of your face with your phone’s camera: plain background, no hat or sunglasses. Photos from your gallery can’t be used.
             </div>
             <div style={{ marginBottom: 16 }}>
-              <CameraCapture value={photo} onChange={setPhoto} facing="user" subject="your" />
+              <CameraCapture value={photo} onChange={changePhoto} facing="user" subject="your" />
             </div>
             <div style={{ ...btnRow, justifyContent: 'space-between' }}>
-              <button style={btnOutline} onClick={() => setStep(1)}>← Back</button>
-              <button style={btnPrimary} onClick={() => setStep(3)}>Next: Verify Email →</button>
+              <button style={btnOutline} onClick={() => goTo(1)}>← Back</button>
+              <button style={btnPrimary} onClick={() => goTo(3)}>Next: Verify Email →</button>
             </div>
           </>
         )}
@@ -424,7 +475,7 @@ export default function AgentOnboardPage() {
           <>
             <div style={sectionLabel}>Verify Your Email</div>
             <div style={{ background: '#f0faf4', border: '1px solid #b6e8c8', borderRadius: 10, padding: '12px 14px', fontSize: 13, color: '#2e7d4f', marginBottom: 20 }}>
-              We&apos;ll send a 6-digit code to <strong>{email}</strong>
+              {otpSent ? 'We sent a 6-digit code to' : <>We&apos;ll send a 6-digit code to</>} <strong>{email}</strong>
             </div>
             {emailVerified ? (
               <div style={{ textAlign: 'center', padding: '20px 0' }}>
@@ -454,8 +505,8 @@ export default function AgentOnboardPage() {
               </>
             )}
             <div style={{ ...btnRow, justifyContent: 'space-between', marginTop: 16 }}>
-              <button style={btnOutline} onClick={() => setStep(2)}>← Back</button>
-              <button style={{ ...btnPrimary, opacity: emailVerified ? 1 : .4 }} disabled={!emailVerified} onClick={() => { if (validateStep()) setStep(4) }}>Next: Password →</button>
+              <button style={btnOutline} onClick={() => goTo(2)}>← Back</button>
+              <button style={{ ...btnPrimary, opacity: emailVerified ? 1 : .4 }} disabled={!emailVerified} onClick={() => { if (validateStep()) goTo(4) }}>Next: Password →</button>
             </div>
           </>
         )}
@@ -486,7 +537,7 @@ export default function AgentOnboardPage() {
               </div>
             </div>
             <div style={{ ...btnRow, justifyContent: 'space-between' }}>
-              <button style={btnOutline} onClick={() => setStep(3)}>← Back</button>
+              <button style={btnOutline} onClick={() => goTo(3)}>← Back</button>
               <button style={{ ...btnPrimary, opacity: loading ? .6 : 1 }} disabled={loading} onClick={submit}>
                 {loading ? 'Submitting…' : '🚀 Submit Registration'}
               </button>
