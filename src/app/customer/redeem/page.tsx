@@ -35,7 +35,7 @@ const CURRENT_STEP: Record<string, number> = { Pending: 1, TokenValidated: 2, Ag
 const OPEN_REDEMPTION_STATUSES = IN_FLIGHT_REDEMPTION_STATUSES.filter(s => s !== 'Approved')
 
 function statusTone(s: string): 'success' | 'danger' | 'warn' {
-  return s === 'Approved' ? 'success' : s === 'Rejected' ? 'danger' : 'warn'
+  return s === 'Approved' ? 'success' : s === 'Rejected' || s === 'Cancelled' ? 'danger' : 'warn'
 }
 function statusLabel(s: string) {
   if (s === 'Pending') return 'Needs your code'
@@ -45,6 +45,7 @@ function statusLabel(s: string) {
   if (s === 'Finalizing') return 'Finalizing payout'
   if (s === 'Approved') return 'Paid'
   if (s === 'Rejected') return 'Declined'
+  if (s === 'Cancelled') return 'Cancelled by your agent'
   return s
 }
 

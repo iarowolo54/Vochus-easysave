@@ -5,6 +5,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { excludeExpiredPending, IN_FLIGHT_REDEMPTION_STATUSES } from '@/lib/redemption-statuses'
+import { describeOpenRequest } from '@/lib/redemption-open-request'
 import { sendSMS } from '@/lib/kudisms'
 import { collectionCodeChannels } from '@/lib/customer-channels'
 import { sendMail } from '@/lib/mail'
@@ -65,7 +66,7 @@ export async function POST(req: NextRequest) {
     const existing = await prisma.earlyRedemption.findFirst({
       where: { savingsPlanId: planId, status: { in: IN_FLIGHT_REDEMPTION_STATUSES }, ...excludeExpiredPending() },
     })
-    if (existing) return NextResponse.json({ error: 'A pending redemption request already exists for this customer' }, { status: 409 })
+    if (existing) return NextResponse.json({ error: 'A pending redemption request already exists for this customer', openRequest: describeOpenRequest(existing) }, { status: 409 })
 
     // Before the plan's end date this is an early collection, recorded and worded as one (flexible plans count the
     // whole end date as matured, the same rule their penalty uses).

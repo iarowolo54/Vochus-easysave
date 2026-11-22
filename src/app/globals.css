@@ -2794,3 +2794,10 @@ button.ui-cal-day:disabled:active { transform: none; }
   .ag-aotm { grid-template-columns: 1fr; }
   .ag-aotm-pic { max-width: 280px; margin: 0 auto; }
 }
+
+/* Agent Redeem: a request already holding the plan */
+.ag-open-request p { margin: 0 0 var(--ui-s2); }
+.ag-open-request p:last-child { margin-bottom: 0; }
+.ag-open-request strong { color: var(--ui-ink); }
+.ag-open-request-actions { display: flex; flex-wrap: wrap; gap: var(--ui-s2); margin-top: var(--ui-s2); }
+.ag-open-request-actions .ui-btn { flex: 1 1 140px; min-height: 44px; }

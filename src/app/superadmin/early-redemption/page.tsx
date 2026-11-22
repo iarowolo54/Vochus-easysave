@@ -131,6 +131,7 @@ function StatusBadge({ status }: { status: string }) {
     case 'Finalizing': return <span className="bdg bdg-b">Finalising payout</span>
     case 'Approved': return <span className="bdg bdg-g">Approved</span>
     case 'Rejected': return <span className="bdg bdg-r">Rejected</span>
+    case 'Cancelled': return <span className="bdg bdg-grey">Cancelled by agent</span>
     default: return <span className="bdg bdg-grey">{status}</span>
   }
 }

@@ -8,6 +8,7 @@ import { getPayoutMode } from '@/lib/payout-mode'
 import { asCustomerType } from '@/lib/customer-type'
 import { notifications, notify } from '@/lib/notifications'
 import { notifyCustomerRedemptionDeclined } from '@/lib/payout-notify'
+import { canAgentCancel } from '@/lib/redemption-open-request'
 
 export async function GET() {
   const session = await getServerSession(authOptions)
@@ -60,7 +61,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const { id } = await params
   const { action } = await req.json()
-  if (!['approve', 'reject'].includes(action)) return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
+  if (!['approve', 'reject', 'cancel'].includes(action)) return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
 
   const redemption = await prisma.earlyRedemption.findUnique({
     where: { id },
@@ -69,6 +70,29 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!redemption) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (redemption.savingsPlan.customer.agentId !== agent.id) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  // The agent drops their own request before the customer's code was confirmed, so they can send a new one.
+  // Nothing was decided about the money and the plan was never touched, so only the request changes.
+  if (action === 'cancel') {
+    const notCancellable = NextResponse.json({ error: 'This request has moved on, so only the office can change it now.' }, { status: 409 })
+    if (!canAgentCancel(redemption)) return notCancellable
+    // notify: none — the agent withdrew a request the customer never confirmed; the customer's code just stops working
+    const cancelled = await prisma.earlyRedemption.updateMany({
+      where: { id, status: 'Pending', ref: redemption.ref, tokenExpiry: { not: null } },
+      data: { status: 'Cancelled', decidedAt: new Date(), decidedBy: agent.agentId },
+    })
+    if (cancelled.count === 0) return notCancellable
+    logAudit({
+      action: 'agent_redemption_cancelled',
+      entity: 'EarlyRedemption',
+      entityId: id,
+      details: `Agent ${agent.name} (${agent.agentId}) cancelled redemption ${redemption.ref} for ${redemption.savingsPlan.customer.firstName} ${redemption.savingsPlan.customer.lastName} before the customer's code was confirmed`,
+      actorType: 'agent',
+      actorId: agent.id,
+      actorName: agent.name,
+    })
+    return NextResponse.json({ ok: true, status: 'Cancelled' })
   }
   if (redemption.status !== 'TokenValidated') {
     return NextResponse.json({ error: 'Not ready for agent approval' }, { status: 409 })

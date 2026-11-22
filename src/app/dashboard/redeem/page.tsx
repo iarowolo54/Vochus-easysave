@@ -13,6 +13,7 @@ import { avatarTint } from '@/lib/avatar'
 import { displayName, formatDate, formatNaira } from '@/lib/format'
 import { DEFAULT_FLEXIBLE_SETTINGS, flexibleDeduction, isFlexible } from '@/lib/flexible-savings'
 import { useFlexibleTerms } from '@/lib/use-flexible-terms'
+import type { OpenRequestInfo } from '@/lib/redemption-open-request'
 
 interface Plan {
   id: string; goal: string; status: string; balance: number; dailyAmount: number
@@ -92,6 +93,10 @@ export default function RedeemPage() {
   const [maturedPlans, setMaturedPlans] = useState<MaturePlan[] | null>(null)
   const [pendingCustomerRedemptions, setPendingCustomerRedemptions] = useState<PendingRequest[]>([])
   const [approving, setApproving] = useState<string | null>(null)
+  // A request that already holds the chosen plan, shown in place of a bare 'already exists'.
+  const [openRequest, setOpenRequest] = useState<OpenRequestInfo | null>(null)
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
 
   const search = useCallback(async () => {
     if (!query.trim()) { setResults([]); return }
@@ -169,6 +174,8 @@ export default function RedeemPage() {
   // Online customers collect in their own app, so those plans aren't offered here.
   const eligiblePlans = withMoney.filter(p => p.source !== 'self')
   const selectedPlan = eligiblePlans.find(p => p.id === selectedPlanId) ?? eligiblePlans[0] ?? null
+  const selectedPlanKey = selectedPlan?.id ?? ''
+  useEffect(() => { setOpenRequest(null); setConfirmCancel(false) }, [selectedPlanKey])
   // Flexible plans: commission, plus the penalty before the end date — the same rule the server applies to the request.
   const flexDeduct = selectedPlan && isFlexible(selectedPlan.cadence)
     ? flexibleDeduction({ source: selectedPlan.source ?? 'agent', balance: selectedPlan.balance, maturityDate: new Date(selectedPlan.maturityDate), at: new Date() }, { ...DEFAULT_FLEXIBLE_SETTINGS, ...flexTerms })
@@ -203,7 +210,7 @@ export default function RedeemPage() {
     if (!bankTransferReady) { setError('Choose the bank, enter the 10-digit account number and the account name.'); return }
     setLoading(true); setError('')
     let res: Response
-    let data: { error?: string; ref?: string; nameCheckNote?: string; netPayout?: number; tokenExpiry?: string; customerName?: string; sentTo?: { phone?: string; email?: string } }
+    let data: { error?: string; ref?: string; nameCheckNote?: string; netPayout?: number; tokenExpiry?: string; customerName?: string; sentTo?: { phone?: string; email?: string }; openRequest?: OpenRequestInfo }
     try {
       res = await fetch('/api/transactions/redemption/request', {
         method: 'POST',
@@ -223,8 +230,10 @@ export default function RedeemPage() {
       setError('No connection. Check your internet and try again.'); setLoading(false); return
     }
     if (!res.ok) {
-      if (res.status === 409) {
-        setError('A redemption code was already sent to this customer. Use “Customer already has a code” to finish it.')
+      if (res.status === 409 && data.openRequest) {
+        setOpenRequest(data.openRequest); setConfirmCancel(false)
+      } else if (res.status === 409) {
+        setError('This customer already has a redemption request in progress.')
       } else {
         setError(data.error ?? `The request didn’t go through (${res.status}). Please try again.`)
       }
@@ -263,6 +272,25 @@ export default function RedeemPage() {
     } catch {
       setError('No connection. Check your internet and try again.'); setLoading(false)
     }
+  }
+
+  async function cancelOpenRequest() {
+    if (!openRequest) return
+    setCancelling(true); setError('')
+    try {
+      const res = await fetch(`/api/agent/redemption/${openRequest.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'cancel' }),
+      })
+      const data = await res.json().catch(() => ({})) as { error?: string }
+      if (!res.ok) { setError(data.error ?? 'We couldn’t cancel it. Please try again.'); setConfirmCancel(false); setCancelling(false); return }
+      setOpenRequest(null); setConfirmCancel(false)
+      setToast('Request cancelled. You can send a new code now.')
+    } catch {
+      setError('No connection. Check your internet and try again.')
+    }
+    setCancelling(false)
   }
 
   async function lookupToken() {
@@ -421,6 +449,12 @@ export default function RedeemPage() {
                       )}
 
                       <FormError message={error} />
+                      {openRequest && (
+                        <OpenRequestNotice info={openRequest} customerName={selected ? `${selected.firstName} ${selected.lastName}` : ''}
+                          confirming={confirmCancel} cancelling={cancelling}
+                          onHaveCode={() => { setOpenRequest(null); setEnteredToken(''); setError(''); setStep('direct-verify') }}
+                          onCancel={() => setConfirmCancel(true)} onKeep={() => setConfirmCancel(false)} onConfirmCancel={cancelOpenRequest} />
+                      )}
 
                       {eligiblePlans.length > 1 && (
                         <>
@@ -518,6 +552,12 @@ export default function RedeemPage() {
                     <div className="ag-breakdown-total"><dt>They’ll receive</dt><dd>{formatNaira(preview?.net ?? 0)}</dd></div>
                   </dl>
                   <FormError message={error} />
+                  {openRequest && (
+                    <OpenRequestNotice info={openRequest} customerName={selected ? `${selected.firstName} ${selected.lastName}` : ''}
+                      confirming={confirmCancel} cancelling={cancelling}
+                      onHaveCode={() => { setOpenRequest(null); setEnteredToken(''); setError(''); setStep('direct-verify') }}
+                      onCancel={() => setConfirmCancel(true)} onKeep={() => setConfirmCancel(false)} onConfirmCancel={cancelOpenRequest} />
+                  )}
                   <div className="ag-flow-actions">
                     <button type="button" className="ui-btn ui-btn--primary ag-flow-cta" disabled={loading} onClick={generateToken}>
                       {loading ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Sending code…</> : 'Looks right, send code'}
@@ -618,6 +658,48 @@ export default function RedeemPage() {
           )}
           <p className="ag-fineprint ag-side-note">Tap a customer to start their payout.</p>
         </aside>
+      </div>
+    </div>
+  )
+}
+
+/** Why a new code can't go out yet, and the one thing the agent can do about it. */
+function OpenRequestNotice({ info, customerName, confirming, cancelling, onHaveCode, onCancel, onKeep, onConfirmCancel }: {
+  info: OpenRequestInfo; customerName: string; confirming: boolean; cancelling: boolean
+  onHaveCode: () => void; onCancel: () => void; onKeep: () => void; onConfirmCancel: () => void
+}) {
+  const who = customerName ? displayName(customerName) : 'This customer'
+  const expires = info.codeExpires
+    ? new Date(info.codeExpires).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' })
+    : ''
+  const where = info.stage === 'code'
+    ? `It’s waiting for the customer’s code, which works until ${expires}.`
+    : info.stage === 'agent'
+      ? 'The customer asked for it. Approve or decline it under Customers asking to redeem.'
+      : 'It’s with the office for approval, so only the office can change it now.'
+  return (
+    <div className="ui-banner ui-banner--warn ag-open-request" role="status">
+      <Icons.pending size={18} aria-hidden="true" />
+      <div>
+        <p><strong>{who} already has a request for {formatNaira(info.netPayout)}</strong> ({info.payoutMethod}, {info.ref}).</p>
+        <p>{where}</p>
+        {info.canCancel && !confirming && (
+          <div className="ag-open-request-actions">
+            <button type="button" className="ui-btn ui-btn--primary" onClick={onHaveCode}>They have the code</button>
+            <button type="button" className="ui-btn ui-btn--secondary" onClick={onCancel}>Cancel request</button>
+          </div>
+        )}
+        {info.canCancel && confirming && (
+          <>
+            <p>Cancel it? The code you sent will stop working, and you can send a new one.</p>
+            <div className="ag-open-request-actions">
+              <button type="button" className="ui-btn ui-btn--secondary ag-btn-danger" disabled={cancelling} onClick={onConfirmCancel}>
+                {cancelling ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Cancelling…</> : 'Yes, cancel it'}
+              </button>
+              <button type="button" className="ui-btn ui-btn--secondary" disabled={cancelling} onClick={onKeep}>Keep it</button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   )
