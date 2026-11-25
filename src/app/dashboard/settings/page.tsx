@@ -14,6 +14,7 @@ import { Icons } from '@/components/ui/icons'
 import PhoneSettings from '@/components/agent/PhoneSettings'
 import { formatDate, formatNaira } from '@/lib/format'
 import { blockNonDigit, digitsOnly } from '@/lib/numeric'
+import { getTextSize, setTextSize, type TextSize } from '@/lib/preferences'
 
 interface Agent { id: string; agentId: string; name: string; phone: string; location: string; walletBalance: number; createdAt: string; profileUnlocked: boolean; hasPin: boolean; photoUrl?: string | null; email?: string | null; emailVerified?: boolean; emailAlertsOn?: boolean }
 type Bank = { bankCode?: string; bankName?: string; accountNumber?: string; accountName?: string }
@@ -57,6 +58,14 @@ export default function SettingsPage() {
   const [pwError, setPwError] = useState('')
   const [pwBusy, setPwBusy] = useState(false)
   const [alertBusy, setAlertBusy] = useState(false)
+  const [textSize, setSize] = useState<TextSize>('normal')
+
+  useEffect(() => { setSize(getTextSize()) }, [])
+
+  function chooseSize(size: TextSize) {
+    setTextSize(size)
+    setSize(size)
+  }
 
   async function toggleEmailAlerts() {
     if (!agent) return
@@ -292,6 +301,17 @@ export default function SettingsPage() {
               </section>
             </>
           )}
+
+          <div className="ui-section-head"><h2>Display</h2></div>
+          <section className="ui-card">
+            <p className="ui-row-title" id="text-size-label">Text size</p>
+            <p className="ui-row-sub" style={{ marginBottom: 'var(--ui-s3)' }}>Make words and numbers smaller or bigger on this phone.</p>
+            <div className="ui-segment" role="group" aria-labelledby="text-size-label">
+              <button type="button" aria-pressed={textSize === 'small'} onClick={() => chooseSize('small')} style={{ fontSize: '0.85em' }}>Small</button>
+              <button type="button" aria-pressed={textSize === 'normal'} onClick={() => chooseSize('normal')}>Normal</button>
+              <button type="button" aria-pressed={textSize === 'large'} onClick={() => chooseSize('large')} style={{ fontSize: '1.15em' }}>Large</button>
+            </div>
+          </section>
 
           <div className="ui-section-head"><h2>Account</h2></div>
           <section className="ui-card ag-set-card">
