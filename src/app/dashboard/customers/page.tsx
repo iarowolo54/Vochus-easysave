@@ -24,8 +24,6 @@ interface Plan {
 
 interface Customer {
   id: string
-  /** True while the customer's account is locked to one phone. */
-  deviceBound?: boolean
   customerId: string
   firstName: string
   lastName: string
@@ -53,6 +51,8 @@ interface Customer {
   photoRejectReason?: string | null
   /** True once the deadline has passed without an approved photo. */
   photoPaused?: boolean
+  /** The office asked for a new photo of a customer who has one: only then can the agent replace it. */
+  photoRetake?: { state: 'asked' | 'pending' | 'rejected'; reason: string | null } | null
   /** Offline = agent-created cash saver; online = self-registered. Missing until the API sends it. */
   type?: CustomerType
   lastPaidAt?: string | null
@@ -176,9 +176,6 @@ export default function CustomersPage() {
   const [inviteLoading, setInviteLoading] = useState(false)
   const [inviteError, setInviteError] = useState('')
   const [inviteCopied, setInviteCopied] = useState(false)
-  const [resetFor, setResetFor] = useState<Customer | null>(null)
-  const [resetBusy, setResetBusy] = useState(false)
-  const [resetError, setResetError] = useState('')
   const limit = 10
   const router = useRouter()
   const wide = useWide()
@@ -304,28 +301,13 @@ export default function CustomersPage() {
     if (!selected || !customers.some(c => c.id === selected.id)) viewCustomer(customers[0], false)
   }, [wide, loading, customers, selected, viewCustomer])
 
-  async function resetDevice() {
-    const c = resetFor
-    if (!c) return
-    setResetBusy(true); setResetError('')
-    try {
-      const res = await fetch(`/api/customers/${c.id}/reset-device`, { method: 'POST' })
-      if (!res.ok) { setResetError('Couldn’t reset the phone. Check your connection and try again.'); return }
-      setCustomers(prev => prev.map(x => x.id === c.id ? { ...x, deviceBound: false } : x))
-      setSelected(prev => (prev && prev.id === c.id ? { ...prev, deviceBound: false } : prev))
-      setResetFor(null)
-    } catch {
-      setResetError('Couldn’t reset the phone. Check your connection and try again.')
-    } finally {
-      setResetBusy(false)
-    }
-  }
-
   // The photo now waits for the office; the customer's own photo doesn't change until it's approved.
   function photoSubmitted() {
     const c = photoFor
-    if (!c || c.photoStatus === 'ok') return
-    const mark = (x: Customer) => (x.id === c.id ? { ...x, photoStatus: 'pending' as const, photoRejectReason: null } : x)
+    if (!c) return
+    const mark = (x: Customer) => (x.id !== c.id ? x
+      : c.photoStatus === 'ok' ? { ...x, photoRetake: { state: 'pending' as const, reason: null } }
+      : { ...x, photoStatus: 'pending' as const, photoRejectReason: null })
     setCustomers(prev => prev.map(mark))
     setSelected(prev => (prev ? mark(prev) : prev))
   }
@@ -345,7 +327,6 @@ export default function CustomersPage() {
       expandedPlan={expandedPlan}
       setExpandedPlan={setExpandedPlan}
       go={go}
-      onResetDevice={() => { setResetError(''); setResetFor(selected) }}
       onRetakePhoto={() => { setPhotoStart(null); setPhotoFor(selected) }}
       onUploadPhoto={data => { setPhotoStart(data); setPhotoFor(selected) }}
       habit={habits[selected.customerId]}
@@ -559,20 +540,6 @@ export default function CustomersPage() {
         onSubmitted={photoSubmitted}
       />
 
-      <BottomSheet open={!!resetFor} onClose={() => { if (!resetBusy) setResetFor(null) }} title="Reset their phone?">
-        {resetFor && (
-          <>
-            <p className="ui-note">{fullName(resetFor)} is signed in on one phone. After you reset it they are signed out there, and can sign in on a new phone with their password. The next phone they sign in on becomes theirs. Their savings stay as they are.</p>
-            {resetError && <p className="ag-set-note ag-set-note--warn" role="alert"><Icons.error size={16} aria-hidden="true" /> {resetError}</p>}
-            <div className="ui-stack">
-              <button type="button" className="ui-btn ui-btn--primary ui-btn--block" disabled={resetBusy} onClick={resetDevice}>
-                {resetBusy ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Resetting…</> : 'Reset phone'}
-              </button>
-              <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" disabled={resetBusy} onClick={() => setResetFor(null)}>Cancel</button>
-            </div>
-          </>
-        )}
-      </BottomSheet>
     </div>
   )
 }
@@ -597,14 +564,13 @@ function HabitDot({ h }: { h: MonthStats }) {
   )
 }
 
-function CustomerDetail({ c, txns, txnsLoading, expandedPlan, setExpandedPlan, go, onResetDevice, onRetakePhoto, onUploadPhoto, habit }: {
+function CustomerDetail({ c, txns, txnsLoading, expandedPlan, setExpandedPlan, go, onRetakePhoto, onUploadPhoto, habit }: {
   c: Customer
   txns: Txn[]
   txnsLoading: boolean
   expandedPlan: string | null
   setExpandedPlan: (id: string | null) => void
   go: (path: string) => void
-  onResetDevice: () => void
   onRetakePhoto: () => void
   onUploadPhoto: (dataUrl: string) => void
   habit?: MonthStats
@@ -635,6 +601,20 @@ function CustomerDetail({ c, txns, txnsLoading, expandedPlan, setExpandedPlan, g
                 : c.photoPaused ? 'Saving for them is paused. Take their photo; it starts again once the office approves it.' : 'Take their photo, or saving for them will pause after the deadline.'}
             </p>
             {c.photoStatus !== 'pending' && <PhotoButtons onTake={onRetakePhoto} onUpload={onUploadPhoto} />}
+          </div>
+        </div>
+      )}
+
+      {c.photoStatus === 'ok' && c.photoRetake && (
+        <div className={`photo-remind photo-remind--${c.photoRetake.state === 'pending' ? 'yellow' : 'red'}`} role="status">
+          <Icons.camera size={20} aria-hidden="true" />
+          <div className="photo-remind-body">
+            <p className="photo-remind-title">{c.photoRetake.state === 'pending' ? 'New photo being checked' : c.photoRetake.state === 'rejected' ? 'New photo rejected' : 'Office needs a new photo'}</p>
+            <p className="photo-remind-text">
+              {c.photoRetake.state === 'pending' ? 'The office is checking it. Their current photo stays until then.'
+                : `${c.photoRetake.reason ?? 'The office needs a new photo.'} Take a new one.`}
+            </p>
+            {c.photoRetake.state !== 'pending' && <PhotoButtons onTake={onRetakePhoto} onUpload={onUploadPhoto} />}
           </div>
         </div>
       )}
@@ -673,18 +653,10 @@ function CustomerDetail({ c, txns, txnsLoading, expandedPlan, setExpandedPlan, g
         <button type="button" className="ui-btn ui-btn--secondary" onClick={() => go('/dashboard/loan-request')}><Icons.loan size={18} aria-hidden="true" /> New loan</button>
         <button type="button" className="ui-btn ui-btn--secondary" onClick={() => go('/dashboard/loan-repay')}><Icons.repay size={18} aria-hidden="true" /> Pay loan</button>
       </div>
-      <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={onRetakePhoto}>
-        <Icons.image size={18} aria-hidden="true" /> {c.photoUrl ? 'Retake photo' : 'Add photo'}
-      </button>
       {c.type === 'online' && c.status === 'Active' && (
         <Link href={`/dashboard/make-agent?id=${encodeURIComponent(c.id)}`} className="ui-btn ui-btn--secondary ui-btn--block">
           <Icons.customers size={18} aria-hidden="true" /> Make agent
         </Link>
-      )}
-      {c.deviceBound && (
-        <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={onResetDevice}>
-          <Icons.device size={18} aria-hidden="true" /> Reset their phone
-        </button>
       )}
 
       <h3 className="ag-profile-section">Details</h3>
@@ -769,6 +741,7 @@ function CustomerDetail({ c, txns, txnsLoading, expandedPlan, setExpandedPlan, g
 
 /** The small photo-deadline mark on a customer row. */
 function PhotoTag({ c }: { c: Customer }) {
+  if (c.photoStatus === 'ok' && c.photoRetake && c.photoRetake.state !== 'pending') return <span className="photo-tag photo-tag--rejected">New photo needed</span>
   if (!c.photoStatus || c.photoStatus === 'ok') return null
   const text = c.photoStatus === 'pending' ? 'Photo being checked' : c.photoStatus === 'rejected' ? 'Photo rejected' : 'No photo'
   return <span className={`photo-tag photo-tag--${c.photoStatus}`}>{text}</span>

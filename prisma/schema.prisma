@@ -201,7 +201,7 @@ model CustomerPhotoRequest {
   customer          Customer  @relation(fields: [customerId], references: [id])
   agentId           String
   agent             Agent     @relation(fields: [agentId], references: [id])
-  status            String    @default("Pending") // Pending | Approved | Rejected
+  status            String    @default("Pending") // Pending | Approved | Rejected | Requested (office asked for a new photo)
   /// Base64 data URL; never select it into a list. Cleared once decided.
   photoUrl          String?
   rejectReason      String?

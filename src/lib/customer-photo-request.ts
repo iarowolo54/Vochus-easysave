@@ -31,6 +31,11 @@ export async function submitAgentPhoto(
   // Own-the-data: only the customer's own agent.
   const customer = await client.customer.findFirst({ where: { id: i.customerDbId, agentId: i.agent.id }, select: { id: true, firstName: true, lastName: true, customerId: true, photoUrl: true } })
   if (!customer) return { ok: false, status: 404, error: 'Customer not found' }
+  // A customer who already has an approved photo keeps it until the office asks for a new one.
+  if (customer.photoUrl) {
+    const latest = (await latestPhotoRequests(client, [customer.id])).get(customer.id) ?? null
+    if (!agentMaySendPhoto(true, latest)) return { ok: false, status: 409, error: 'This customer already has a photo. The office will ask if they need a new one.' }
+  }
 
   const now = new Date()
   const requestId = await client.$transaction(async tx => {
@@ -39,9 +44,17 @@ export async function submitAgentPhoto(
       where: { pendingCustomerId: customer.id, status: 'Pending' },
       data: { photoUrl, submittedAt: now, agentId: i.agent.id },
     })
+    // An office ask (Requested) becomes the waiting photo, so the ask and the answer are one request.
+    const asked = waiting.count === 1 ? null : await tx.customerPhotoRequest.findFirst({ where: { customerId: customer.id, status: 'Requested' }, orderBy: { submittedAt: 'desc' }, select: { id: true } })
     const id = waiting.count === 1
       ? (await tx.customerPhotoRequest.findUniqueOrThrow({ where: { pendingCustomerId: customer.id }, select: { id: true } })).id
-      : (await tx.customerPhotoRequest.create({ data: { customerId: customer.id, agentId: i.agent.id, photoUrl, pendingCustomerId: customer.id }, select: { id: true } })).id
+      : asked
+        ? (await tx.customerPhotoRequest.update({
+            where: { id: asked.id },
+            data: { status: 'Pending', photoUrl, submittedAt: now, agentId: i.agent.id, pendingCustomerId: customer.id, rejectReason: null, decidedAt: null, decidedBy: null, decidedById: null },
+            select: { id: true },
+          })).id
+        : (await tx.customerPhotoRequest.create({ data: { customerId: customer.id, agentId: i.agent.id, photoUrl, pendingCustomerId: customer.id }, select: { id: true } })).id
     await tx.auditLog.create({
       data: {
         action: 'customer_photo_submitted', entity: 'CustomerPhotoRequest', entityId: id, actorType: 'agent', actorId: i.agent.id, actorName: i.agent.name,
@@ -51,6 +64,56 @@ export async function submitAgentPhoto(
     return id
   })
   return { ok: true, requestId }
+}
+
+/**
+ * Whether the agent may send a photo: always when the customer has none; when they have one, only after the office
+ * asked for a new one (Requested), while that new one waits (Pending), or after it was rejected (Rejected).
+ */
+export function agentMaySendPhoto(hasPhoto: boolean, latest: { status: string } | null): boolean {
+  if (!hasPhoto) return true
+  return latest?.status === 'Requested' || latest?.status === 'Pending' || latest?.status === 'Rejected'
+}
+
+/**
+ * For a customer who has a photo: where the office's ask for a new one stands ('asked', 'pending', 'rejected'), or null
+ * when nothing is asked. Saving is never paused by this; only a missing photo pauses it.
+ */
+export function photoRetakeOf(hasPhoto: boolean, latest: { status: string; rejectReason: string | null } | null): { state: 'asked' | 'pending' | 'rejected'; reason: string | null } | null {
+  if (!hasPhoto || !latest) return null
+  if (latest.status === 'Requested') return { state: 'asked', reason: latest.rejectReason }
+  if (latest.status === 'Pending') return { state: 'pending', reason: null }
+  if (latest.status === 'Rejected') return { state: 'rejected', reason: latest.rejectReason }
+  return null
+}
+
+/**
+ * The office asks the customer's agent for a new photo of a customer who already has one. Recorded as a request with
+ * status Requested (no photo yet, the reason in rejectReason); the agent's next photo goes through the usual check.
+ */
+export async function askForNewPhoto(client: PrismaClient, i: { customerDbId: string; admin: Admin; reason: string }): Promise<{ ok: true } | Fail> {
+  const reason = i.reason.trim()
+  if (reason.length < 3 || reason.length > 300) return { ok: false, status: 400, error: 'Say why a new photo is needed (3 to 300 characters).' }
+  const customer = await client.customer.findUnique({ where: { id: i.customerDbId }, select: { id: true, firstName: true, lastName: true, customerId: true, photoUrl: true, agentId: true } })
+  if (!customer) return { ok: false, status: 404, error: 'Customer not found' }
+  if (!customer.photoUrl) return { ok: false, status: 409, error: 'This customer has no photo yet. Their agent is already asked to add one.' }
+  const latest = (await latestPhotoRequests(client, [customer.id])).get(customer.id) ?? null
+  if (latest?.status === 'Requested') return { ok: false, status: 409, error: 'A new photo has already been asked for.' }
+  if (latest?.status === 'Pending') return { ok: false, status: 409, error: 'A new photo is already waiting to be checked.' }
+  const customerName = `${customer.firstName} ${customer.lastName}`
+  const now = new Date()
+  await client.$transaction(async tx => {
+    const row = await tx.customerPhotoRequest.create({
+      data: { customerId: customer.id, agentId: customer.agentId, status: 'Requested', rejectReason: reason, submittedAt: now, decidedAt: now, decidedBy: i.admin.name, decidedById: i.admin.id ?? null },
+      select: { id: true },
+    })
+    // notify: customerPhotoRequested
+    await notify(tx, notifications.customerPhotoRequested({ id: row.id, agentId: customer.agentId, customerName }))
+    await tx.auditLog.create({
+      data: { action: 'customer_photo_requested', entity: 'CustomerPhotoRequest', entityId: row.id, actorType: i.admin.type, actorId: i.admin.id, actorName: i.admin.name, details: `Asked for a new photo of ${customerName} (${customer.customerId}): ${reason}` },
+    })
+  })
+  return { ok: true }
 }
 
 async function load(client: PrismaClient, id: string) {

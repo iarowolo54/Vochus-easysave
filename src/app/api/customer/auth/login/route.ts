@@ -142,7 +142,7 @@ export async function POST(req: NextRequest) {
     if (!customer.boundDeviceId) {
       await prisma.customer.update({ where: { id: customer.id }, data: { boundDeviceId: deviceId } }).catch(() => {})
     } else if (customer.boundDeviceId !== deviceId) {
-      return NextResponse.json({ error: 'This account is locked to another mobile device. Contact your agent to reset device binding.' }, { status: 403 })
+      return NextResponse.json({ error: 'This account is locked to another phone. Contact Vochus support to move it to this phone.' }, { status: 403 })
     }
   }
 

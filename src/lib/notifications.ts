@@ -25,7 +25,7 @@ export type NotificationKind =
   | 'ajo_joined' | 'ajo_started' | 'ajo_paid' | 'ajo_paid_agent' | 'ajo_round_out' | 'ajo_due' | 'ajo_late' | 'ajo_replaced'
   | 'new_phone'
   | 'customer_request_approved' | 'customer_request_denied' | 'customer_request_needs_funds'
-  | 'customer_photo_approved' | 'customer_photo_rejected'
+  | 'customer_photo_approved' | 'customer_photo_rejected' | 'customer_photo_requested'
   | 'agent_upgrade_approved' | 'became_agent' | 'agent_upgrade_denied'
   | 'fee_refunded' | 'commission_returned'
   | 'support_reply'
@@ -99,6 +99,14 @@ export const notifications = {
     return [{
       recipient: agent(f.agentId), kind: 'customer_photo_rejected', title: `${name(f.customerName)}’s photo was rejected`,
       body: 'See why, then take a new photo.', href: '/dashboard/customers', dedupeKey: `customer-photo-rejected:${f.id}:${f.decidedAt.getTime()}`,
+    }]
+  },
+
+  /** The office wants a new photo of a customer who has one. The reason shows on the customer, never in the notification. */
+  customerPhotoRequested(f: { id: string; agentId: string; customerName: string }): NotificationEvent[] {
+    return [{
+      recipient: agent(f.agentId), kind: 'customer_photo_requested', title: `Take a new photo of ${name(f.customerName)}`,
+      body: 'The office needs a new photo. Open the customer to see why.', href: '/dashboard/customers', dedupeKey: `customer-photo-requested:${f.id}`,
     }]
   },
 

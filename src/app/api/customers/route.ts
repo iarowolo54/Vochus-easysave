@@ -8,7 +8,7 @@ import { prisma } from '@/lib/prisma'
 import { asCustomerType } from '@/lib/customer-type'
 import { money } from '@/lib/wallet-guard'
 import { planLengthRange } from '@/lib/plan-length-filter'
-import { latestPhotoRequests } from '@/lib/customer-photo-request'
+import { latestPhotoRequests, photoRetakeOf } from '@/lib/customer-photo-request'
 import { photoBlockedIds, photoStatusOf } from '@/lib/photo-deadline'
 
 export async function GET(req: NextRequest) {
@@ -154,8 +154,8 @@ export async function GET(req: NextRequest) {
       photoUrl: c.photoUrl ? `/api/customers/${c.id}/photo` : null,
       ...(({ status, rejectReason }) => ({ photoStatus: status, photoRejectReason: rejectReason }))(photoStatusOf(!!c.photoUrl, photoReqs.get(c.id) ?? null)),
       photoPaused: photoPausedIds.has(c.id),
-      // Whether the account is locked to a phone; the device id itself is never sent.
-      deviceBound: c.boundDeviceId != null,
+      // The office asked for a new photo of a customer who has one: only then may the agent replace it.
+      photoRetake: photoRetakeOf(!!c.photoUrl, photoReqs.get(c.id) ?? null),
     }
   })
 

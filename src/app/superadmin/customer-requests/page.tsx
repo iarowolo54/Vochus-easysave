@@ -282,9 +282,9 @@ function RequestDialog({ id, canManage, onClose, onDone }: { id: string; canMana
   )
 }
 
-type PhotoStatusName = 'Pending' | 'Approved' | 'Rejected'
-const PHOTO_BADGE: Record<PhotoStatusName, string> = { Pending: 'bdg-a', Approved: 'bdg-g', Rejected: 'bdg-r' }
-const PHOTO_LABEL: Record<PhotoStatusName, string> = { Pending: 'Waiting', Approved: 'Approved', Rejected: 'Rejected' }
+type PhotoStatusName = 'Pending' | 'Approved' | 'Rejected' | 'Requested'
+const PHOTO_BADGE: Record<PhotoStatusName, string> = { Pending: 'bdg-a', Approved: 'bdg-g', Rejected: 'bdg-r', Requested: 'bdg-a' }
+const PHOTO_LABEL: Record<PhotoStatusName, string> = { Pending: 'Waiting', Approved: 'Approved', Rejected: 'Rejected', Requested: 'New photo asked' }
 interface PhotoRow {
   id: string; status: PhotoStatusName; rejectReason: string | null; submittedAt: string; decidedAt: string | null; decidedBy: string | null
   customer: { id: string; firstName: string; lastName: string; customerId: string }; agent: { name: string; agentId: string }
@@ -417,7 +417,7 @@ function PhotoDialog({ id, canManage, onClose, onDone }: { id: string; canManage
         <figure className="cr-photo">
           {r.photoUrl
             ? <a href={r.photoUrl} target="_blank" rel="noreferrer" aria-label="Open the new photo full size"><img src={r.photoUrl} alt={`New photo of ${name}`} /></a>
-            : <p className="cm-muted">{r.status === 'Approved' ? 'This photo is now on the customer’s account.' : 'Not kept after the decision.'}</p>}
+            : <p className="cm-muted">{r.status === 'Approved' ? 'This photo is now on the customer’s account.' : r.status === 'Requested' ? 'Asked for. The agent’s photo shows here once they send it.' : 'Not kept after the decision.'}</p>}
           <figcaption className="td-sub">New photo</figcaption>
         </figure>
         <figure className="cr-photo">
@@ -433,7 +433,7 @@ function PhotoDialog({ id, canManage, onClose, onDone }: { id: string; canManage
         <LedgerRow label="Type">{r.customer.type === 'online' ? 'Online' : 'Offline'}</LedgerRow>
       </Ledger>
       {r.status !== 'Pending' && r.decidedAt && (
-        <Ledger title={r.status === 'Rejected' ? 'Rejected' : 'Decision'}>
+        <Ledger title={r.status === 'Rejected' ? 'Rejected' : r.status === 'Requested' ? 'New photo asked' : 'Decision'}>
           {r.rejectReason && <LedgerRow label="Reason">{r.rejectReason}</LedgerRow>}
           <LedgerRow label="By">{r.decidedBy}</LedgerRow>
           <LedgerRow label="When">{dateTime(r.decidedAt)}</LedgerRow>

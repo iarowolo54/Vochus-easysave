@@ -5,7 +5,7 @@ import { isFlexible } from '@/lib/flexible-savings'
 
 import { useState, useEffect, useCallback, type ReactNode } from 'react'
 import {
-  Avatar, ConfirmModal, Empty, LoadError, Modal, PageHeader, Pager, SearchField, Segmented,
+  Avatar, ConfirmModal, Empty, Field, LoadError, Modal, PageHeader, Pager, SearchField, Segmented,
   TableSkeleton, dateTime, naira, nairaKobo, shortDate, useDebounced, useToast,
 } from '../_components/admin-ui'
 import { ClearSignInLockModal, SendResetCodeModal } from '../_components/send-reset-code'
@@ -141,6 +141,7 @@ export default function CustomersPage() {
   const [lockTarget, setLockTarget] = useState<Customer | null>(null)
   const [sendCodeFor, setSendCodeFor] = useState<Customer | null>(null)
   const [editFor, setEditFor] = useState<Customer | null>(null)
+  const [askPhotoFor, setAskPhotoFor] = useState<Customer | null>(null)
   const [clearLockFor, setClearLockFor] = useState<Customer | null>(null)
   const [resetDeviceFor, setResetDeviceFor] = useState<Customer | null>(null)
   const [resetBusy, setResetBusy] = useState(false)
@@ -339,6 +340,7 @@ export default function CustomersPage() {
             <button type="button" className="btn btn-outline" onClick={() => { setSendCodeFor(detail); setDetail(null) }}>Send reset code</button>
             <button type="button" className="btn btn-outline" onClick={() => { setClearLockFor(detail); setDetail(null) }}>Clear sign-in lock</button>
             <button type="button" className="btn btn-outline" onClick={() => { setResetError(''); setResetDeviceFor(detail); setDetail(null) }}>Reset device</button>
+            {detail.photoUrl && <button type="button" className="btn btn-outline" onClick={() => { setAskPhotoFor(detail); setDetail(null) }}>Ask for new photo</button>}
             {(detail.status === 'Active' || detail.status === 'Locked') && (
               <button type="button" className={`btn ${detail.status === 'Active' ? 'btn-danger' : 'btn-green'}`} onClick={() => { const c = detail; setDetail(null); askLock(c) }}>
                 {detail.status === 'Active' ? 'Lock account' : 'Unlock account'}
@@ -462,10 +464,50 @@ export default function CustomersPage() {
         <EditProfileModal who="customer" id={editFor.id} name={editFor.name} onClose={() => setEditFor(null)}
           onSaved={msg => { setEditFor(null); toast(msg, 'success'); load() }} />
       )}
+      {askPhotoFor && (
+        <AskPhotoModal id={askPhotoFor.id} name={askPhotoFor.name} onClose={() => setAskPhotoFor(null)}
+          onSent={() => { const n = askPhotoFor.name; setAskPhotoFor(null); toast(`Their agent is asked for a new photo of ${n}`, 'success') }} />
+      )}
       {sendCodeFor && (
         <SendResetCodeModal actorType="customer" id={sendCodeFor.id} name={sendCodeFor.name} onClose={() => setSendCodeFor(null)}
           onSent={msg => { setSendCodeFor(null); toast(msg, 'success') }} />
       )}
     </>
+  )
+}
+
+/** Asks the customer's agent for a new photo. Agents can't replace an approved photo until this is sent. */
+function AskPhotoModal({ id, name, onClose, onSent }: { id: string; name: string; onClose: () => void; onSent: () => void }) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const ready = reason.trim().length >= 3
+
+  async function send() {
+    setBusy(true); setError('')
+    try {
+      const res = await fetch(`/api/admin/customers/${id}/ask-photo`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }),
+      })
+      const data: { ok?: boolean; error?: string } = await res.json().catch(() => ({}))
+      if (!res.ok || !data.ok) { setError(data.error ?? 'The request wasn’t sent. Try again.'); return }
+      onSent()
+    } catch {
+      setError('No connection. Check your internet and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title={`Ask for a new photo of ${name}`} sub="Their agent sees this and takes a new photo. The current photo stays until you approve the new one." icon="camera" busy={busy} error={error} onClose={onClose}
+      footer={<>
+        <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" className="btn btn-green" disabled={busy || !ready} aria-busy={busy} onClick={send}>{busy ? 'Sending…' : 'Ask agent'}</button>
+      </>}>
+      <Field id="ap-reason" label="Why is a new photo needed?">
+        <textarea id="ap-reason" rows={3} maxLength={300} value={reason} onChange={e => setReason(e.target.value)} />
+      </Field>
+    </Modal>
   )
 }

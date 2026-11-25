@@ -16,7 +16,7 @@ export const NOTIFICATION_TONE: Record<NotificationKind, [Tone, IconName]> = {
   ajo_round_out: ['in', 'cash'], ajo_due: ['attention', 'calendar'], ajo_late: ['attention', 'calendar'], ajo_replaced: ['attention', 'customers'],
   new_phone: ['security', 'device'],
   customer_request_approved: ['in', 'check'], customer_request_denied: ['attention', 'error'], customer_request_needs_funds: ['attention', 'wallet'],
-  customer_photo_approved: ['in', 'camera'], customer_photo_rejected: ['attention', 'camera'],
+  customer_photo_approved: ['in', 'camera'], customer_photo_rejected: ['attention', 'camera'], customer_photo_requested: ['attention', 'camera'],
   agent_upgrade_approved: ['in', 'check'], became_agent: ['in', 'team'], agent_upgrade_denied: ['attention', 'error'],
   fee_refunded: ['in', 'deposit'], commission_returned: ['out', 'commission'],
   support_reply: ['in', 'chat'],

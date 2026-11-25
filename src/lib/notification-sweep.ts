@@ -98,6 +98,7 @@ export function backfillEvents(rows: SweepRows, opts: { since: Date; agentCodes?
     const facts = { id: r.id, agentId: r.agentId, customerName: `${r.customer.firstName} ${r.customer.lastName}` }
     if (r.status === 'Approved') out.push(...at(N.customerPhotoApproved(facts), r.decidedAt))
     if (r.status === 'Rejected') out.push(...at(N.customerPhotoRejected({ ...facts, decidedAt: r.decidedAt }), r.decidedAt))
+    if (r.status === 'Requested') out.push(...at(N.customerPhotoRequested(facts), r.decidedAt))
   }
 
   for (const r of rows.agentUpgrades ?? []) {
