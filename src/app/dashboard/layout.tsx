@@ -10,7 +10,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { leaveEndedSession, sessionHasEnded } from '@/lib/session-ended'
 import BottomNav from '@/components/BottomNav'
 import { AGENT_NAV } from '@/components/nav-items'
-import { AGENT_GUIDE_URL } from '@/lib/agent-guide'
 import SessionKeepAlive from '@/components/SessionKeepAlive'
 import IdleSignOut from '@/components/IdleSignOut'
 import Logo from '@/components/Logo'
@@ -54,7 +53,7 @@ const navItems: { section: string; items: { label: string; icon: IconName; href:
     { label: 'Report a problem', icon: 'report', href: '/dashboard/report' },
   ]},
   { section: 'Help', items: [
-    { label: 'How to use the app', icon: 'guide', href: AGENT_GUIDE_URL, file: true },
+    { label: 'How to use the app', icon: 'guide', href: '/dashboard/help' },
   ]},
   { section: 'Account', items: [
     { label: 'Settings', icon: 'settings', href: '/dashboard/settings' },
@@ -63,6 +62,7 @@ const navItems: { section: string; items: { label: string; icon: IconName; href:
 
 const pageTitles: Record<string, string> = {
   '/dashboard': 'Home',
+  '/dashboard/help': 'How to use the app',
   '/dashboard/customers': 'Customers',
   '/dashboard/customers/requests': 'Sign-ups & upgrades',
   '/dashboard/make-agent': 'Make agent',

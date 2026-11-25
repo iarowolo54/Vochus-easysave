@@ -224,8 +224,9 @@ export default function CustomerSettingsPage() {
         <div className="ui-section-head"><h2>Display</h2></div>
         <section className="ui-card">
           <p className="ui-row-title" id="text-size-label">Text size</p>
-          <p className="ui-row-sub" style={{ marginBottom: 'var(--ui-s3)' }}>Make words and numbers bigger on this phone.</p>
+          <p className="ui-row-sub" style={{ marginBottom: 'var(--ui-s3)' }}>Make words and numbers smaller or bigger on this phone.</p>
           <div className="ui-segment" role="group" aria-labelledby="text-size-label">
+            <button type="button" aria-pressed={textSize === 'small'} onClick={() => chooseSize('small')} style={{ fontSize: '0.85em' }}>Small</button>
             <button type="button" aria-pressed={textSize === 'normal'} onClick={() => chooseSize('normal')}>Normal</button>
             <button type="button" aria-pressed={textSize === 'large'} onClick={() => chooseSize('large')} style={{ fontSize: '1.15em' }}>Large</button>
           </div>

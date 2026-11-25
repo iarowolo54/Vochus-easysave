@@ -1,7 +1,7 @@
 // Per-device display preferences. Stored in localStorage on purpose: they belong to the phone
 // (a shared family phone may want large text), and losing them is harmless.
 
-export type TextSize = 'normal' | 'large'
+export type TextSize = 'small' | 'normal' | 'large'
 
 const TEXT_SIZE_KEY = 'ves.textSize'
 const HIDE_BALANCE_KEY = 'ves.hideBalance'
@@ -18,12 +18,14 @@ function write(key: string, value: string | null) {
 }
 
 export function getTextSize(): TextSize {
-  return read(TEXT_SIZE_KEY) === 'large' ? 'large' : 'normal'
+  const v = read(TEXT_SIZE_KEY)
+  return v === 'large' || v === 'small' ? v : 'normal'
 }
 
 export function setTextSize(size: TextSize) {
-  write(TEXT_SIZE_KEY, size === 'large' ? 'large' : null)
-  if (size === 'large') document.documentElement.dataset.textSize = 'large'
+  const stored = size === 'normal' ? null : size
+  write(TEXT_SIZE_KEY, stored)
+  if (stored) document.documentElement.dataset.textSize = stored
   else delete document.documentElement.dataset.textSize
 }
 
@@ -35,6 +37,6 @@ export function setHideBalance(hide: boolean) {
   write(HIDE_BALANCE_KEY, hide ? '1' : null)
 }
 
-/** Inlined in the root layout so large text is applied before first paint, not after a flash. */
+/** Inlined in the root layout so the chosen text size is applied before first paint, not after a flash. */
 export const TEXT_SIZE_BOOT_SCRIPT =
-  `try{if(localStorage.getItem('${TEXT_SIZE_KEY}')==='large')document.documentElement.dataset.textSize='large'}catch(e){}`
+  `try{var s=localStorage.getItem('${TEXT_SIZE_KEY}');if(s==='large'||s==='small')document.documentElement.dataset.textSize=s}catch(e){}`

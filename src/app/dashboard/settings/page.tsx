@@ -11,7 +11,6 @@ import { FieldError, FormError } from '@/components/ui/FormErrors'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import Toast from '@/components/ui/Toast'
 import { Icons } from '@/components/ui/icons'
-import { AGENT_GUIDE_URL } from '@/lib/agent-guide'
 import PhoneSettings from '@/components/agent/PhoneSettings'
 import { formatDate, formatNaira } from '@/lib/format'
 import { blockNonDigit, digitsOnly } from '@/lib/numeric'
@@ -306,7 +305,7 @@ export default function SettingsPage() {
           <div className="ui-section-head"><h2>How to use the app</h2></div>
           <section className="ui-card ag-set-card">
             <p className="ui-row-sub">A step-by-step guide with pictures of each screen: recording savings, enrolling customers, payouts and more.</p>
-            <a href={AGENT_GUIDE_URL} target="_blank" rel="noopener" className="ui-btn ui-btn--secondary ui-btn--block"><Icons.guide size={18} aria-hidden="true" /> Open the guide</a>
+            <Link href="/dashboard/help" className="ui-btn ui-btn--secondary ui-btn--block"><Icons.guide size={18} aria-hidden="true" /> Open the guide</Link>
           </section>
 
           <div className="ui-section-head"><h2>Android app</h2></div>
