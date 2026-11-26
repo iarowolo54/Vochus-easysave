@@ -171,6 +171,10 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     if (record.status === 'Pending' && record.tokenExpiry) {
       return conflict('The customer hasn’t confirmed this request with their code yet, so it can’t be approved. You can reject it.')
     }
+    // The customer's agent has to approve a confirmed request before the office pays it.
+    if (record.status === 'TokenValidated') {
+      return conflict('The agent hasn’t approved this request yet, so it can’t be paid. You can reject it.')
+    }
     // An agent's payout in another name goes ahead only if the admin has seen both names and says so, with their PIN.
     const nameOverride = heldForNameCheck(record, record.savingsPlan.customer)
     if (nameOverride && body.overrideNameMismatch !== true) {

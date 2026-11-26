@@ -111,6 +111,8 @@ const needsCode = (r: { status: string; tokenExpiry: string | null }) => r.statu
 /** Paystack's final statuses that don't say whether money moved, so a person has to look. */
 const UNCLEAR_FINAL = ['blocked', 'rejected']
 const CHECKABLE = ['Processing', 'AwaitingOTP', 'Finalizing']
+/** The customer confirmed with their code, but their agent hasn't approved it yet, so it can't be paid. */
+const waitingForAgent = (r: { status: string }) => r.status === 'TokenValidated'
 const cashBlocked = (r: { agentActive: boolean; payoutMethod: string | null }) => !r.agentActive && !isBank(r.payoutMethod)
 const isBank = (method: string | null | undefined) => method === 'Bank Transfer' || method === 'BankTransfer'
 const last4 = (acct: string | null) => acct ? `••••${acct.slice(-4)}` : ''
@@ -993,7 +995,7 @@ export default function RedemptionsPage() {
         <Modal icon="redeem" title={detail.ref} sub="Redemption request" onClose={() => setDetail(null)}
           footer={DECIDABLE.includes(detail.status) ? <>
             <button type="button" className="btn btn-outline" onClick={() => { const r = detail; setDetail(null); openReject(r) }}>Reject</button>
-            {!needsCode(detail) && !detail.balanceChanged && !cashBlocked(detail) && <button type="button" className="btn btn-green" onClick={() => { const r = detail; setDetail(null); openApprove(r) }}>{detail.nameMismatch ? 'Review and approve anyway' : manual && isBank(detail.payoutMethod) ? 'Mark as paid' : 'Approve'}</button>}
+            {!needsCode(detail) && !detail.balanceChanged && !cashBlocked(detail) && <button type="button" className="btn btn-green" disabled={waitingForAgent(detail)} onClick={() => { const r = detail; setDetail(null); openApprove(r) }}>{detail.nameMismatch ? 'Review and approve anyway' : manual && isBank(detail.payoutMethod) ? 'Mark as paid' : 'Approve'}</button>}
           </> : detail.status === 'AwaitingOTP' ? <>
             <button type="button" className="btn btn-outline" onClick={() => { const r = detail; setDetail(null); openReject(r) }}>Reject</button>
             <button type="button" className="btn btn-outline" disabled={checking} onClick={() => checkWithPaystack(detail)}>{checking ? 'Checking…' : 'Check with Paystack'}</button>
@@ -1015,6 +1017,7 @@ export default function RedemptionsPage() {
               </dl>
             </div>
           )}
+          {waitingForAgent(detail) && <p className="a-alert a-alert-a cm-gap" role="status">The agent hasn’t approved this request yet, so it can’t be paid. You can reject it.</p>}
           {needsCode(detail) && <p className="a-alert a-alert-a cm-gap" role="status">The customer hasn’t confirmed this request with their code, so it can’t be approved yet. You can reject it.</p>}
           {(detail.status === 'Processing' || detail.status === 'Finalizing') && (UNCLEAR_FINAL.includes(detail.bankTransferStatus ?? '')
             ? <p className="a-alert a-alert-r cm-gap" role="alert">Paystack says “{detail.bankTransferStatus}”. That’s final, but it doesn’t say whether money moved, so this hasn’t been recorded or released. Check the Paystack dashboard.</p>
