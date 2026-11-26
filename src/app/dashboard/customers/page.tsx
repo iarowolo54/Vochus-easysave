@@ -654,9 +654,11 @@ function CustomerDetail({ c, txns, txnsLoading, expandedPlan, setExpandedPlan, g
         <button type="button" className="ui-btn ui-btn--secondary" onClick={() => go('/dashboard/loan-repay')}><Icons.repay size={18} aria-hidden="true" /> Pay loan</button>
       </div>
       {c.type === 'online' && c.status === 'Active' && (
-        <Link href={`/dashboard/make-agent?id=${encodeURIComponent(c.id)}`} className="ui-btn ui-btn--secondary ui-btn--block">
-          <Icons.customers size={18} aria-hidden="true" /> Make agent
-        </Link>
+        <div className="ag-profile-actions">
+          <Link href={`/dashboard/make-agent?id=${encodeURIComponent(c.id)}`} className="ui-btn ui-btn--secondary">
+            <Icons.customers size={18} aria-hidden="true" /> Make agent
+          </Link>
+        </div>
       )}
 
       <h3 className="ag-profile-section">Details</h3>

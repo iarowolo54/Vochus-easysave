@@ -282,7 +282,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <span className="ui-row-icon" aria-hidden="true"><Icons.loan size={20} /></span>
               <span className="ui-row-main">
                 <span className="ui-row-sub ui-block">Active loans</span>
-                <span className="ui-row-title ui-block">{activeLoansCount} · {formatNaira(loanPortfolio._sum.principal ?? 0, { minor: false })} lent</span>
+                <span className="ui-row-title ui-block">{formatNaira(loanPortfolio._sum.principal ?? 0, { minor: false })} lent · {activeLoansCount} {activeLoansCount === 1 ? 'loan' : 'loans'}</span>
               </span>
               <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
             </Link>
