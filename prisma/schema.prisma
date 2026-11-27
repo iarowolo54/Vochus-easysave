@@ -1108,18 +1108,20 @@ model SupportMessage {
   @@index([threadId, sender, readByParty])
 }
 
-/// Monthly target bonus paid to an agent (src/lib/agent-award.ts). One per agent per Lagos month; the unique key stops a double pay.
+/// Monthly bonus paid to an agent (src/lib/agent-award.ts). One row per bonus level reached, per agent per Lagos month;
+/// the unique key stops a level being paid twice. amount is what that level added (its bonus less the level below's).
 model AgentMonthlyAward {
   id               String   @id @default(cuid())
   agentId          String
   agent            Agent    @relation(fields: [agentId], references: [id])
   period           String // 'YYYY-MM', Africa/Lagos
+  tier             Int      @default(1) // 1 = the lowest level
   customersCounted Int
-  requiredSnapshot Int
+  requiredSnapshot Int // the level's number of new savers when it was paid
   amount           Float
   createdAt        DateTime @default(now())
 
-  @@unique([agentId, period])
+  @@unique([agentId, period, tier])
   @@index([createdAt])
 }
 

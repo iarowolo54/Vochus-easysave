@@ -8,8 +8,8 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { redirect } from 'next/navigation'
-import { countFirstSavers, getAwardSettings } from '@/lib/agent-award'
-import { monthLabel, periodOf, previousPeriod } from '@/lib/agent-award-rules'
+import { countFirstSavers, getAwardSettings, monthBonusTotal } from '@/lib/agent-award'
+import { monthLabel, nextTier, periodOf, previousPeriod } from '@/lib/agent-award-rules'
 
 const PAGE_SIZE = 5
 
@@ -124,9 +124,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const [awardCount, awardPaid] = award.enabled
     ? await Promise.all([
       countFirstSavers(prisma, agent.id, awardPeriod),
-      prisma.agentMonthlyAward.findUnique({ where: { agentId_period: { agentId: agent.id, period: awardPeriod } }, select: { amount: true } }),
+      monthBonusTotal(prisma, agent.id, awardPeriod),
     ])
-    : [0, null]
+    : [0, 0]
+  // The next level still to reach; null once the agent is at the top level.
+  const awardNext = nextTier(award.tiers, awardCount)
   // Agent of the Month for the month just ended: shown on Home all through the following month.
   const win = await prisma.monthlyWinner.findFirst({
     where: { agentId: agent.id, period: previousPeriod(awardPeriod) },
@@ -272,8 +274,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <Link href="/dashboard/commission" className="ui-row ui-row--button ag-overview-row">
                 <span className="ui-row-icon" aria-hidden="true"><Icons.gift size={20} /></span>
                 <span className="ui-row-main">
-                  <span className="ui-row-sub ui-block">{awardPaid ? `Monthly bonus earned · ${monthLabel(awardPeriod)}` : 'Monthly bonus · new savers this month'}</span>
-                  <span className="ui-row-title ui-block">{awardPaid ? formatNaira(awardPaid.amount, { minor: false }) : `${Math.min(awardCount, award.requiredCustomers)} of ${award.requiredCustomers} · ${formatNaira(award.rewardAmount, { minor: false })}`}</span>
+                  <span className="ui-row-sub ui-block">{awardPaid > 0 ? `Monthly bonus earned · ${monthLabel(awardPeriod)}` : 'Monthly bonus · new savers this month'}</span>
+                  <span className="ui-row-title ui-block">{awardPaid > 0 ? formatNaira(awardPaid, { minor: false }) : ''}{awardPaid > 0 && awardNext ? ' · ' : ''}{awardNext ? `${awardCount} of ${awardNext.customers} for ${formatNaira(awardNext.amount, { minor: false })}` : ''}</span>
                 </span>
                 <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
               </Link>

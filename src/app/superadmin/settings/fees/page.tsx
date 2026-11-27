@@ -5,6 +5,7 @@ import { Icons } from '@/components/ui/icons'
 import { ConfirmModal, Field, LoadError, PageHeader, TableSkeleton, nairaKobo, useToast } from '../../_components/admin-ui'
 import { FlexibleSavingsCard } from '../../_components/flexible-savings-card'
 import { OnlineRedeemFeeCard } from '../../_components/online-redeem-fee-card'
+import { CashEarlyFeeCard } from '../../_components/cash-early-fee-card'
 import { PctInput, errorOf, nowStr, pct, toDrafts, type Drafts } from '../../_components/rate-fields'
 
 // Settings → Fees & commission: what agents and the platform take on savings, loans and early redemptions.
@@ -146,6 +147,7 @@ export default function FeesSettingsPage() {
 
       <FlexibleSavingsCard />
       <OnlineRedeemFeeCard />
+      <CashEarlyFeeCard />
 
       {confirm?.kind === 'comm' && (
         <ConfirmModal icon="rate" title="Save commission rates?" confirmLabel="Save rates" busy={busy} error={confirmError}

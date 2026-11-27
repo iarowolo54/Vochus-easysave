@@ -49,7 +49,7 @@ export async function emailWinner(client: PrismaClient, period: string, now = ne
   })
   if (!w) throw new Error(`No Agent of the Month for ${period}`)
   // The only money is the monthly bonus they earned that same month (Agent of the Month itself pays nothing).
-  const bonus = await client.agentMonthlyAward.findUnique({ where: { agentId_period: { agentId: w.agentId, period } }, select: { amount: true } })
+  const bonus = await client.agentMonthlyAward.aggregate({ where: { agentId: w.agentId, period }, _sum: { amount: true } })
   const note = async (emailNote: string | null, emailedAt: Date | null) => client.monthlyWinner.update({ where: { period }, data: { emailNote, emailedAt } })
   if (!w.flyerJpg || !w.certificateJpg) { await note('The pictures aren’t ready yet', null); return 'no-pictures' }
   if (!w.agent.email || !w.agent.emailVerified) { await note('The agent has no confirmed email', null); return 'no-verified-email' }
@@ -58,7 +58,7 @@ export async function emailWinner(client: PrismaClient, period: string, now = ne
   try {
     await sendMail({
       to: w.agent.email,
-      ...winnerEmail({ name: w.agent.name, period, count: w.customersCounted, bonusCredited: bonus?.amount ?? null }),
+      ...winnerEmail({ name: w.agent.name, period, count: w.customersCounted, bonusCredited: bonus._sum.amount ?? null }),
       attachments: [
         { filename: winnerFileName('flyer', w.agent.name, period), content: Buffer.from(w.flyerJpg), contentType: 'image/jpeg', cid: WINNER_PICTURE_CID },
         { filename: winnerFileName('certificate', w.agent.name, period), content: Buffer.from(w.certificateJpg), contentType: 'image/jpeg' },

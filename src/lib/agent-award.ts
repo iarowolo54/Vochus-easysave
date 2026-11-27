@@ -1,13 +1,14 @@
 // Agent monthly award: database side (docs/superpowers/specs/2026-11-18-agent-monthly-award-design.md).
 // A customer counts for an agent in the Lagos month of their first saving they made themselves (Customer.firstSavedAt,
-// stamped write-once by recordFirstSaving). Reaching the target pays the bonus into commissionBalance once per agent per
-// month; the AgentMonthlyAward unique key stops a double pay. Pure rules live in agent-award-rules.ts.
+// stamped write-once by recordFirstSaving). Each bonus level reached pays into commissionBalance what it adds over the
+// level below, once per agent per month per level (the AgentMonthlyAward unique key stops a double pay), so a month totals
+// the top level's bonus. Pure rules live in agent-award-rules.ts.
 import { Prisma, type PrismaClient } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
 import { notifications, notify } from '@/lib/notifications'
 import {
-  AWARD_SETTINGS_KEY, awardDecision, parseAwardSettings, periodOf, periodRange, reconcilePeriods,
+  AWARD_SETTINGS_KEY, awardDecision, parseAwardSettings, periodOf, periodRange, reconcilePeriods, tierTopUp, tiersReached,
   type AwardDecision, type AwardSettings, type EditableAwardSettings,
 } from '@/lib/agent-award-rules'
 
@@ -29,7 +30,7 @@ export async function saveAwardSettings(client: PrismaClient, v: EditableAwardSe
   })
   logAudit({
     action: 'agent_award_settings', entity: 'PlatformSetting', entityId: AWARD_SETTINGS_KEY, actorType: 'admin', actorId: actor.id, actorName: actor.name,
-    details: `Monthly award ${next.enabled ? 'on' : 'off'}: ${next.requiredCustomers} customers → ₦${next.rewardAmount.toLocaleString()}; Agent of the Month minimum ${next.winnerMin}`,
+    details: `Monthly award ${next.enabled ? 'on' : 'off'}: ${next.tiers.map(t => `${t.customers} customers → ₦${t.amount.toLocaleString()}`).join(', ')}; Agent of the Month minimum ${next.winnerMin}`,
   })
   return next
 }
@@ -48,7 +49,7 @@ export async function countFirstSavers(client: Db, agentId: string, period: stri
   return client.customer.count({ where: { firstSavedAgentId: agentId, firstSavedAt: { gte: start, lt: end } } })
 }
 
-/** Pays the agent's bonus for the current month if they've reached it. Safe to call any number of times. */
+/** Pays every bonus level the agent has reached this month and not yet been paid. Safe to call any number of times. */
 export async function evaluateAward(client: PrismaClient, agentId: string, now = new Date()): Promise<'paid' | 'already' | AwardDecision> {
   const settings = await getAwardSettings(client)
   if (!settings.enabled) return 'disabled'
@@ -60,25 +61,41 @@ export async function evaluateAward(client: PrismaClient, agentId: string, now =
   if (!agent) return 'agent-inactive'
   const decision = awardDecision({ settings, period, counted, agentStatus: agent.status })
   if (decision !== 'pay') return decision
-  try {
-    const award = await client.$transaction(async tx => {
-      // notify: monthlyAwardPaid
-      const a = await tx.agentMonthlyAward.create({
-        data: { agentId, period, customersCounted: counted, requiredSnapshot: settings.requiredCustomers, amount: settings.rewardAmount },
+  const reached = tiersReached(settings.tiers, counted)
+  const done = new Set((await client.agentMonthlyAward.findMany({ where: { agentId, period }, select: { tier: true } })).map(a => a.tier))
+  let paid = 0
+  for (let tier = 1; tier <= reached; tier++) {
+    if (done.has(tier)) continue
+    const level = settings.tiers[tier - 1]
+    const amount = tierTopUp(settings.tiers, tier)
+    try {
+      const award = await client.$transaction(async tx => {
+        // notify: monthlyAwardPaid
+        const a = await tx.agentMonthlyAward.create({
+          data: { agentId, period, tier, customersCounted: counted, requiredSnapshot: level.customers, amount },
+        })
+        await tx.agent.update({ where: { id: agentId }, data: { commissionBalance: { increment: amount } } })
+        await notify(tx, notifications.monthlyAwardPaid({ awardId: a.id, agentId, amount: a.amount, count: counted, period }))
+        return a
       })
-      await tx.agent.update({ where: { id: agentId }, data: { commissionBalance: { increment: settings.rewardAmount } } })
-      await notify(tx, notifications.monthlyAwardPaid({ awardId: a.id, agentId, amount: a.amount, count: counted, period }))
-      return a
-    })
-    logAudit({
-      action: 'agent_monthly_award', entity: 'AgentMonthlyAward', entityId: award.id, actorType: 'system', actorName: 'Monthly award', actorId: agentId,
-      details: `${agent.name} (${agent.agentId}) reached ${counted} customers in ${period} — ₦${award.amount.toLocaleString()} bonus added to commission`,
-    })
-    return 'paid'
-  } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return 'already'
-    throw e
+      paid++
+      logAudit({
+        action: 'agent_monthly_award', entity: 'AgentMonthlyAward', entityId: award.id, actorType: 'system', actorName: 'Monthly award', actorId: agentId,
+        details: `${agent.name} (${agent.agentId}) reached bonus level ${tier} (${level.customers} customers; ${counted} so far) in ${period} — ₦${award.amount.toLocaleString()} added to commission`,
+      })
+    } catch (e) {
+      // Another request paid this level first.
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') continue
+      throw e
+    }
   }
+  return paid > 0 ? 'paid' : 'already'
+}
+
+/** The bonus an agent has been paid for a month, all levels together. */
+export async function monthBonusTotal(client: Db, agentId: string, period: string): Promise<number> {
+  const r = await client.agentMonthlyAward.aggregate({ where: { agentId, period }, _sum: { amount: true } })
+  return r._sum.amount ?? 0
 }
 
 /** Nightly: pays everyone at the target that a live path missed (or after the target was lowered). Looks at last
@@ -94,10 +111,12 @@ export async function reconcileAwards(client: PrismaClient, now = new Date()): P
       where: { firstSavedAgentId: { not: null }, firstSavedAt: { gte: start, lt: end } },
       _count: { _all: true },
     })
-    const due = groups.filter(g => g.firstSavedAgentId && g._count._all >= settings.requiredCustomers).map(g => g.firstSavedAgentId as string)
-    const already = new Set((await client.agentMonthlyAward.findMany({ where: { period, agentId: { in: due } }, select: { agentId: true } })).map(a => a.agentId))
-    for (const agentId of due) {
-      if (already.has(agentId)) continue
+    const due = groups.filter(g => g.firstSavedAgentId && tiersReached(settings.tiers, g._count._all) > 0)
+    const paidLevels = await client.agentMonthlyAward.groupBy({ by: ['agentId'], where: { period, agentId: { in: due.map(g => g.firstSavedAgentId as string) } }, _count: { _all: true } })
+    const levelsPaid = new Map(paidLevels.map(p => [p.agentId, p._count._all]))
+    for (const g of due) {
+      const agentId = g.firstSavedAgentId as string
+      if ((levelsPaid.get(agentId) ?? 0) >= tiersReached(settings.tiers, g._count._all)) continue
       // Any instant inside the period makes evaluateAward judge that month.
       const r = await evaluateAward(client, agentId, start)
       if (r === 'paid') paid++

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   AWARD_DEFAULTS, periodOf, periodRange, previousPeriod, monthLabel, parseAwardSettings, validateAwardSettings,
-  awardDecision, pickWinner,
+  awardDecision, pickWinner, tiersReached, tierTopUp, nextTier,
 } from '../src/lib/agent-award-rules'
 
 test('periods follow Lagos time: 23:30 UTC on 31 Oct is 1 Nov', () => {
@@ -64,17 +64,40 @@ test('pickWinner: below the minimum, or nobody, gives no winner', () => {
   assert.equal(pickWinner([], 1), null)
 })
 
+const levels = [{ customers: 10, amount: 5000 }, { customers: 20, amount: 10000 }, { customers: 30, amount: 15000 }]
+
+test('levels: each one reached adds the difference, so 30 new savers total ₦15,000', () => {
+  assert.equal(tiersReached(levels, 9), 0)
+  assert.equal(tiersReached(levels, 10), 1)
+  assert.equal(tiersReached(levels, 29), 2)
+  assert.equal(tiersReached(levels, 45), 3)
+  assert.deepEqual([1, 2, 3].map(t => tierTopUp(levels, t)), [5000, 5000, 5000])
+  assert.equal([1, 2, 3].reduce((sum, t) => sum + tierTopUp(levels, t), 0), 15000)
+  assert.deepEqual(nextTier(levels, 12), { customers: 20, amount: 10000 })
+  assert.equal(nextTier(levels, 30), null)
+})
+
+test('awardDecision pays from the lowest level', () => {
+  const s = { ...on, tiers: levels }
+  assert.equal(awardDecision({ settings: s, period: '2026-11', counted: 9, agentStatus: 'Active' }), 'below')
+  assert.equal(awardDecision({ settings: s, period: '2026-11', counted: 10, agentStatus: 'Active' }), 'pay')
+})
+
 const valid = {
-  requiredCustomers: 20, rewardAmount: 10000, enabled: true, winnerMin: 1,
+  tiers: levels, enabled: true, winnerMin: 1,
   signatoryName: '  Vochus Management ', signatureImage: null, contactEmail: 'info@vochuseasysave.com', contactPhone: '+234 803 394 8570',
 }
 
 test('validateAwardSettings refuses bad numbers', () => {
-  for (const requiredCustomers of [0, -1, 'abc', 5000, 2.5]) {
-    assert.equal(validateAwardSettings({ ...valid, requiredCustomers }).ok, false, String(requiredCustomers))
+  for (const customers of [0, -1, 'abc', 5000, 2.5]) {
+    assert.equal(validateAwardSettings({ ...valid, tiers: [{ customers, amount: 5000 }] }).ok, false, String(customers))
   }
-  assert.equal(validateAwardSettings({ ...valid, rewardAmount: -5 }).ok, false)
-  assert.equal(validateAwardSettings({ ...valid, rewardAmount: 2_000_000 }).ok, false)
+  for (const amount of [0, -5, 2_000_000]) assert.equal(validateAwardSettings({ ...valid, tiers: [{ customers: 10, amount }] }).ok, false, String(amount))
+  assert.equal(validateAwardSettings({ ...valid, tiers: [] }).ok, false)
+  assert.equal(validateAwardSettings({ ...valid, tiers: Array.from({ length: 11 }, (_, i) => ({ customers: i + 1, amount: (i + 1) * 100 })) }).ok, false)
+  // Levels must rise in both new savers and bonus.
+  assert.equal(validateAwardSettings({ ...valid, tiers: [{ customers: 20, amount: 5000 }, { customers: 10, amount: 10000 }] }).ok, false)
+  assert.equal(validateAwardSettings({ ...valid, tiers: [{ customers: 10, amount: 10000 }, { customers: 20, amount: 10000 }] }).ok, false)
   assert.equal(validateAwardSettings({ ...valid, winnerMin: 0 }).ok, false)
   assert.equal(validateAwardSettings({ ...valid, signatureImage: 'javascript:alert(1)' }).ok, false)
   assert.equal(validateAwardSettings(null).ok, false)
@@ -84,13 +107,17 @@ test('validateAwardSettings accepts a good body and trims text', () => {
   const r = validateAwardSettings(valid)
   assert.equal(r.ok, true)
   if (r.ok) assert.equal(r.value.signatoryName, 'Vochus Management')
+  if (r.ok) assert.deepEqual(r.value.tiers, levels)
 })
 
 test('parseAwardSettings falls back to defaults', () => {
   assert.deepEqual(parseAwardSettings('not json'), AWARD_DEFAULTS)
   assert.deepEqual(parseAwardSettings(null), AWARD_DEFAULTS)
-  assert.equal(parseAwardSettings('{"requiredCustomers":5}').requiredCustomers, 5)
-  assert.equal(parseAwardSettings('{"requiredCustomers":5}').rewardAmount, 10000)
+  // Settings saved before levels existed become one level.
+  assert.deepEqual(parseAwardSettings('{"requiredCustomers":5,"rewardAmount":2000}').tiers, [{ customers: 5, amount: 2000 }])
+  assert.deepEqual(parseAwardSettings(JSON.stringify({ tiers: levels })).tiers, levels)
+  // A broken list falls back rather than paying something odd.
+  assert.deepEqual(parseAwardSettings(JSON.stringify({ tiers: [{ customers: 20, amount: 1 }, { customers: 5, amount: 9 }] })).tiers, AWARD_DEFAULTS.tiers)
 })
 
 test('the nightly re-check covers last month too, so a bonus missed on the last evening is still paid', async () => {

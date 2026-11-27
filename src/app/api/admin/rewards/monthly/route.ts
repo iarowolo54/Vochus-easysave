@@ -22,7 +22,7 @@ export async function GET() {
     }),
     prisma.agentMonthlyAward.findMany({
       orderBy: { createdAt: 'desc' }, take: 100,
-      select: { id: true, period: true, amount: true, customersCounted: true, createdAt: true, agent: { select: { name: true, agentId: true } } },
+      select: { id: true, period: true, tier: true, amount: true, customersCounted: true, createdAt: true, agent: { select: { name: true, agentId: true } } },
     }),
     // No picture columns here: they're served one at a time by winners/[period]/[file].
     prisma.monthlyWinner.findMany({
@@ -33,11 +33,11 @@ export async function GET() {
   const ids = groups.map(g => g.firstSavedAgentId as string)
   const [agents, paid, drawn] = await Promise.all([
     prisma.agent.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, agentId: true } }),
-    prisma.agentMonthlyAward.findMany({ where: { period, agentId: { in: ids } }, select: { agentId: true } }),
+    prisma.agentMonthlyAward.groupBy({ by: ['agentId'], where: { period, agentId: { in: ids } }, _sum: { amount: true } }),
     prisma.monthlyWinner.findMany({ where: { period: { in: winners.map(w => w.period) }, flyerJpg: { not: null } }, select: { period: true } }),
   ])
   const byId = new Map(agents.map(a => [a.id, a]))
-  const paidSet = new Set(paid.map(p => p.agentId))
+  const paidBy = new Map(paid.map(p => [p.agentId, p._sum.amount ?? 0]))
   const drawnSet = new Set(drawn.map(d => d.period))
 
   return NextResponse.json({
@@ -45,7 +45,7 @@ export async function GET() {
     period,
     leaderboard: groups.flatMap(g => {
       const a = byId.get(g.firstSavedAgentId as string)
-      return a ? [{ agentId: a.id, agentCode: a.agentId, name: a.name, counted: g._count._all, awarded: paidSet.has(a.id) }] : []
+      return a ? [{ agentId: a.id, agentCode: a.agentId, name: a.name, counted: g._count._all, bonusPaid: paidBy.get(a.id) ?? 0 }] : []
     }),
     awards,
     winners: winners.map(w => ({ ...w, hasPictures: drawnSet.has(w.period) })),

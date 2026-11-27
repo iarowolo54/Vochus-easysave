@@ -55,7 +55,7 @@ export const notifications = {
   /** The agent reached the monthly target and the bonus was added to their commission (src/lib/agent-award.ts). */
   monthlyAwardPaid(f: { awardId: string; agentId: string; amount: number; count: number; period: string }): NotificationEvent[] {
     return [{
-      recipient: agent(f.agentId), kind: 'monthly_award_paid', title: `You earned your ${naira(f.amount)} monthly bonus`,
+      recipient: agent(f.agentId), kind: 'monthly_award_paid', title: `You earned a ${naira(f.amount)} monthly bonus`,
       body: `${f.count} of your customers started saving in ${monthLabel(f.period)}. It's in your commission.`,
       href: '/dashboard/commission', dedupeKey: `monthly-award:${f.awardId}`,
     }]

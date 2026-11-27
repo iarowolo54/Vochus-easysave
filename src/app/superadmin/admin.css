@@ -1747,6 +1747,10 @@
 @media (max-width: 720px) {
   .admin-root .ma-facts { grid-template-columns: 1fr 1fr; }
   .admin-root .ma-pics { grid-template-columns: 1fr; }
+.admin-root .ma-tier { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px 12px; margin: 0 0 10px; min-width: 0; }
+.admin-root .ma-tier legend { padding: 0 6px; font-size: 13px; font-weight: 700; color: var(--text2); }
+.admin-root .ma-tier-remove { margin-top: 4px; }
+.admin-root .ma-tier-add { margin: 2px 0 8px; min-height: 40px; }
   .admin-root .ma-winner-hd { flex-direction: column; }
 }
 .admin-root .ma-form-h { margin: 20px 0 2px; font-size: 15px; }

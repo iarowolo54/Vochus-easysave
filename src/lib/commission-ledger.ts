@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { getOnlineRedeemFee, isEarlyRedemption, onlineFeeOn } from '@/lib/online-redeem-fee'
 import { ajoPlanFee } from '@/lib/ajo-fee'
+import { cashEarlyFeeOn, getCashEarlyFee } from '@/lib/cash-early-fee'
 import { money } from '@/lib/money'
 import { feeRulesOf, getCommissionRates, pct, type CommissionRates } from '@/lib/commission-rates'
 import { depositFee, monthsSavedIn, settleUpFee } from '@/lib/savings-fee'
@@ -176,7 +177,12 @@ export async function collectionFee(
   }
   const rates = await getCommissionRates(client)
   const out = settleUpFee({ cadence: plan.cadence, dailyAmount: plan.dailyAmount, monthsSaved, feePaid, balance, preGoLiveDeposits: sum._sum.amount ?? 0 }, feeRulesOf(rates))
-  return { feeRule: 'v2', penalty: out.fee, feeAgent: out.agent }
+  // Redeeming before the plan's end adds the cash early redemption fee on top, with the agent's share of it.
+  const early = plan.maturityDate
+    ? cashEarlyFeeOn({ cadence: plan.cadence, source: plan.source, maturityDate: plan.maturityDate }, balance, await getCashEarlyFee(client), at)
+    : { fee: 0, agent: 0 }
+  const penalty = money(Math.min(Math.max(0, balance), out.fee + early.fee))
+  return { feeRule: 'v2', penalty, feeAgent: money(Math.min(penalty, out.agent + early.agent)) }
 }
 
 /**
