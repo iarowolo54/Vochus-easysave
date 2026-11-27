@@ -887,7 +887,8 @@
   .admin-root .cm-wallets, .admin-root .cm-wallets.is-3 { grid-template-columns: 1fr; gap: 10px; }
   .admin-root .cm-select, .admin-root .cm-date { flex: 1 1 140px; min-width: 0; }
   .admin-root .cm-toolbar-field { flex: 1 1 140px; }
-  .admin-root .cm-toolbar-field .a-input { width: 100%; }
+  /* The field stacks its label over the box, so the box must not grow along it (the 140px above would become its height). */
+  .admin-root .cm-toolbar-field .a-input { width: 100%; flex: none; }
   .admin-root .cm-truncate { max-width: 200px; }
   .admin-root .cm-act { align-items: flex-start; width: 100%; }
   .admin-root .tbl-stack .cm-act .a-row-actions { flex-wrap: wrap; }
@@ -896,6 +897,8 @@
 
 /* Toolbars with labelled fields: line buttons up with the inputs, not the labels */
 .admin-root .toolbar:has(.cm-toolbar-field) { align-items: flex-end; }
+/* Filters sit on the grey page, not in a card: outline them like the search box so they can be seen. */
+.admin-root .toolbar .cm-toolbar-field .a-input { background-color: var(--surface); border-color: var(--border2); min-height: 44px; }
 /* Agent money pages: agent profile, agent wallets, agent withdrawals, commission, rewards.
    Page-specific styles only; shared pieces live in ../admin.css. Every selector is .admin-root .am-… */
 
@@ -1744,13 +1747,13 @@
 .admin-root .ma-pic img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); display: block; }
 .admin-root .ma-actions { margin-top: 12px; }
 .admin-root .ma-on { margin-bottom: 12px; }
-@media (max-width: 720px) {
-  .admin-root .ma-facts { grid-template-columns: 1fr 1fr; }
-  .admin-root .ma-pics { grid-template-columns: 1fr; }
 .admin-root .ma-tier { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px 12px; margin: 0 0 10px; min-width: 0; }
 .admin-root .ma-tier legend { padding: 0 6px; font-size: 13px; font-weight: 700; color: var(--text2); }
 .admin-root .ma-tier-remove { margin-top: 4px; }
 .admin-root .ma-tier-add { margin: 2px 0 8px; min-height: 40px; }
+@media (max-width: 720px) {
+  .admin-root .ma-facts { grid-template-columns: 1fr 1fr; }
+  .admin-root .ma-pics { grid-template-columns: 1fr; }
   .admin-root .ma-winner-hd { flex-direction: column; }
 }
 .admin-root .ma-form-h { margin: 20px 0 2px; font-size: 15px; }
