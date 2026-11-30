@@ -18,8 +18,14 @@ import { depositFeeOps } from '@/lib/commission-ledger'
 import { notifications, notify } from '@/lib/notifications'
 import { getFlexibleSettings, isFlexible } from '@/lib/flexible-savings'
 import { photoBlockedResponse, photoSaveBlock } from '@/lib/photo-deadline'
+import { isCashPeriodPlan, lagosKey, periodFor, periodPaymentError } from '@/lib/cash-periods'
+import { loadCashPeriods } from '@/lib/cash-periods-db'
 
 class AlreadySavedError extends Error {}
+/** A cash week or month that can't take this payment: already paid in full, or less left than the amount. */
+class PeriodRefusedError extends Error {
+  constructor(message: string, readonly status: 400 | 409) { super(message) }
+}
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions)
@@ -92,16 +98,24 @@ export async function POST(req: NextRequest) {
   // Random, not a running count: a count repeats an existing ref once any transaction is deleted.
   const ref = genTxnRef('TXN')
 
-  // Weekly and monthly cash plans keep the one-saving-a-day rule until whole-period Bulk Savings goes live.
-  const cashPeriod = plan.source !== 'self' && (dates.cadence === 'weekly' || dates.cadence === 'monthly')
+  // Weekly and monthly cash plans are paid by the period: any part of what's left in it, as often as the customer brings it.
+  const cashPeriod = isCashPeriodPlan({ source: plan.source, cadence: dates.cadence })
 
   let txn
   try {
     txn = await prisma.$transaction(async (tx) => {
-      // One saving per plan per day. Checked inside the write so two quick taps can't both pass.
-      if (!flexible && await hasSavingOnDay(tx, plan.id, createdAt ?? new Date())) throw new AlreadySavedError()
-      // An online week or month holds one saving too, and a day bought through Bulk Savings is already paid.
-      if (!cashPeriod && await periodSavedOn(tx, { ...dates, id: plan.id }, createdAt ?? new Date())) throw new AlreadySavedError()
+      const day = createdAt ?? new Date()
+      if (cashPeriod) {
+        // Checked inside the write, so two quick taps can't both fit into what's left of the period.
+        const period = periodFor(await loadCashPeriods(tx, { ...dates, id: plan.id }, new Date()), lagosKey(day))
+        const refused = periodPaymentError(period, rounded, dates.cadence)
+        if (refused) throw new PeriodRefusedError(refused, period?.left === 0 ? 409 : 400)
+      } else {
+        // One saving per plan per day. Checked inside the write so two quick taps can't both pass.
+        if (!flexible && await hasSavingOnDay(tx, plan.id, day)) throw new AlreadySavedError()
+        // An online week or month holds one saving too, and a day bought through Bulk Savings is already paid.
+        if (await periodSavedOn(tx, { ...dates, id: plan.id }, day)) throw new AlreadySavedError()
+      }
       // Atomically debit the agent's wallet; concurrent savings can't overdraw.
       const debited = await debitAgentBalance(tx, agent.id, 'walletBalance', rounded)
       if (!debited) throw new InsufficientFundsError('Agent wallet', agent.walletBalance, rounded)
@@ -132,7 +146,8 @@ export async function POST(req: NextRequest) {
     })
   } catch (e) {
     if (e instanceof InsufficientFundsError) return insufficientResponse(e)
-    if (e instanceof AlreadySavedError) return NextResponse.json({ error: alreadySavedMessage(cashPeriod ? 'daily' : dates.cadence) }, { status: 409 })
+    if (e instanceof AlreadySavedError) return NextResponse.json({ error: alreadySavedMessage(dates.cadence) }, { status: 409 })
+    if (e instanceof PeriodRefusedError) return NextResponse.json({ error: e.message }, { status: e.status })
     if (e instanceof PlanClosedError) return NextResponse.json({ error: PLAN_CLOSED }, { status: 409 })
     throw e
   }

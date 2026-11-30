@@ -18,10 +18,17 @@ import { creditOpenPlan, hasOpenRedemption, PLAN_CLOSED, PlanClosedError, SAVING
 import { chargingKeys, checkBulkSelection, liveSlots } from '@/lib/bulk-savings'
 import { isEligiblePlan, perSlotAmount } from '@/lib/catchup'
 import { depositFeeOps } from '@/lib/commission-ledger'
+import { isCashPeriodPlan, periodUnit, stampFor, type CashPeriod } from '@/lib/cash-periods'
+import { loadCashPeriods } from '@/lib/cash-periods-db'
+import type { Agent, Customer, SavingsPlan } from '@prisma/client'
 import { photoBlockedResponse, photoSaveBlock } from '@/lib/photo-deadline'
 
 class DaysTakenError extends Error {}
 class AlreadySavedError extends Error {}
+/** A cash week or month that can't be bought as picked. */
+class PeriodPickError extends Error {
+  constructor(message: string, readonly status: 400 | 409) { super(message) }
+}
 
 /** The calendar an agent picks from on an online plan. Offline plans use paid-dates, as they always have. */
 export async function GET(req: NextRequest) {
@@ -37,9 +44,20 @@ export async function GET(req: NextRequest) {
   // Own-the-data: only a plan belonging to one of this agent's customers.
   const plan = await prisma.savingsPlan.findFirst({ where: { id: planId, customer: { agentId: agent.id } } })
   if (!plan) return NextResponse.json({ error: 'Plan not found' }, { status: 404 })
+  const now = new Date()
+  // Weekly and monthly cash plans are bought by the whole week or month, at what's left in each.
+  if (isCashPeriodPlan(plan)) {
+    const periods = await loadCashPeriods(prisma, plan, now)
+    return NextResponse.json({
+      online: false,
+      wholePeriods: true,
+      unit: periodUnit(plan.cadence),
+      eligible: plan.maturityDate.getTime() > now.getTime(),
+      periods: periods.map(({ key, lastKey, index, price, paid, left, state }) => ({ key, lastKey, index, price, paid, left, state })),
+    })
+  }
   if (plan.source !== 'self') return NextResponse.json({ online: false })
 
-  const now = new Date()
   const slots = await liveSlots(prisma, plan, now)
   return NextResponse.json({
     online: true,
@@ -94,6 +112,9 @@ export async function POST(req: NextRequest) {
   if (isFlexible(plan.cadence)) return NextResponse.json({ error: 'Flexible plans don’t use set days. Record one deposit of any amount instead.' }, { status: 400 })
   if (planHasEnded(plan)) return NextResponse.json({ error: PLAN_ENDED }, { status: 409 })
   if (await hasOpenRedemption(prisma, plan.id)) return NextResponse.json({ error: SAVING_BLOCKED }, { status: 409 })
+
+  // A cash weekly or monthly plan: the dates are the first days of the weeks or months being paid.
+  if (isCashPeriodPlan(plan)) return savePeriods(agent, customer, plan, rawDates as string[], method)
 
   // Online plans follow the same rules as the customer's own Bulk Savings: WAT slot keys, a week costs 7 days,
   // and the days bought are recorded so auto-debit skips them. Offline plans stay per date, stamped with that date.
@@ -212,4 +233,94 @@ export async function POST(req: NextRequest) {
   if (!online) onFirstSaving(customer)
 
   return NextResponse.json({ transactions: results.slice(0, numDays), total: totalAmt, days: numDays, count: numDays })
+}
+
+/**
+ * Bulk Savings on a weekly or monthly cash plan: each week or month picked is paid up to its full amount, so a
+ * part-paid one costs only what's left. One saving per period, stamped inside it (see stampFor). The amounts are
+ * worked out inside the write from what's recorded, never taken from the client.
+ */
+async function savePeriods(agent: Agent, customer: Customer, plan: SavingsPlan, keys: string[], method: unknown) {
+  const now = new Date()
+  const unit = periodUnit(plan.cadence)
+  const paidIn = typeof method === 'string' && method ? method : 'Cash'
+  const customerName = `${customer.firstName} ${customer.lastName}`
+  const priorSavings = await prisma.transaction.count({ where: { customerId: customer.id, type: 'saving' } })
+  const refs = keys.map(() => genTxnRef('TXN'))
+  const batchRef = refs[0]
+
+  let total = 0
+  let results: Awaited<ReturnType<typeof prisma.transaction.create>>[]
+  try {
+    results = await prisma.$transaction(async (tx) => {
+      const periods = await loadCashPeriods(tx, plan, now)
+      const picked: CashPeriod[] = []
+      for (const k of keys) {
+        const p = periods.find(x => x.key === k)
+        if (!p) throw new PeriodPickError(`Pick whole ${unit}s from the list.`, 400)
+        if (p.left === 0) throw new PeriodPickError(`One of these ${unit}s is already paid in full. Check the list and try again.`, 409)
+        picked.push(p)
+      }
+      picked.sort((a, b) => a.key.localeCompare(b.key))
+      total = money(picked.reduce((t, p) => t + p.left, 0))
+
+      // Atomically debit the agent's wallet (conditional decrement), so two bulk saves can't overdraw it.
+      const debited = await debitAgentBalance(tx, agent.id, 'walletBalance', total)
+      if (!debited) throw new InsufficientFundsError('Agent wallet', agent.walletBalance, total)
+
+      const txns: Awaited<ReturnType<typeof prisma.transaction.create>>[] = []
+      let spent = 0
+      let feeSum = 0
+      for (let i = 0; i < picked.length; i++) {
+        const p = picked[i]
+        const ref = refs[i]
+        const stamp = stampFor(p, now)
+        spent = money(spent + p.left)
+        const fee = await depositFeeOps(tx, { planId: plan.id, agentId: agent.id, customerId: customer.id, amount: p.left, ref, day: stamp })
+        feeSum = money(feeSum + fee)
+        txns.push(await tx.transaction.create({
+          data: {
+            ref,
+            agentId: agent.id,
+            customerId: customer.id,
+            planId: plan.id,
+            type: 'saving',
+            amount: p.left,
+            method: paidIn,
+            status: 'Done',
+            walletAfter: money(agent.walletBalance - spent),
+            feeTaken: fee,
+            // One batch, one notification: the nightly safety net reads this to know these savings belong together.
+            note: `${BULK_NOTE_PREFIX}${batchRef}`,
+            createdAt: stamp,
+          },
+        }))
+      }
+      // notify: savingsReceived
+      await creditOpenPlan(tx, plan.id, money(total - feeSum))
+      await notify(tx, notifications.savingsReceived({
+        ref: batchRef, customerId: customer.id, agentId: agent.id, customerName,
+        planGoal: plan.goal, amount: total, fee: feeSum, onlineTransfer: false, paidByAgent: null,
+      }))
+      return txns
+    })
+  } catch (e) {
+    if (e instanceof InsufficientFundsError) return insufficientResponse(e)
+    if (e instanceof PlanClosedError) return NextResponse.json({ error: PLAN_CLOSED }, { status: 409 })
+    if (e instanceof PeriodPickError) return NextResponse.json({ error: e.message }, { status: e.status })
+    throw e
+  }
+
+  logAudit({
+    action: 'bulk_saving',
+    entity: 'Transaction',
+    entityId: results[0].id,
+    details: `Bulk ${results.length} ${unit}${results.length === 1 ? '' : 's'} = ₦${total} (${results.map(r => `₦${r.amount}`).join(' + ')}) for ${customerName} via ${paidIn}`,
+    actorId: agent.id,
+    actorName: agent.name,
+  })
+  if (priorSavings === 0) creditRegistrationReward(customer).catch(() => {})
+  onFirstSaving(customer)
+
+  return NextResponse.json({ transactions: results, total, days: results.length, count: results.length })
 }

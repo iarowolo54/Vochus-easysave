@@ -235,8 +235,9 @@ test('ONLINE: a past-maturity plan and a non-string date are refused', async () 
   assert.equal((await call({ customerId: b.c.id, dates: [12345], method: 'Cash', planId: b.plan.id })).status, 400)
 })
 
-test('OFFLINE is unchanged: per date, stamped with the date, no coverage, even weekly and monthly', async () => {
-  for (const cadence of ['daily', 'weekly', 'monthly']) {
+// Weekly and monthly cash plans buy whole periods now: tests/cash-period-saving.int.test.ts.
+test('OFFLINE daily is unchanged: per date, stamped with the date, no coverage', async () => {
+  for (const cadence of ['daily']) {
     const { c, plan } = await mkCustomerPlan(++seq, 'agent')
     await prisma.savingsPlan.update({ where: { id: plan.id }, data: { cadence } })
     await setWallet(1000)

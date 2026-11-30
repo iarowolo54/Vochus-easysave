@@ -8,8 +8,9 @@ import {
   buildSlots, currentWeekDays, dateKey, dayDeposits, depositsByDay, hasEnded, isWeekly, slotEndKey,
   type Slot, type SlotState,
 } from '@/lib/savings-card'
+import { cashCardSlots, cashPeriods, isCashPeriodPlan, periodFor } from '@/lib/cash-periods'
 
-type Plan = { startDate: string; maturityDate: string; periodDays: number; cadence?: string; balance: number; dailyAmount: number; coveredKeys?: string[]; coveredRefs?: string[] }
+type Plan = { startDate: string; maturityDate: string; periodDays: number; cadence?: string; source?: string; balance: number; dailyAmount: number; coveredKeys?: string[]; coveredRefs?: string[] }
 
 export type Deposit = { id: string; ref?: string; amount: number; createdAt: string; method: string | null; recordedBy: string; confirmedByStaff?: boolean }
 
@@ -30,7 +31,15 @@ function useCardData(plan: Plan, deposits: Deposit[]) {
   const weekly = isWeekly(plan)
   const ended = hasEnded(plan)
   const counted = useMemo(() => dayDeposits(deposits, plan.coveredRefs), [deposits, plan.coveredRefs])
-  const slots = useMemo(() => buildSlots(plan, counted.map(d => d.createdAt), plan.coveredKeys ?? []), [plan, counted])
+  // A cash weekly or monthly plan is paid by the period: a part-paid week isn't done, and a month paid in one go is.
+  const periods = useMemo(
+    () => (isCashPeriodPlan(plan) ? cashPeriods(plan, deposits, dateKey(new Date())) : null),
+    [plan, deposits],
+  )
+  const slots = useMemo(() => {
+    const built = buildSlots(plan, counted.map(d => d.createdAt), plan.coveredKeys ?? [])
+    return periods ? cashCardSlots(built, periods, dateKey(new Date()), weekly) : built
+  }, [plan, counted, periods, weekly])
   const byDay = useMemo(() => depositsByDay(counted), [counted])
 
   function select(slot: Slot): DaySelection {
@@ -42,7 +51,10 @@ function useCardData(plan: Plan, deposits: Deposit[]) {
     const title = weekly
       ? `Week ${slot.index} · ${shortDate(slot.date)} – ${shortDate(endDate)}`
       : slot.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
-    return { title, state: slot.state, deposits: list, ended, coveredOnly: slot.coveredOnly }
+    // On a period plan, say how much of the week or month is in, so a part payment reads as part of it.
+    const p = periods ? periodFor(periods, slot.key) : undefined
+    const paidOf = p && p.state !== 'paid' && p.paid > 0 ? ` · ${formatNaira(p.paid)} of ${formatNaira(p.price)} paid` : ''
+    return { title: `${title}${paidOf}`, state: slot.state, deposits: list, ended, coveredOnly: slot.coveredOnly }
   }
 
   return { weekly, ended, slots, select }

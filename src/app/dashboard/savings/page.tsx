@@ -14,6 +14,7 @@ import { avatarTint } from '@/lib/avatar'
 import { waLink } from '@/lib/whatsapp'
 import { displayName, formatDate, formatNaira, formatTime } from '@/lib/format'
 import { buildSlots, dateKey, periodAlreadySaved, periodWord, slotKeyForDate } from '@/lib/savings-card'
+import { isCashPeriodPlan, lagosKey, periodFor, periodPaymentError, type CashPeriod } from '@/lib/cash-periods'
 import { addDays, isoDate, parseDateInput, today } from '@/lib/plan-dates'
 import { createReceiptSender, SEND_IDLE } from '@/lib/receipt-send'
 import BottomSheet from '@/components/ui/BottomSheet'
@@ -43,6 +44,8 @@ interface Customer {
 /** `dailyAmount` is stored as a per-day equivalent; weekly / monthly plans pay 7 or 30 times that each time. */
 interface SavingsPlan { id: string; goal: string; status: string; startDate?: string | null; maturityDate: string | null; dailyAmount: number; cadence?: string | null; balance: number; periodDays: number; source?: string | null }
 const UNIT_DAYS: Record<string, number> = { daily: 1, weekly: 7, monthly: 30 }
+/** Whole naira when it's whole, with kobo when it isn't: a part-paid week can be ₦285.70 and must show as that. */
+const exactNaira = (n: number) => formatNaira(n, { minor: Math.round(n * 100) % 100 !== 0 })
 const perPayment = (p: SavingsPlan) => Math.round(p.dailyAmount * (UNIT_DAYS[p.cadence ?? 'daily'] ?? 1) * 100) / 100
 const planUnit = (p: SavingsPlan) => p.cadence === 'weekly' ? 'week' : p.cadence === 'monthly' ? 'month' : 'day'
 
@@ -140,6 +143,11 @@ function SavingsContent() {
   /** Last day the plan runs (yyyy-mm-dd); days after it can't be picked. */
   const [planLastDate, setPlanLastDate] = useState<string | null>(null)
   const [paidDatesLoading, setPaidDatesLoading] = useState(false)
+  // Weekly and monthly cash plans: their weeks or months, with what's been paid into each. Null otherwise.
+  const [periodsCal, setPeriodsCal] = useState<PeriodsCalendar | null>(null)
+  const [periodsLoading, setPeriodsLoading] = useState(false)
+  const [periodsFailed, setPeriodsFailed] = useState(false)
+  const [lastUnit, setLastUnit] = useState<'day' | 'week' | 'month'>('day')
   const [calendarView, setCalendarView] = useState<{ year: number; month: number }>(() => {
     const n = new Date(); return { year: n.getFullYear(), month: n.getMonth() }
   })
@@ -166,8 +174,10 @@ function SavingsContent() {
     setCalendarView({ year: n.getFullYear(), month: n.getMonth() })
     fetch(`/api/transactions/saving/bulk?planId=${planId}`)
       .then(r => r.json())
-      .then(async (cal: { online?: boolean } & Partial<OnlineCalendar>) => {
+      .then(async (cal: { online?: boolean; wholePeriods?: boolean } & Partial<OnlineCalendar>) => {
         setSelectedDates([])
+        // A weekly or monthly cash plan picks whole periods; its list loads separately (periodsCal).
+        if (cal.wholePeriods) { setOnlineCal(null); return }
         if (cal.online) {
           const online = cal as OnlineCalendar
           setOnlineCal(online)
@@ -232,7 +242,33 @@ function SavingsContent() {
   const plan = activePlans.find(p => p.id === planId) ?? null
   /** Flexible plan: any amount the agent types, as often as the customer pays; no Bulk Savings, no one-a-day rule. */
   const flexPlan = !!plan && isFlexible(plan.cadence)
+  /** Weekly or monthly cash plan: paid by the week or month, in parts if need be, and paid only when the whole amount is in. */
+  const cashPlan = isCashPeriodPlan(plan)
   const choosePlan = activePlans.length > 1
+
+  useEffect(() => {
+    setPeriodsCal(null); setPeriodsFailed(false)
+    if (!planId || !cashPlan) return
+    let live = true
+    setPeriodsLoading(true)
+    fetch(`/api/transactions/saving/bulk?planId=${planId}`)
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: { wholePeriods?: boolean } & Partial<PeriodsCalendar>) => {
+        if (!live) return
+        if (d.wholePeriods && d.periods && d.unit) setPeriodsCal({ unit: d.unit, eligible: !!d.eligible, periods: d.periods })
+        else setPeriodsFailed(true)
+      })
+      .catch(() => { if (live) setPeriodsFailed(true) })
+      .finally(() => { if (live) setPeriodsLoading(false) })
+    return () => { live = false }
+  }, [planId, cashPlan, refreshKey])
+
+  /** The week or month this saving goes into: today's, or the chosen day's when recording a missed day. */
+  const currentPeriod = periodsCal ? periodFor(periodsCal.periods, recordDate ?? lagosKey(new Date())) : undefined
+  // The amount starts at what's left in that week or month; the agent can lower it for a part payment.
+  useEffect(() => {
+    if (cashPlan && currentPeriod) setAmount(currentPeriod.left > 0 ? String(currentPeriod.left) : '')
+  }, [cashPlan, currentPeriod?.key, currentPeriod?.left]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A new customer: pick their plan if there's only one, otherwise make the agent choose.
   useEffect(() => {
@@ -380,7 +416,11 @@ function SavingsContent() {
     if (!plan) { setError(choosePlan ? 'Choose which plan this saving goes into.' : 'This customer has no active plan.'); return }
     if (flexPlan && !(parseFloat(amount) >= flexTerms.minDeposit && parseFloat(amount) > 0)) { setError(`Enter how much they’re paying (at least ${formatNaira(Math.max(flexTerms.minDeposit, 1), { minor: false })}).`); return }
     if (!bulkMode && (!amount || parseFloat(amount) <= 0)) { setError('This customer has no agreed amount on their plan.'); return }
-    if (bulkMode && (!plan.dailyAmount || selectedDates.length < 1)) { setError('Tap at least one day on the calendar.'); return }
+    if (bulkMode && (!plan.dailyAmount || selectedDates.length < 1)) { setError(cashPlan && periodsCal ? `Tap at least one ${periodsCal.unit} in the list.` : 'Tap at least one day on the calendar.'); return }
+    if (cashPlan && !bulkMode && currentPeriod) {
+      const refused = periodPaymentError(currentPeriod, parseFloat(amount), plan.cadence)
+      if (refused) { setError(refused); return }
+    }
     setError('')
     if (!hasPin) { setNoPinModal(true); return }
     setPinEntry(''); setPinError(''); setPinModal(true)
@@ -466,6 +506,7 @@ function SavingsContent() {
       inviteUrl,
     })
     setLastDays(isBulk ? selectedDates.length : 1)
+    setLastUnit(isBulk ? (cashPlan && periodsCal ? periodsCal.unit : onlineCal?.weekly ? 'week' : 'day') : 'day')
     setLastPhone(selected.phone ?? '')
     setLastTxIds((isBulk ? data.transactions ?? [] : data.transaction ? [data.transaction] : []).flatMap(t => t.id ? [t.id] : []))
     reset()
@@ -506,16 +547,17 @@ function SavingsContent() {
     // Ended but not yet redeemed: these can be rolled over. A redeemed plan (or a collected Ajo pot) is closed for good.
     .filter(p => p.cadence !== 'ajo' && p.status === 'Active' && p.maturityDate !== null && new Date(p.maturityDate).getTime() <= Date.now())
     .slice(0, 3)
-  const bulkTotal = (onlineCal?.perSlot ?? plan?.dailyAmount ?? 0) * selectedDates.length
-  const bulkUnit = onlineCal?.weekly ? 'week' : 'day'
+  const bulkTotal = cashPlan && periodsCal
+    ? Math.round(periodsCal.periods.filter(p => selectedDates.includes(p.key)).reduce((t, p) => t + p.left, 0) * 100) / 100
+    : (onlineCal?.perSlot ?? plan?.dailyAmount ?? 0) * selectedDates.length
+  const bulkUnit = cashPlan && periodsCal ? periodsCal.unit : onlineCal?.weekly ? 'week' : 'day'
   const payAmount = bulkMode ? bulkTotal : parseFloat(amount || '0')
   const short = walletBalance !== null && payAmount > 0 && payAmount > walletBalance
-  // Only this plan's savings count. Weekly and monthly cash plans keep the one-a-day rule until whole-period Bulk Savings
-  // goes live, and online weeks and months hold one saving. Flexible plans can be paid into at any time.
-  const cashPeriod = !!plan && plan.source !== 'self' && (plan.cadence === 'weekly' || plan.cadence === 'monthly')
-  const paidCadence = cashPeriod ? 'daily' : plan?.cadence
+  // Only this plan's savings count, and online weeks and months hold one saving. Flexible plans can be paid into at any
+  // time. Weekly and monthly cash plans go by what's left in the period instead (periodFull below).
+  const paidCadence = plan?.cadence
   const planSaves = plan ? (paidToday ?? []).filter(p => p.planId === plan.id) : []
-  const periodPaid = !!plan?.startDate && !!plan.maturityDate && periodAlreadySaved(
+  const periodPaid = !cashPlan && !!plan?.startDate && !!plan.maturityDate && periodAlreadySaved(
     buildSlots({ startDate: plan.startDate, maturityDate: plan.maturityDate, periodDays: plan.periodDays, cadence: paidCadence ?? undefined }, planSaves.map(p => p.createdAt)),
     dateKey(new Date()),
     paidCadence,
@@ -525,6 +567,7 @@ function SavingsContent() {
     ? planSaves.slice(0, 1).map(p => `${formatNaira(p.amount, { minor: false })} on ${formatDate(p.createdAt)}`)
     : planSaves.filter(p => dateKey(new Date(p.createdAt)) === dateKey(new Date())).map(p => `${formatNaira(p.amount, { minor: false })} at ${p.time}`)
   const alreadyPaid = !flexPlan && !bulkMode && !recordDate && periodPaid ? paidList : null
+  const periodFull = cashPlan && !bulkMode && currentPeriod?.left === 0
   const returnHere = selected ? `/dashboard/savings?cid=${encodeURIComponent(selected.customerId)}` : '/dashboard/savings'
   const lateDateLabel = recordDate
     ? new Date(recordDate + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -574,7 +617,7 @@ function SavingsContent() {
               <p className="ui-row-sub">for <strong className="ag-done-name">{displayName(lastReceipt.customer)}</strong></p>
 
               <dl className="ag-done-rows">
-                {lastDays > 1 && <div><dt>{onlineCal?.weekly ? 'Weeks paid' : 'Days paid'}</dt><dd>{lastDays}</dd></div>}
+                {lastDays > 1 && <div><dt>{lastUnit === 'week' ? 'Weeks paid' : lastUnit === 'month' ? 'Months paid' : 'Days paid'}</dt><dd>{lastDays}</dd></div>}
                 <div><dt>New balance</dt><dd>{formatNaira(lastReceipt.balance)}</dd></div>
                 <div><dt>Paid in</dt><dd>{lastReceipt.method}</dd></div>
                 {lastReceipt.goal && <div><dt>Plan</dt><dd>{lastReceipt.goal}</dd></div>}
@@ -727,6 +770,8 @@ function SavingsContent() {
                   {bulkMode && !recordDate ? (
                     !plan ? (
                       <p className="ui-note ui-note--center">{choosePlan ? 'Choose a plan above, then tap the days they’re paying for.' : 'This customer has no active plan.'}</p>
+                    ) : cashPlan ? (
+                      <PeriodPicker loading={periodsLoading} failed={periodsFailed} cal={periodsCal} selected={selectedDates} setSelected={setSelectedDates} />
                     ) : <DayPicker
                       loading={paidDatesLoading}
                       planStartDate={planStartDate}
@@ -752,6 +797,24 @@ function SavingsContent() {
                             </div>
                             <p className="ag-fineprint">Flexible plan{choosePlan ? ` · ${plan.goal}` : ''}: any amount from {formatNaira(flexTerms.minDeposit, { minor: false })}, as often as they like.</p>
                           </div>
+                    ) : plan && cashPlan ? (
+                          <div className="ag-tf-wrap ui-block">
+                            <div className="ag-tf">
+                              <label className="ag-tf-label" htmlFor="period-amt">Amount they’re paying</label>
+                              <span className="ag-tf-money">
+                                <span aria-hidden="true">₦</span>
+                                <input id="period-amt" className="ag-tf-input ag-tf-num" type="tel" inputMode="decimal" autoComplete="off" onKeyDown={blockMinus}
+                                  disabled={periodsLoading || periodFull} value={amount} onChange={e => { setAmount(nonNegativeString(e.target.value)); setError('') }} />
+                              </span>
+                            </div>
+                            <p className="ag-fineprint">
+                              {periodsLoading ? 'Checking this plan…'
+                                : periodsFailed || !periodsCal ? `Couldn’t check what’s left this ${planUnit(plan)}. Check your connection.`
+                                : !currentPeriod ? 'That day isn’t part of this plan.'
+                                : `${recordDate ? 'That' : 'This'} ${periodsCal.unit}: ${exactNaira(currentPeriod.paid)} of ${exactNaira(currentPeriod.price)} paid${currentPeriod.left > 0 ? `, ${exactNaira(currentPeriod.left)} left. They can pay part of it.` : '.'}`}
+                              {choosePlan ? ` · ${plan.goal}` : ''}
+                            </p>
+                          </div>
                     ) : (
                     <div className="ag-pay-amount">
                       {plan
@@ -764,6 +827,12 @@ function SavingsContent() {
                     )
                   )}
 
+                  {periodFull && periodsCal && (
+                    <div className="ui-banner ui-banner--warn ag-card-banner" role="status">
+                      <Icons.check size={18} aria-hidden="true" />
+                      <div><strong>{recordDate ? 'That' : 'This'} {periodsCal.unit} is paid in full.</strong> To pay ahead, use Bulk Savings.</div>
+                    </div>
+                  )}
                   {alreadyPaid && (
                     <div className="ui-banner ui-banner--warn ag-card-banner" role="status">
                       <Icons.error size={18} aria-hidden="true" />
@@ -777,7 +846,7 @@ function SavingsContent() {
                     <div className="ui-banner ui-banner--danger ag-card-banner" role="alert">
                       <Icons.wallet size={18} aria-hidden="true" />
                       <div>
-                        Your wallet has <strong>{formatNaira(walletBalance ?? 0)}</strong>, not enough for {formatNaira(payAmount, { minor: false })}.{' '}
+                        Your wallet has <strong>{formatNaira(walletBalance ?? 0)}</strong>, not enough for {exactNaira(payAmount)}.{' '}
                         <Link href={`/dashboard/wallet?return=${encodeURIComponent(returnHere)}`} className="ag-banner-link">Top up wallet</Link>
                       </div>
                     </div>
@@ -811,12 +880,12 @@ function SavingsContent() {
                   <button
                     type="button"
                     className="ui-btn ui-btn--primary ui-btn--block"
-                    disabled={loading || short || !!alreadyPaid || (bulkMode && selectedDates.length === 0)}
+                    disabled={loading || short || !!alreadyPaid || periodFull || (bulkMode && selectedDates.length === 0)}
                     onClick={requestPin}
                   >
                     {loading
                       ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Recording…</>
-                      : payAmount > 0 ? `${alreadyPaid ? 'Already recorded' : 'Record'} ${formatNaira(payAmount, { minor: false })}` : 'Record saving'}
+                      : payAmount > 0 ? `${alreadyPaid ? 'Already recorded' : 'Record'} ${exactNaira(payAmount)}` : 'Record saving'}
                   </button>
                 )}
                 <button type="button" className="ui-btn ui-btn--plain ui-btn--block" onClick={reset} disabled={loading}>Cancel</button>
@@ -865,7 +934,7 @@ function SavingsContent() {
 
       <BottomSheet open={pinModal} onClose={() => setPinModal(false)} title="Confirm with your PIN">
         <p className="ag-sheet-text">
-          Record <strong>{formatNaira(payAmount, { minor: false })}</strong>
+          Record <strong>{exactNaira(payAmount)}</strong>
           {bulkMode ? ` (${selectedDates.length} ${bulkUnit}${selectedDates.length === 1 ? '' : 's'})` : ''} for{' '}
           <strong>{displayName(`${selected?.firstName ?? ''} ${selected?.lastName ?? ''}`)}</strong>
         </p>
@@ -1102,5 +1171,60 @@ function NewPlanForm({ plan, setPlan }: { plan: typeof EMPTY_PLAN; setPlan: (fn:
         </dl>
       )}
     </section>
+  )
+}
+
+/** A weekly or monthly cash plan's weeks or months, from the server, with what's left in each. */
+type PeriodsCalendar = { unit: 'week' | 'month'; eligible: boolean; periods: CashPeriod[] }
+
+const shortDay = (key: string) => new Date(`${key}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+
+/**
+ * Bulk Savings on a weekly or monthly cash plan: tap the weeks or months they're paying for. Each costs what's
+ * left in it, so a part-paid one is finished off for exactly the rest. Owed ones come first, then the next few ahead.
+ */
+function PeriodPicker({ loading, failed, cal, selected, setSelected }: {
+  loading: boolean
+  failed: boolean
+  cal: PeriodsCalendar | null
+  selected: string[]
+  setSelected: React.Dispatch<React.SetStateAction<string[]>>
+}) {
+  const [showAll, setShowAll] = useState(false)
+  if (loading) return <div className="ag-cal-state"><span className="ui-spinner" aria-label="Loading the plan’s weeks" /></div>
+  if (failed || !cal) return <p className="ui-note ui-note--center">Couldn’t load this plan. Check your connection and try again.</p>
+  const { unit } = cal
+  if (!cal.eligible) return <p className="ui-note ui-note--center">This plan has ended.</p>
+  const open = cal.periods.filter(p => p.left > 0)
+  if (open.length === 0) return <p className="ui-note ui-note--center">Every {unit} on this plan is paid in full.</p>
+  const owed = open.filter(p => p.state !== 'upcoming')
+  const ahead = open.filter(p => p.state === 'upcoming')
+  const AHEAD = 4
+  const shown = showAll ? open : [...owed, ...ahead.slice(0, AHEAD)]
+  const Unit = unit === 'week' ? 'Week' : 'Month'
+  const toggle = (key: string) => setSelected(prev => (prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]))
+  const status = (p: CashPeriod) =>
+    p.state === 'part' ? `${exactNaira(p.paid)} paid, ${exactNaira(p.left)} left`
+      : p.state === 'missed' ? 'Not paid'
+      : p.state === 'due' ? `This ${unit}`
+      : 'Ahead'
+  return (
+    // minmax(0, 1fr): a grid track otherwise grows to its widest row and pushes the rows past the card at 360px.
+    <div className="ag-radio-group" role="group" aria-label={`${Unit}s to pay for`} style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <p className="ag-label">Tap each {unit} they’re paying for.</p>
+      {shown.map(p => (
+        <button key={p.key} type="button" role="checkbox" aria-checked={selected.includes(p.key)} className="ag-radio" style={{ boxSizing: 'border-box' }} onClick={() => toggle(p.key)}>
+          <span className="ag-payee-main" style={{ flex: 1, minWidth: 0 }}>
+            <span className="ui-row-title ui-block">{Unit} {p.index}</span>
+            <span className="ui-row-sub ui-block">{shortDay(p.key)} to {shortDay(p.lastKey)} · {status(p)}</span>
+          </span>
+          <strong style={{ flexShrink: 0 }}>{exactNaira(p.left)}</strong>
+          <span className="ui-radio" aria-hidden="true" style={{ flexShrink: 0 }} />
+        </button>
+      ))}
+      {!showAll && ahead.length > AHEAD && (
+        <button type="button" className="ui-btn ui-btn--plain ui-btn--block" onClick={() => setShowAll(true)}>Show {ahead.length - AHEAD} more {unit}s ahead</button>
+      )}
+    </div>
   )
 }
