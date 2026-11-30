@@ -122,3 +122,22 @@ test('backfill: an agent-paid deposit into an online plan is rebuilt with who pa
   }, { since: new Date('2026-11-13T00:00:00Z') })
   assert.equal(ev[0].body, 'Paid in by your agent, Ilori Olawunmi.')
 })
+
+test('backfill: the office asking an agent for their own new photo, and the decision on it', () => {
+  const since = new Date(Date.now() - 48 * 3600e3)
+  const askedAt = new Date(Date.now() - 5 * 3600e3)
+  const decidedAt = new Date(Date.now() - 3600e3)
+  const old = new Date(Date.now() - 72 * 3600e3)
+  const events = backfillEvents({
+    savings: [], collections: [], withdrawals: [], topUps: [],
+    agentPhotos: [
+      { id: 'q1', agentId: 'a1', status: 'Requested', askedAt, decidedAt: null },
+      { id: 'q2', agentId: 'a1', status: 'Approved', askedAt: old, decidedAt },
+      { id: 'q3', agentId: 'a2', status: 'Rejected', askedAt: old, decidedAt },
+      { id: 'q4', agentId: 'a2', status: 'Pending', askedAt: old, decidedAt: null },
+      { id: 'q5', agentId: 'a3', status: 'Cancelled', askedAt: old, decidedAt },
+    ],
+  }, { since })
+  assert.deepEqual(events.map(e => e.dedupeKey), ['own-photo-requested:q1', 'own-photo-approved:q2', `own-photo-rejected:q3:${decidedAt.getTime()}`])
+  assert.ok(events.every(e => e.recipient.type === 'agent' && e.href === '/dashboard/settings'))
+})

@@ -10,6 +10,7 @@ import {
 import { SendResetCodeModal } from '../../_components/send-reset-code'
 import { EditProfileModal } from '../../_components/edit-profile-modal'
 import { AgentDocumentsTab } from '../../_components/agent-documents-tab'
+import { AgentPhotoPanel, AskAgentPhotoModal, useAgentPhoto } from '../../_components/agent-photo'
 
 interface Tx {
   id: string; ref: string; type: string; amount: number; method: string | null
@@ -105,6 +106,7 @@ export default function AgentDetailPage() {
   const [confirmReset, setConfirmReset] = useState(false)
   const [sendCode, setSendCode] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [askingPhoto, setAskingPhoto] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [resetError, setResetError] = useState('')
 
@@ -125,6 +127,7 @@ export default function AgentDetailPage() {
   }, [id])
 
   useEffect(() => { load() }, [load])
+  const { info: photo, reload: reloadPhoto } = useAgentPhoto(agent?.id)
   useEffect(() => { setCustPage(1); setTxPage(1); setLoanPage(1); setCardPage(1) }, [id])
 
   async function resetDevice() {
@@ -209,7 +212,7 @@ export default function AgentDetailPage() {
       {back}
 
       <header className="am-hero">
-        <Avatar name={agent.name} tone={agent.status === 'Active' ? 'green' : 'amber'} />
+        <Avatar name={agent.name} photoUrl={photo?.photoUrl} tone={agent.status === 'Active' ? 'green' : 'amber'} />
         <div className="am-hero-main">
           <h1>{agent.name}</h1>
           <p className="am-hero-meta">{[agent.agentId, agent.location, agent.phone].filter(Boolean).join(' · ')}</p>
@@ -233,11 +236,20 @@ export default function AgentDetailPage() {
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(true)}>
             <Icons.enrol size={16} aria-hidden="true" /> Edit details
           </button>
+          {photo?.canManage && !photo.request && (
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setAskingPhoto(true)}>
+              <Icons.camera size={16} aria-hidden="true" /> Ask for new photo
+            </button>
+          )}
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setSendCode(true)}>
             <Icons.locked size={16} aria-hidden="true" /> Send reset code
           </button>
         </div>
       </header>
+
+      {photo?.request && (
+        <AgentPhotoPanel agentDbId={agent.id} name={agent.name} info={photo} onChanged={msg => { toast(msg, 'success'); reloadPhoto() }} />
+      )}
 
       <div className="stats-grid">
         <div className="stat">
@@ -492,6 +504,10 @@ export default function AgentDetailPage() {
       {editing && (
         <EditProfileModal who="agent" id={agent.id} name={agent.name} onClose={() => setEditing(false)}
           onSaved={msg => { setEditing(false); toast(msg, 'success'); load() }} />
+      )}
+      {askingPhoto && (
+        <AskAgentPhotoModal agentDbId={agent.id} name={agent.name} onClose={() => setAskingPhoto(false)}
+          onSent={() => { setAskingPhoto(false); toast('New photo asked for', 'success'); reloadPhoto() }} />
       )}
       {sendCode && (
         <SendResetCodeModal actorType="agent" id={agent.id} name={agent.name} onClose={() => setSendCode(false)}

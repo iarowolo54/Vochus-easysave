@@ -26,6 +26,7 @@ export type NotificationKind =
   | 'new_phone'
   | 'customer_request_approved' | 'customer_request_denied' | 'customer_request_needs_funds'
   | 'customer_photo_approved' | 'customer_photo_rejected' | 'customer_photo_requested'
+  | 'own_photo_requested' | 'own_photo_approved' | 'own_photo_rejected'
   | 'agent_upgrade_approved' | 'became_agent' | 'agent_upgrade_denied'
   | 'fee_refunded' | 'commission_returned'
   | 'support_reply'
@@ -107,6 +108,30 @@ export const notifications = {
     return [{
       recipient: agent(f.agentId), kind: 'customer_photo_requested', title: `Take a new photo of ${name(f.customerName)}`,
       body: 'The office needs a new photo. Open the customer to see why.', href: '/dashboard/customers', dedupeKey: `customer-photo-requested:${f.id}`,
+    }]
+  },
+
+  /** The office wants a new photo of the agent themselves. The reason shows in the app, never in the notification. */
+  ownPhotoRequested(f: { id: string; agentId: string }): NotificationEvent[] {
+    return [{
+      recipient: agent(f.agentId), kind: 'own_photo_requested', title: 'Take a new photo of yourself',
+      body: 'The office needs a new photo for your account. Open Settings to see why.', href: '/dashboard/settings', dedupeKey: `own-photo-requested:${f.id}`,
+    }]
+  },
+
+  /** The office approved the agent's new photo; it is now their account photo. */
+  ownPhotoApproved(f: { id: string; agentId: string }): NotificationEvent[] {
+    return [{
+      recipient: agent(f.agentId), kind: 'own_photo_approved', title: 'Your new photo was approved',
+      body: 'It is now your account photo.', href: '/dashboard/settings', dedupeKey: `own-photo-approved:${f.id}`,
+    }]
+  },
+
+  /** The office rejected the agent's new photo. Rejections can repeat on one request, hence the time in the key. */
+  ownPhotoRejected(f: { id: string; agentId: string; decidedAt: Date }): NotificationEvent[] {
+    return [{
+      recipient: agent(f.agentId), kind: 'own_photo_rejected', title: 'Your new photo was rejected',
+      body: 'Open Settings to see why, then take another.', href: '/dashboard/settings', dedupeKey: `own-photo-rejected:${f.id}:${f.decidedAt.getTime()}`,
     }]
   },
 

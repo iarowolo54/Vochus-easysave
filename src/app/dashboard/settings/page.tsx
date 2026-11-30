@@ -12,6 +12,7 @@ import { ListSkeleton } from '@/components/ui/Skeleton'
 import Toast from '@/components/ui/Toast'
 import { Icons } from '@/components/ui/icons'
 import PhoneSettings from '@/components/agent/PhoneSettings'
+import { OwnPhotoBanner } from '@/components/agent/OwnPhotoAsk'
 import { formatDate, formatNaira } from '@/lib/format'
 import { blockNonDigit, digitsOnly } from '@/lib/numeric'
 import { getTextSize, setTextSize, type TextSize } from '@/lib/preferences'
@@ -224,6 +225,7 @@ export default function SettingsPage() {
       <div className="ag-home-grid ag-wallet-grid">
         <div className="ag-col">
           <div className="ui-section-head"><h2>Profile</h2></div>
+          <OwnPhotoBanner />
           <section className="ui-card ag-set-card">
             <div className="ag-set-person">
               {agent.photoUrl

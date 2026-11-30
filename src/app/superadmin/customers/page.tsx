@@ -506,7 +506,7 @@ function AskPhotoModal({ id, name, onClose, onSent }: { id: string; name: string
         <button type="button" className="btn btn-green" disabled={busy || !ready} aria-busy={busy} onClick={send}>{busy ? 'Sending…' : 'Ask agent'}</button>
       </>}>
       <Field id="ap-reason" label="Why is a new photo needed?">
-        <textarea id="ap-reason" rows={3} maxLength={300} value={reason} onChange={e => setReason(e.target.value)} />
+        <textarea className="a-input" id="ap-reason" rows={3} maxLength={300} value={reason} onChange={e => setReason(e.target.value)} />
       </Field>
     </Modal>
   )

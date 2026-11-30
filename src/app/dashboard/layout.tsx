@@ -3,6 +3,7 @@
 import { phoneSettingsMode, shouldAutoEnrollFingerprint, type PhoneFlags } from '@/lib/phone-settings'
 import AnnouncementPopup from '@/components/ui/AnnouncementPopup'
 import PhotoReminderPopup from '@/components/agent/PhotoReminderPopup'
+import { OwnPhotoPopup } from '@/components/agent/OwnPhotoAsk'
 import { useSession, signOut } from 'next-auth/react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -324,6 +325,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         <AnnouncementPopup url="/api/agent/announcement" />
         <PhotoReminderPopup />
+        <OwnPhotoPopup />
         <BottomNav items={AGENT_NAV} onMore={() => setSidebarOpen(true)} badges={{ more: chatUnread + supportUnread }} />
       </div>
     </div>

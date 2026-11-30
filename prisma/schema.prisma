@@ -50,6 +50,7 @@ model Agent {
   customers           Customer[]
   customerRequests    CustomerRequest[]
   photoRequests       CustomerPhotoRequest[]
+  ownPhotoRequests    AgentPhotoRequest[]
   transactions        Transaction[]
   loans               Loan[]
   subAgents           SubAgent[]
@@ -1137,4 +1138,30 @@ model MonthlyWinner {
   emailNote        String?
   generatedAt      DateTime  @default(now())
   regeneratedCount Int       @default(0)
+}
+
+/// The office asked an agent for a new photo of themselves (src/lib/agent-photo-request.ts).
+/// Requested -> Pending (agent sent one) -> Approved (it becomes Agent.photoUrl) or Rejected (agent takes another) or Cancelled.
+model AgentPhotoRequest {
+  id           String    @id @default(cuid())
+  agentId      String
+  agent        Agent     @relation(fields: [agentId], references: [id])
+  status       String    @default("Requested") // Requested | Pending | Rejected | Approved | Cancelled
+  /// Why the office wants a new photo. Shown to the agent, never put in a notification.
+  reason       String
+  /// Base64 data URL of the photo the agent sent; never select it into a list. Cleared once decided.
+  photoUrl     String?
+  rejectReason String?
+  /// Set to agentId while the request is open (Requested, Pending, Rejected), so an agent has at most one open request.
+  openAgentId  String?   @unique
+  askedAt      DateTime  @default(now())
+  askedBy      String
+  askedById    String?
+  submittedAt  DateTime?
+  decidedAt    DateTime?
+  decidedBy    String?
+  decidedById  String?
+
+  @@index([agentId, askedAt])
+  @@index([status])
 }

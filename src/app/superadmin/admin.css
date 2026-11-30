@@ -1758,3 +1758,14 @@
 }
 .admin-root .ma-form-h { margin: 20px 0 2px; font-size: 15px; }
 .admin-root .ma-form-sub { margin: 0 0 10px; font-size: 14px; color: var(--text2); }
+
+/* Agent's own new photo (agents/[id]): new beside current, the same size, stacked on narrow phones. */
+.admin-root .ap-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 200px)); gap: 16px; margin-top: 14px; }
+.admin-root .ap-compare figure { margin: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: stretch; align-content: start; text-align: center; }
+.admin-root .ap-note { margin: 0 0 4px; color: var(--text3); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: normal; }
+.admin-root .ap-compare a { display: block; width: 100%; min-width: 0; }
+.admin-root .ap-compare img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; background: var(--bg2, #f2f3f5); }
+.admin-root .ap-compare .cm-muted { width: 100%; aspect-ratio: 3 / 4; display: grid; place-items: center; margin: 0; border-radius: 12px; background: var(--bg2, #f2f3f5); }
+.admin-root .ap-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
+.admin-root .ap-actions .btn { min-height: 44px; }
+@media (max-width: 380px) { .admin-root .ap-compare { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; } }
