@@ -1326,6 +1326,10 @@
 .admin-root .a-alert { padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.5; }
 .admin-root * + .a-alert { margin-top: 14px; }
 .admin-root .a-alert + * { margin-top: 0; }
+/* Alert holding a heading, text and a ledger: stack them, not flex columns */
+.admin-root .a-alert-r.a-alert-stack { display: block; }
+.admin-root .a-alert-stack > strong { display: block; margin-bottom: 2px; }
+.admin-root .a-alert-stack .dlg-ledger { margin-top: 10px; background: var(--surface); }
 
 /* Success view */
 .admin-root .dlg-done { text-align: center; padding: 12px 0 4px; }

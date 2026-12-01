@@ -1009,7 +1009,7 @@ export default function RedemptionsPage() {
             : <p className="a-alert a-alert-r cm-gap" role="alert">The balance has changed. They asked to redeem from {nairaKobo(detail.balance)}, and the plan now holds {nairaKobo(detail.currentBalance)}. Reject this request and ask them to request again.</p>)}
           {cashBlocked(detail) && DECIDABLE.includes(detail.status) && <p className="a-alert a-alert-r cm-gap" role="alert">This customer’s agent isn’t active, so cash can’t be paid through them. Reject this request and ask the customer to request again with a bank account.</p>}
           {detail.nameMismatch && DECIDABLE.includes(detail.status) && (
-            <div className="a-alert a-alert-r cm-gap" role="alert">
+            <div className="a-alert a-alert-r a-alert-stack cm-gap" role="alert">
               <strong>Held: the names don’t match.</strong> An agent asked to pay this to an account in another name.
               <dl className="dlg-ledger">
                 <DlRow label="Customer">{detail.customerName}</DlRow>
