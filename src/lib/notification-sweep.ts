@@ -19,6 +19,8 @@ const DAY = 86_400_000
 
 type Cust = { id: string; agentId: string; firstName: string; lastName: string }
 export interface SweepRows {
+  /** What each saving (or Bulk Savings batch) paid toward a registration fee owed from savings, by its ref. */
+  registrationParts?: Map<string, number>
   savings: { ref: string; amount: number; feeTaken: number; method: string | null; note: string | null; createdAt: Date; plan: { goal: string; source: string; customer: Cust }; paidByAgentId?: string | null; agent?: { name: string } }[]
   collections: { id: string; ref: string; status: string; netPayout: number; requestedAt: Date; agentApprovedAt: Date | null; decidedAt: Date | null; decidedBy: string | null; savingsPlan: { customer: Cust } }[]
   withdrawals: { id: string; agentId: string; amount: number; status: string; adminNote: string | null; decidedAt: Date | null }[]
@@ -50,7 +52,7 @@ export function backfillEvents(rows: SweepRows, opts: { since: Date; agentCodes?
     if (batch) { batches.set(batch, [...(batches.get(batch) ?? []), s]); continue }
     const c = s.plan.customer
     out.push(...at(N.savingsReceived({
-      ref: s.ref, customerId: c.id, agentId: c.agentId, customerName: nameOf(c), planGoal: s.plan.goal, amount: s.amount, fee: s.feeTaken,
+      ref: s.ref, customerId: c.id, agentId: c.agentId, customerName: nameOf(c), planGoal: s.plan.goal, amount: s.amount, fee: s.feeTaken, registrationFee: rows.registrationParts?.get(s.ref),
       onlineTransfer: s.plan.source === 'self' && s.method === 'Transfer', paidByAgent: s.paidByAgentId ? s.agent?.name ?? null : null,
     }), s.createdAt))
   }
@@ -59,7 +61,7 @@ export function backfillEvents(rows: SweepRows, opts: { since: Date; agentCodes?
     const sum = (f: (d: SweepRows['savings'][number]) => number) => Math.round(days.reduce((t, d) => t + f(d), 0) * 100) / 100
     out.push(...at(N.savingsReceived({
       ref, customerId: c.id, agentId: c.agentId, customerName: nameOf(c), planGoal: days[0].plan.goal,
-      amount: sum(d => d.amount), fee: sum(d => d.feeTaken), onlineTransfer: false, paidByAgent: days[0].paidByAgentId ? days[0].agent?.name ?? null : null,
+      amount: sum(d => d.amount), fee: sum(d => d.feeTaken), registrationFee: rows.registrationParts?.get(ref), onlineTransfer: false, paidByAgent: days[0].paidByAgentId ? days[0].agent?.name ?? null : null,
     }), days[0].createdAt))
   }
 
@@ -171,7 +173,8 @@ async function writeMissing(client: PrismaClient, events: NotificationEvent[]): 
 export async function runNotificationSweep(client: PrismaClient, now: Date = new Date()): Promise<{ backfilled: number; scheduled: number }> {
   const since = new Date(now.getTime() - BACKFILL_HOURS * 3_600_000)
   const cust = { select: { id: true, agentId: true, firstName: true, lastName: true } } as const
-  const [savings, collections, withdrawals, topUps, agents, customerRequests, refunds, refundShares, customerPhotos, agentUpgrades, monthlyAwards, monthlyWinners, agentPhotos] = await Promise.all([
+  const [regParts, savings, collections, withdrawals, topUps, agents, customerRequests, refunds, refundShares, customerPhotos, agentUpgrades, monthlyAwards, monthlyWinners, agentPhotos] = await Promise.all([
+    client.transaction.findMany({ where: { type: 'registration_savings', createdAt: { gte: since } }, select: { ref: true, amount: true } }),
     client.transaction.findMany({
       where: { type: 'saving', status: 'Done', createdAt: { gte: since }, planId: { not: null } },
       select: { ref: true, amount: true, feeTaken: true, method: true, note: true, createdAt: true, paidByAgentId: true, agent: { select: { name: true } }, plan: { select: { goal: true, source: true, customer: cust } } },
@@ -198,6 +201,7 @@ export async function runNotificationSweep(client: PrismaClient, now: Date = new
   const shareOf = new Map(refundShares.map(r => [r.sourceRef, -r.amount]))
   const feeRefunds = refunds.flatMap(r => (r.plan ? [{ ...r, plan: r.plan, agentShare: shareOf.get(depositRefOf(r.note) ?? '') ?? 0 }] : []))
   const rows: SweepRows = {
+    registrationParts: new Map(regParts.filter(r => r.ref.endsWith('-REG')).map(r => [r.ref.slice(0, -4), r.amount])),
     savings: savings.flatMap(s => (s.plan ? [{ ...s, plan: s.plan }] : [])),
     collections, withdrawals, topUps, customerRequests, feeRefunds, customerPhotos, agentUpgrades, monthlyAwards, monthlyWinners, agentPhotos,
   }

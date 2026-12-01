@@ -128,9 +128,13 @@ export async function reconcileAwards(client: PrismaClient, now = new Date()): P
   return { paid }
 }
 
-/** Called right after a saving the customer made themselves (not one the agent paid in). Never throws. */
+/**
+ * Called right after a saving the customer made themselves (not one the agent paid in). Never throws. A customer still
+ * owing their registration fee from savings isn't counted yet; the saving that finishes paying it counts them.
+ */
 export function onFirstSaving(customer: { id: string; agentId: string }, at: Date = new Date()): void {
-  recordFirstSaving(prisma, { customerId: customer.id, agentId: customer.agentId, at })
+  prisma.customer.findUnique({ where: { id: customer.id }, select: { registrationFeeOwed: true } })
+    .then(c => ((c?.registrationFeeOwed ?? 0) > 0 ? false : recordFirstSaving(prisma, { customerId: customer.id, agentId: customer.agentId, at })))
     .then(first => (first ? evaluateAward(prisma, customer.agentId, at) : null))
     .catch(err => console.error('[agent-award] first saving', err instanceof Error ? err.message : 'unknown'))
 }

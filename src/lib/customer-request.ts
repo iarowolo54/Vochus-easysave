@@ -12,8 +12,8 @@ import { normalizeEmail } from '@/lib/email'
 import { validatePhoto } from '@/lib/photo'
 import { addDays, daysBetween, isoDate, MAX_PLAN_DAYS, parseDateInput } from '@/lib/plan-dates'
 import { formatNaira } from '@/lib/format'
-import { REGISTRATION_CARD_COST, REGISTRATION_FEE } from '@/lib/wallet-rates'
-import { money } from '@/lib/wallet-guard'
+import { REGISTRATION_FEE } from '@/lib/wallet-rates'
+import { creditRegistrationFee, parseFeeFrom, registrationSplit, type FeeFrom } from '@/lib/registration-fee'
 
 /** Fixed plans keep the daily equivalent the plan table stores; flexible plans carry a chosen end date instead. */
 export interface RequestPlan {
@@ -45,6 +45,7 @@ export interface RequestFields {
   plans: string
   nfcCard: string | null
   registrationFee: number
+  feeFrom: FeeFrom
   pendingPhone: string
   pendingEmail: string | null
 }
@@ -166,6 +167,7 @@ export function parseRequestBody(body: unknown, flex: FlexibleSettings, now: Dat
       plans: JSON.stringify(plans),
       nfcCard: text(b.nfcCard, 64) || null,
       registrationFee: REGISTRATION_FEE, // the server's figure; the browser doesn't get a say
+      feeFrom: parseFeeFrom(b.feeFrom),
       pendingPhone: phone,
       pendingEmail: email,
     },
@@ -202,7 +204,7 @@ class Stop extends Error {
 }
 
 type Admin = { id?: string; name: string; type: 'superadmin' | 'staff' }
-export type ApprovedInfo = { customerCode: string; cardLinked: boolean; hadCard: boolean; customerName: string; fee: number; agent: { email: string | null; name: string }; customer: { firstName: string; phone: string } }
+export type ApprovedInfo = { customerCode: string; cardLinked: boolean; hadCard: boolean; customerName: string; fee: number; feeFrom: FeeFrom; agent: { email: string | null; name: string }; customer: { firstName: string; phone: string } }
 
 /** Approval: creates the customer, plans and card link and takes the fee, all or nothing. */
 export async function approveCustomerRequest(client: PrismaClient, input: { id: string; admin: Admin }, now: Date = new Date()): Promise<DecisionResult<ApprovedInfo>> {
@@ -224,6 +226,7 @@ export async function approveCustomerRequest(client: PrismaClient, input: { id: 
 
   const customerName = fullName(r)
   const fee = r.registrationFee
+  const fromSavings = parseFeeFrom(r.feeFrom) === 'savings'
   try {
     const out = await client.$transaction(async tx => {
       // Claiming the row first also takes SQLite's write lock, so the CST number below can't be handed out twice.
@@ -234,7 +237,8 @@ export async function approveCustomerRequest(client: PrismaClient, input: { id: 
       })
       if (claimed.count !== 1) throw new Stop(409, 'This request has already been decided.')
 
-      const debited = await tx.agent.updateMany({ where: { id: r.agentId, walletBalance: { gte: fee } }, data: { walletBalance: { decrement: fee } } })
+      // Paid from savings: nothing leaves the agent's wallet; the customer owes the fee until their savings cover it.
+      const debited = fromSavings ? { count: 1 } : await tx.agent.updateMany({ where: { id: r.agentId, walletBalance: { gte: fee } }, data: { walletBalance: { decrement: fee } } })
       if (debited.count !== 1) throw new Stop(409, `${r.agent.name}’s wallet doesn’t have the ${formatNaira(fee, { minor: false })} fee. They’ve been asked to top up. Approve it once they have.`, true)
 
       const customerCode = nextCustomerCode(await tx.customer.findMany({ where: { customerId: { startsWith: 'CST-' } }, orderBy: { customerId: 'desc' }, take: 50, select: { customerId: true } }))
@@ -245,6 +249,7 @@ export async function approveCustomerRequest(client: PrismaClient, input: { id: 
           firstName: r.firstName, lastName: r.lastName, phone: r.phone, email: r.email, dob: r.dob, address: r.address,
           language: r.language, gender: r.gender, state: r.state, lga: r.lga, bvn: r.bvn,
           nokName: r.nokName, nokRelation: r.nokRelation, nokPhone: r.nokPhone, photoUrl: r.photoUrl,
+          registrationFeeOwed: fromSavings ? fee : 0,
         },
       })
 
@@ -256,12 +261,10 @@ export async function approveCustomerRequest(client: PrismaClient, input: { id: 
       }
 
       await tx.transaction.create({ data: { ref: genTxnRef('ENR'), agentId: r.agentId, customerId: customer.id, planId: firstPlanId, type: 'enrolment', amount: 0, method: 'Cash', status: 'Done' } })
-      await tx.transaction.create({ data: { ref: genTxnRef('REG'), agentId: r.agentId, customerId: customer.id, planId: firstPlanId, type: 'registration', amount: fee, method: 'Wallet', status: 'Done' } })
+      await tx.transaction.create({ data: { ref: genTxnRef('REG'), agentId: r.agentId, customerId: customer.id, planId: firstPlanId, type: 'registration', amount: fee, method: fromSavings ? 'Savings' : 'Wallet', status: 'Done', ...(fromSavings ? { note: 'Taken from the customer’s first savings' } : {}) } })
 
-      const cardCost = money(Math.min(REGISTRATION_CARD_COST, fee))
-      const revenue = money(fee - cardCost)
-      await tx.platformWallet.upsert({ where: { type: 'CardCost' }, update: { balance: { increment: cardCost } }, create: { type: 'CardCost', balance: cardCost } })
-      await tx.platformWallet.upsert({ where: { type: 'Revenue' }, update: { balance: { increment: revenue } }, create: { type: 'Revenue', balance: revenue } })
+      // From savings, the platform is paid part by part as the savings come in (registration-fee.ts).
+      if (!fromSavings) await creditRegistrationFee(tx, registrationSplit(fee, fee, fee))
 
       let cardLinked = false
       if (r.nfcCard) {
@@ -278,14 +281,14 @@ export async function approveCustomerRequest(client: PrismaClient, input: { id: 
       await tx.auditLog.createMany({
         data: [
           { action: 'customer_request_approved', entity: 'CustomerRequest', entityId: r.id, actorType: input.admin.type, actorId: input.admin.id, actorName: input.admin.name,
-            details: `Approved ${customerName} (${customerCode}) from ${r.agent.name}; ${formatNaira(fee, { minor: false })} taken from the agent’s wallet${r.nfcCard ? `; card ${cardLinked ? 'linked' : 'could not be linked'}` : ''}` },
+            details: `Approved ${customerName} (${customerCode}) from ${r.agent.name}; ${formatNaira(fee, { minor: false })} ${fromSavings ? 'to be taken from the customer’s first savings' : 'taken from the agent’s wallet'}${r.nfcCard ? `; card ${cardLinked ? 'linked' : 'could not be linked'}` : ''}` },
           { action: 'enrolment', entity: 'Customer', entityId: customer.id, actorType: 'agent', actorId: r.agentId, actorName: r.agent.name,
             details: `Customer enrolled — ${customerName} (${customerCode})` },
         ],
       })
       return { customerCode, cardLinked }
     }, { maxWait: 10_000, timeout: 20_000 })
-    return { ok: true, ...out, hadCard: !!r.nfcCard, customerName, fee, agent: { email: r.agent.email, name: r.agent.name }, customer: { firstName: r.firstName, phone: r.phone } }
+    return { ok: true, ...out, hadCard: !!r.nfcCard, customerName, fee, feeFrom: fromSavings ? 'savings' : 'wallet', agent: { email: r.agent.email, name: r.agent.name }, customer: { firstName: r.firstName, phone: r.phone } }
   } catch (e) {
     if (e instanceof Stop) {
       if (e.noFunds) await notify(client, notifications.customerRequestNeedsFunds({ id: r.id, agentId: r.agentId, customerName, fee, dayKey: isoDate(now) })).catch(() => {})

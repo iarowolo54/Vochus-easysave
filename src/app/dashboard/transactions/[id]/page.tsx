@@ -30,6 +30,7 @@ const TYPES: Record<string, { label: string; icon: IconName; sign: '+' | '−' |
   disbursement: { label: 'Loan paid out', icon: 'withdraw', sign: '−' },
   enrolment: { label: 'Customer enrolment', icon: 'enrol', sign: '' },
   registration: { label: 'Registration fee', icon: 'enrol', sign: '' },
+  registration_savings: { label: 'Fee from savings', icon: 'enrol', sign: '' },
   loan: { label: 'Loan application', icon: 'loan', sign: '' },
   wallet_funding: { label: 'Wallet top-up', icon: 'wallet', sign: '+' },
 }

@@ -18,6 +18,7 @@ import { creditOpenPlan, hasOpenRedemption, PLAN_CLOSED, PlanClosedError, SAVING
 import { chargingKeys, checkBulkSelection, liveSlots } from '@/lib/bulk-savings'
 import { isEligiblePlan, perSlotAmount } from '@/lib/catchup'
 import { depositFeeOps } from '@/lib/commission-ledger'
+import { takeRegistrationFee } from '@/lib/registration-fee'
 import { isCashPeriodPlan, periodUnit, stampFor, type CashPeriod } from '@/lib/cash-periods'
 import { loadCashPeriods } from '@/lib/cash-periods-db'
 import type { Agent, Customer, SavingsPlan } from '@prisma/client'
@@ -195,12 +196,15 @@ export async function POST(req: NextRequest) {
           if (row.ref !== created.ref) throw new DaysTakenError()
         }
       }
+      // A registration fee owed from savings comes out of the batch after the platform fees.
+      const reg = await takeRegistrationFee(tx, { customerId: customer.id, agentId: agent.id, planId: plan.id, available: money(totalAmt - feeSum), ref: batchRef })
+
       // notify: savingsReceived
-      await creditOpenPlan(tx, plan.id, money(totalAmt - feeSum))
+      await creditOpenPlan(tx, plan.id, money(totalAmt - feeSum - reg))
       // One notification for the whole batch (keyed on its first saving), not one per day.
       await notify(tx, notifications.savingsReceived({
         ref: batchRef, customerId: customer.id, agentId: agent.id, customerName: `${customer.firstName} ${customer.lastName}`,
-        planGoal: plan.goal, amount: totalAmt, fee: feeSum, onlineTransfer: false, paidByAgent: online ? agent.name : null,
+        planGoal: plan.goal, amount: totalAmt, fee: feeSum, registrationFee: reg, onlineTransfer: false, paidByAgent: online ? agent.name : null,
       }))
       return txns
     })
@@ -226,7 +230,8 @@ export async function POST(req: NextRequest) {
   })
 
   // An agent paying into an online customer's plan must not unlock the agent's own registration reward.
-  if (priorSavings === 0 && !online) {
+  // A fee paid from savings holds the reward until it's covered, so the saving that finishes paying it tries again.
+  if ((priorSavings === 0 || customer.registrationFeeOwed > 0) && !online) {
     creditRegistrationReward(customer).catch(() => {})
   }
   // Monthly award: the customer's first own saving counts for their agent (write-once).
@@ -296,11 +301,14 @@ async function savePeriods(agent: Agent, customer: Customer, plan: SavingsPlan, 
           },
         }))
       }
+      // A registration fee owed from savings comes out of the batch after the platform fees.
+      const reg = await takeRegistrationFee(tx, { customerId: customer.id, agentId: agent.id, planId: plan.id, available: money(total - feeSum), ref: batchRef })
+
       // notify: savingsReceived
-      await creditOpenPlan(tx, plan.id, money(total - feeSum))
+      await creditOpenPlan(tx, plan.id, money(total - feeSum - reg))
       await notify(tx, notifications.savingsReceived({
         ref: batchRef, customerId: customer.id, agentId: agent.id, customerName,
-        planGoal: plan.goal, amount: total, fee: feeSum, onlineTransfer: false, paidByAgent: null,
+        planGoal: plan.goal, amount: total, fee: feeSum, registrationFee: reg, onlineTransfer: false, paidByAgent: null,
       }))
       return txns
     })
@@ -319,7 +327,8 @@ async function savePeriods(agent: Agent, customer: Customer, plan: SavingsPlan, 
     actorId: agent.id,
     actorName: agent.name,
   })
-  if (priorSavings === 0) creditRegistrationReward(customer).catch(() => {})
+  // A fee paid from savings holds the reward until it's covered, so the saving that finishes paying it tries again.
+  if (priorSavings === 0 || customer.registrationFeeOwed > 0) creditRegistrationReward(customer).catch(() => {})
   onFirstSaving(customer)
 
   return NextResponse.json({ transactions: results, total, days: results.length, count: results.length })

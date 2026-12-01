@@ -164,12 +164,14 @@ export const notifications = {
   },
 
   /** Money reached a plan. The agent also hears about it when one of their online customers paid by bank transfer. */
-  savingsReceived(f: { ref: string; customerId: string; agentId: string; customerName: string; planGoal: string; amount: number; fee?: number; onlineTransfer: boolean; paidByAgent?: string | null }): NotificationEvent[] {
+  savingsReceived(f: { ref: string; customerId: string; agentId: string; customerName: string; planGoal: string; amount: number; fee?: number; registrationFee?: number; onlineTransfer: boolean; paidByAgent?: string | null }): NotificationEvent[] {
     const fee = f.fee && f.fee > 0 ? f.fee : 0
+    const reg = f.registrationFee && f.registrationFee > 0 ? f.registrationFee : 0
     const byAgent = f.paidByAgent ? `${paidByLine(f.paidByAgent)}.` : ''
+    const added = `${naira(Math.max(0, Math.round((f.amount - fee - reg) * 100) / 100))} was added to your balance.`
     const out: NotificationEvent[] = [{
       recipient: customer(f.customerId), kind: 'saving_received', title: `${naira(f.amount)} saved into ${f.planGoal}`,
-      body: [fee ? `${naira(fee)} was the platform fee. ${naira(Math.max(0, Math.round((f.amount - fee) * 100) / 100))} was added to your balance.` : '', byAgent].filter(Boolean).join(' ') || undefined,
+      body: [fee ? `${naira(fee)} was the platform fee.` : '', reg ? `${naira(reg)} went to your registration fee.` : '', fee || reg ? added : '', byAgent].filter(Boolean).join(' ') || undefined,
       href: receiptHref(f.ref), dedupeKey: `saving:${f.ref}`,
     }]
     if (f.onlineTransfer) out.push({

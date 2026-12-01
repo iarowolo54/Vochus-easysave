@@ -37,16 +37,20 @@ export async function emailRequestSubmitted(client: Pick<PrismaClient, 'superAdm
   }
 }
 
-export async function emailRequestApproved(agent: { email: string | null }, input: { customerName: string; customerCode: string; fee: number }): Promise<void> {
+export async function emailRequestApproved(agent: { email: string | null }, input: { customerName: string; customerCode: string; fee: number; feeFrom: 'wallet' | 'savings' }): Promise<void> {
   if (!agent.email) return
   const name = displayName(input.customerName)
+  const fee = formatNaira(input.fee, { minor: false })
+  const feeRow: [string, string] = input.feeFrom === 'savings'
+    ? ['Registration fee', `${fee}, from the customer’s first savings`]
+    : ['Fee taken from your wallet', fee]
   await send(agent.email, {
     subject: `Approved: ${name}`,
     preheader: `${name} is now your customer.`,
     tone: 'success', audience: 'agent', statusLabel: '',
     heading: 'Customer approved',
     intro: `${name} is now your customer. You can record their savings.`,
-    rows: [['Customer', name], ['Customer ID', input.customerCode], ['Fee taken from your wallet', formatNaira(input.fee, { minor: false })]],
+    rows: [['Customer', name], ['Customer ID', input.customerCode], feeRow],
   })
 }
 

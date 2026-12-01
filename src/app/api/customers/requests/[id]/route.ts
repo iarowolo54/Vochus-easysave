@@ -20,7 +20,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
   return NextResponse.json({
     id: r.id, status: r.status, firstName: r.firstName, lastName: r.lastName, phone: r.phone, email: r.email,
     dob: r.dob, address: r.address, language: r.language, gender: r.gender, state: r.state, lga: r.lga, bvn: r.bvn,
-    nokName: r.nokName, nokRelation: r.nokRelation, nokPhone: r.nokPhone, photoUrl: r.photoUrl, nfcCard: r.nfcCard,
+    nokName: r.nokName, nokRelation: r.nokRelation, nokPhone: r.nokPhone, photoUrl: r.photoUrl, nfcCard: r.nfcCard, feeFrom: r.feeFrom,
     denyReason: r.denyReason, denyFix: r.denyFix, plans: parseStoredPlans(r.plans),
   })
 }

@@ -15,6 +15,7 @@ import { periodSavedOn } from '@/lib/bulk-savings'
 import { depositDayInPlan, outsidePlanMessage, planHasEnded, PLAN_ENDED } from '@/lib/plan-credit'
 import { creditOpenPlan, hasOpenRedemption, PLAN_CLOSED, PlanClosedError, SAVING_BLOCKED } from '@/lib/redemption-balance'
 import { depositFeeOps } from '@/lib/commission-ledger'
+import { takeRegistrationFee } from '@/lib/registration-fee'
 import { notifications, notify } from '@/lib/notifications'
 import { getFlexibleSettings, isFlexible } from '@/lib/flexible-savings'
 import { photoBlockedResponse, photoSaveBlock } from '@/lib/photo-deadline'
@@ -120,6 +121,8 @@ export async function POST(req: NextRequest) {
       const debited = await debitAgentBalance(tx, agent.id, 'walletBalance', rounded)
       if (!debited) throw new InsufficientFundsError('Agent wallet', agent.walletBalance, rounded)
       const fee = await depositFeeOps(tx, { planId: plan.id, agentId: agent.id, customerId: customer.id, amount: rounded, ref, day: createdAt ?? new Date() })
+      // A customer paying their registration fee from savings pays it from here first.
+      const reg = await takeRegistrationFee(tx, { customerId: customer.id, agentId: agent.id, planId: plan.id, available: money(rounded - fee), ref })
       const created = await tx.transaction.create({
         data: {
           ref,
@@ -137,10 +140,10 @@ export async function POST(req: NextRequest) {
         },
       })
       // notify: savingsReceived
-      await creditOpenPlan(tx, plan.id, money(rounded - fee))
+      await creditOpenPlan(tx, plan.id, money(rounded - fee - reg))
       await notify(tx, notifications.savingsReceived({
         ref, customerId: customer.id, agentId: agent.id, customerName: `${customer.firstName} ${customer.lastName}`,
-        planGoal: dates.goal, amount: rounded, fee, onlineTransfer: false, paidByAgent: agentPaid ? agent.name : null,
+        planGoal: dates.goal, amount: rounded, fee, registrationFee: reg, onlineTransfer: false, paidByAgent: agentPaid ? agent.name : null,
       }))
       return created
     })
@@ -157,7 +160,8 @@ export async function POST(req: NextRequest) {
     : { action: 'saving', entity: 'Transaction', entityId: txn.id, details: `₦${rounded} saving for ${customer.firstName} ${customer.lastName} (${ref}) via ${method ?? 'Cash'}`, actorId: agent.id, actorName: agent.name })
 
   // An agent paying into an online customer's plan must not unlock the agent's own registration reward.
-  if (priorSavings === 0 && !agentPaid) {
+  // A fee paid from savings holds the reward until it's covered, so the saving that finishes paying it tries again.
+  if ((priorSavings === 0 || customer.registrationFeeOwed > 0) && !agentPaid) {
     creditRegistrationReward(customer).catch(() => {})
   }
   // Monthly award: the customer's first own saving counts for their agent (write-once, so later savings change nothing).

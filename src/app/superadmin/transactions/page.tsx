@@ -38,6 +38,7 @@ const ROW_LABELS: Record<string, string> = {
   repayment: 'Loan repayment',
   enrolment: 'Enrolment',
   registration: 'Registration',
+  registration_savings: 'Registration fee from savings',
   wallet_funding: 'Wallet funding',
   commission_payout: 'Commission payout',
   fee_refund: 'Fee refund',

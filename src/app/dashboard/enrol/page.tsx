@@ -37,6 +37,8 @@ interface FormData {
   plans: PlanDraft[]
   agreed: boolean
   nfcCard: string
+  /** Who pays the registration fee: the agent's wallet (the customer paid cash) or the customer's first savings. */
+  feeFrom: 'wallet' | 'savings'
 }
 
 const empty: FormData = {
@@ -47,7 +49,13 @@ const empty: FormData = {
   plans: [],
   agreed: false,
   nfcCard: '',
+  feeFrom: 'wallet',
 }
+
+const FEE_OPTIONS: { value: FormData['feeFrom']; title: string; sub: string }[] = [
+  { value: 'wallet', title: 'They paid me cash', sub: 'Taken from your wallet when approved' },
+  { value: 'savings', title: 'Take it from their savings', sub: 'Comes out of their first savings' },
+]
 
 const STEPS = ['Personal details', 'Photo', 'Savings plan', 'Card and fee', 'Review']
 const GOALS = ['School Fees', 'Business Capital', 'House Rent', 'Medical Expenses', 'Wedding / Event', 'Other']
@@ -201,7 +209,7 @@ export default function EnrolPage() {
           ...f,
           firstName: r.firstName, lastName: r.lastName, gender: r.gender, phone: r.phone, email: r.email ?? '',
           dob: r.dob ? isoDate(new Date(r.dob)) : '', address: r.address, state: r.state, lga: r.lga, language: r.language, bvn: r.bvn ?? '',
-          nokName: r.nokName, nokRelation: r.nokRelation || 'Spouse', nokPhone: r.nokPhone, nfcCard: r.nfcCard ?? '',
+          nokName: r.nokName, nokRelation: r.nokRelation || 'Spouse', nokPhone: r.nokPhone, nfcCard: r.nfcCard ?? '', feeFrom: r.feeFrom === 'savings' ? 'savings' : 'wallet',
           plans: (r.plans as { dailyAmount: number; periodDays: number; goal: string; startDate: string; notes: string | null; cadence: Cadence; endDate: string | null }[]).map(p => ({
             dailyAmount: enteredAmount(p.dailyAmount, p.cadence),
             periodDays: p.cadence === 'flexible' ? '' : String(p.periodDays),
@@ -335,7 +343,7 @@ export default function EnrolPage() {
         body: JSON.stringify({
           firstName: form.firstName, lastName: form.lastName, gender: form.gender, phone: form.phone, email: form.email, dob: form.dob,
           address: form.address, state: form.state, lga: form.lga, language: form.language, bvn: form.bvn,
-          nokName: form.nokName, nokRelation: form.nokRelation, nokPhone: form.nokPhone, nfcCard: form.nfcCard,
+          nokName: form.nokName, nokRelation: form.nokRelation, nokPhone: form.nokPhone, nfcCard: form.nfcCard, feeFrom: form.feeFrom,
           photoUrl: photoDataUrl,
           plans: form.plans.map(p => ({ ...p, dailyAmount: String(dailyEquiv(p.dailyAmount, p.cadence)) })),
         }),
@@ -374,23 +382,6 @@ export default function EnrolPage() {
         <section className="ui-card ag-flow-block">
           <EmptyState icon="error" title="This request can’t be opened" text="It may already have been sent again."
             action={<Link href="/dashboard/customers/requests" className="ui-btn ui-btn--primary">See your requests</Link>} />
-        </section>
-      </div>
-    )
-  }
-
-  if (sessionStatus === 'authenticated' && walletBalance <= 0 && !sent) {
-    return (
-      <div className="ag-page">
-        <section className="ui-card ag-flow-block">
-          <EmptyState icon="wallet" title="Fund your wallet first"
-            text="Enrolling a customer needs money in your agent wallet. Top up, then come back to enrol."
-            action={
-              <div className="ui-stack ag-flow-block-actions">
-                <Link href={`/dashboard/wallet?return=${encodeURIComponent('/dashboard/enrol')}`} className="ui-btn ui-btn--primary">Add money to wallet</Link>
-                <button type="button" className="ui-btn ui-btn--plain" onClick={() => router.back()}>Go back</button>
-              </div>
-            } />
         </section>
       </div>
     )
@@ -753,12 +744,21 @@ export default function EnrolPage() {
                 {qrError && <p className="ui-field-error" role="alert"><Icons.error size={16} aria-hidden="true" /> {qrError}</p>}
                 <p className="ag-fineprint">{form.nfcCard ? 'Standard NFC card. It links to the account when activated.' : 'Scan the QR on the card or type its serial. You can also link one later.'}</p>
 
-                <h3 className="ag-sub">Registration fee</h3>
-                <div className="ag-fee">
-                  <span>One-off fee</span>
-                  <strong>{formatNaira(REGISTRATION_FEE, { minor: false })}</strong>
+                <h3 className="ag-sub" id="fee-label">Registration fee · {formatNaira(REGISTRATION_FEE, { minor: false })}</h3>
+                <div className="ui-card ui-card--list" role="radiogroup" aria-labelledby="fee-label">
+                  {FEE_OPTIONS.map(o => (
+                    <button key={o.value} type="button" role="radio" aria-checked={form.feeFrom === o.value} className="ui-option ui-radio-row" onClick={() => set('feeFrom', o.value)}>
+                      <span className="ui-radio" aria-hidden="true" />
+                      <span className="ui-row-main">
+                        <span className="ui-row-title ui-block">{o.title}</span>
+                        <span className="ui-row-sub ui-block">{o.sub}</span>
+                      </span>
+                    </button>
+                  ))}
                 </div>
-                <p className="ag-fineprint">Taken from your wallet when the request is approved. Your balance is {formatNaira(walletBalance)}.</p>
+                {form.feeFrom === 'wallet' && walletBalance < REGISTRATION_FEE
+                  ? <p className="ag-fineprint">Your balance is {formatNaira(walletBalance)}. <Link href={`/dashboard/wallet?return=${encodeURIComponent('/dashboard/enrol')}`}>Add money</Link> before the office approves.</p>
+                  : <p className="ag-fineprint">{form.feeFrom === 'wallet' ? `Taken from your wallet when the request is approved. Your balance is ${formatNaira(walletBalance)}.` : 'Their first savings go to the fee until it’s paid.'}</p>}
 
                 {qrScanActive && (
                   <div className="ag-qr" role="dialog" aria-modal="true" aria-label="Scan card QR code">
@@ -811,12 +811,12 @@ export default function EnrolPage() {
 
                 <ReviewSection title="Card and fee" onEdit={() => go(4)}>
                   <Row k="Card" v={form.nfcCard || 'Link later'} />
-                  <Row k="Registration fee" v={`${formatNaira(REGISTRATION_FEE, { minor: false })}, from your wallet when approved`} />
+                  <Row k="Registration fee" v={`${formatNaira(REGISTRATION_FEE, { minor: false })}, ${form.feeFrom === 'savings' ? 'from their first savings' : 'from your wallet when approved'}`} />
                 </ReviewSection>
 
                 <button type="button" role="checkbox" aria-checked={form.agreed} className={`ag-agree${form.agreed ? ' is-on' : ''}`} onClick={() => { set('agreed', !form.agreed); setError('') }}>
                   <span className="ag-agree-box" aria-hidden="true">{form.agreed && <Icons.check size={16} />}</span>
-                  <span>The customer agrees to the terms. They understand how much they save, for how long, when the plan ends, the withdrawal rules. {reviewFees}</span>
+                  <span>The customer agrees to the terms. They understand how much they save, for how long, when the plan ends, the withdrawal rules. {reviewFees}{form.feeFrom === 'savings' ? ` The ${formatNaira(REGISTRATION_FEE, { minor: false })} registration fee comes out of their first savings.` : ''}</span>
                 </button>
 
                 <FlowActions primary={<button type="button" className="ui-btn ui-btn--primary ag-flow-cta" disabled={loading || !form.agreed} onClick={submit}>

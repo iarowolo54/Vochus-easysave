@@ -159,6 +159,8 @@ model Customer {
   /// First saving the customer made themselves (agent-paid savings don't count) and the agent they had then — counts toward the monthly award (src/lib/agent-award.ts). Write-once.
   firstSavedAt        DateTime?
   firstSavedAgentId   String?
+  /// Registration fee still owed when it is paid from savings (src/lib/registration-fee.ts); taken from the next savings until zero.
+  registrationFeeOwed Float                  @default(0)
 
   @@index([firstSavedAgentId, firstSavedAt])
 }
@@ -243,6 +245,8 @@ model CustomerRequest {
   plans           String
   nfcCard         String?
   registrationFee Float
+  /// Who pays the registration fee: 'wallet' (agent's wallet at approval; the customer paid the agent cash) or 'savings' (taken from the customer's first savings).
+  feeFrom         String    @default("wallet")
   /// Set only while Pending, so two waiting requests can't hold the same phone or email, even in a race.
   pendingPhone    String?   @unique
   pendingEmail    String?   @unique

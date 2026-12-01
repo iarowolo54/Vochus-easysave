@@ -9,6 +9,7 @@ import { creditRegistrationReward } from '@/lib/reward'
 import { onFirstSaving } from '@/lib/agent-award'
 import { money } from '@/lib/wallet-guard'
 import { depositFeeOps } from '@/lib/commission-ledger'
+import { takeRegistrationFee } from '@/lib/registration-fee'
 import { sendPaymentAlert } from '@/lib/payment-alert'
 import { notifications, notify } from '@/lib/notifications'
 import { alertEmailFor } from '@/lib/email-alerts'
@@ -90,6 +91,8 @@ export async function settleIntentPayment(client: PrismaClient, input: Input): P
       if (input.manual) await recordManualCredit(tx, { ref: reference, amount, who: `customer ${customer.customerId}`, manual: input.manual })
       await input.inTx?.(tx)
       const fee = await depositFeeOps(tx, { planId: plan.id, agentId: customer.agentId, customerId: customerId, amount, ref: reference, day: new Date() })
+      // A customer paying their registration fee from savings pays it from here first.
+      const reg = await takeRegistrationFee(tx, { customerId: customerId, agentId: customer.agentId, planId: plan.id, available: money(amount - fee), ref: reference })
       await tx.transaction.create({
         data: {
           ref: reference,
@@ -105,10 +108,10 @@ export async function settleIntentPayment(client: PrismaClient, input: Input): P
         },
       })
       // notify: savingsReceived
-      await creditPlanBalance(tx, plan.id, money(amount - fee))
+      await creditPlanBalance(tx, plan.id, money(amount - fee - reg))
       await notify(tx, notifications.savingsReceived({
         ref: reference, customerId, agentId: customer.agentId, customerName: `${customer.firstName} ${customer.lastName}`,
-        planGoal: plan.goal, amount, fee, onlineTransfer: plan.source === 'self' && (via === 'Moniepoint transfer' || via === 'Staff by hand'),
+        planGoal: plan.goal, amount, fee, registrationFee: reg, onlineTransfer: plan.source === 'self' && (via === 'Moniepoint transfer' || via === 'Staff by hand'),
       }))
       await tx.customerPayment.create({
         data: { ref: `PAY-${reference}`, customerId, planId: plan.id, amount, status: 'Done', channel: channel ?? 'card' },
@@ -164,7 +167,8 @@ export async function settleIntentPayment(client: PrismaClient, input: Input): P
       ? { actorType: 'customer', actorId: customer.id, actorName: `${customer.firstName} ${customer.lastName}` }
       : { actorType: 'system', actorName: via === 'Moniepoint transfer' || via === 'Staff by hand' ? via : 'Paystack Webhook' }),
   })
-  if (priorSavings === 0) creditRegistrationReward(customer).catch(() => {})
+  // A fee paid from savings holds the reward until it's covered, so the saving that finishes paying it tries again.
+  if (priorSavings === 0 || customer.registrationFeeOwed > 0) creditRegistrationReward(customer).catch(() => {})
   // Monthly award: the customer's own payment; write-once, so only the first one counts for their agent.
   onFirstSaving(customer)
   // Best effort: the money is already credited, so a failed email or SMS must never change the result.

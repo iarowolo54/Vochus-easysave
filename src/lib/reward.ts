@@ -11,6 +11,10 @@ type CustomerRef = {
 }
 
 export async function creditRegistrationReward(customer: CustomerRef) {
+  // A registration fee still owed from savings holds the reward: a sign-up only pays once it's paid for.
+  const owed = await prisma.customer.findUnique({ where: { id: customer.id }, select: { registrationFeeOwed: true } })
+  if ((owed?.registrationFeeOwed ?? 0) > 0) return
+
   const promo = await prisma.rewardPromo.findFirst({
     where: {
       isActive: true,

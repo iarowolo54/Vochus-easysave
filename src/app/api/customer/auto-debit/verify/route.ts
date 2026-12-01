@@ -11,6 +11,7 @@ import { createMandateFromAuthorization } from '@/lib/auto-debit'
 import { ensureEnrolmentMandate, isEnrolmentRef } from '@/lib/auto-debit-enrol'
 import { notifications, notify } from '@/lib/notifications'
 import { depositFeeOps } from '@/lib/commission-ledger'
+import { takeRegistrationFee } from '@/lib/registration-fee'
 
 class RouteError extends Error {
   constructor(public code: 'ALREADY_PROCESSED' | 'NOT_SELF') {
@@ -119,6 +120,8 @@ export async function POST(req: NextRequest) {
       }
 
       const fee = await depositFeeOps(tx, { planId: plan.id, agentId: customer.agentId, customerId: customer.id, amount, ref: reference, day: new Date() })
+      // A customer paying their registration fee from savings pays it from here first.
+      const reg = await takeRegistrationFee(tx, { customerId: customer.id, agentId: customer.agentId, planId: plan.id, available: money(amount - fee), ref: reference })
       await tx.transaction.create({
         data: {
           ref: reference,
@@ -134,10 +137,10 @@ export async function POST(req: NextRequest) {
         },
       })
       // notify: savingsReceived
-      await creditPlanBalance(tx, plan.id, money(amount - fee))
+      await creditPlanBalance(tx, plan.id, money(amount - fee - reg))
       await notify(tx, notifications.savingsReceived({
         ref: reference, customerId: customer.id, agentId: customer.agentId, customerName: `${customer.firstName} ${customer.lastName}`,
-        planGoal: plan.goal, amount, fee, onlineTransfer: false,
+        planGoal: plan.goal, amount, fee, registrationFee: reg, onlineTransfer: false,
       }))
     })
   } catch (e) {

@@ -19,7 +19,7 @@ interface Page { rows: Row[]; total: number; page: number; pageSize: number; cou
 interface Plan { dailyAmount: number; periodDays: number; goal: string; cadence: string; startDate: string; endDate: string | null; notes: string | null }
 interface Detail extends Omit<Row, 'planCount' | 'agent'> {
   email: string | null; dob: string | null; address: string; language: string; gender: string; nokName: string; nokRelation: string; nokPhone: string
-  photoUrl: string | null; nfcCard: string | null; registrationFee: number; denyReason: string | null; denyFix: string | null; plans: Plan[]; bvnLast4: string | null
+  photoUrl: string | null; nfcCard: string | null; registrationFee: number; feeFrom: 'wallet' | 'savings'; denyReason: string | null; denyFix: string | null; plans: Plan[]; bvnLast4: string | null
   agent: { name: string; agentId: string; walletBalance: number }
 }
 
@@ -203,12 +203,15 @@ function RequestDialog({ id, canManage, onClose, onDone }: { id: string; canMana
 
   const name = `${r.firstName} ${r.lastName}`
   const pending = r.status === 'Pending' && canManage
-  const short = r.agent.walletBalance < r.registrationFee
+  const fromSavings = r.feeFrom === 'savings'
+  const short = !fromSavings && r.agent.walletBalance < r.registrationFee
 
   if (mode === 'approve') {
     return (
       <ConfirmModal title={`Approve ${name}?`} confirmLabel="Approve" busy={busy} error={error}
-        body={<>This creates the account and takes {naira(r.registrationFee)} from {r.agent.name}’s wallet. Their balance is {nairaKobo(r.agent.walletBalance)}.</>}
+        body={fromSavings
+          ? <>This creates the account. The {naira(r.registrationFee)} fee comes out of the customer’s first savings; nothing is taken from {r.agent.name}’s wallet.</>
+          : <>This creates the account and takes {naira(r.registrationFee)} from {r.agent.name}’s wallet. Their balance is {nairaKobo(r.agent.walletBalance)}.</>}
         onConfirm={() => decide('approve')} onClose={() => { setMode('view'); setError('') }} />
     )
   }
@@ -273,8 +276,8 @@ function RequestDialog({ id, canManage, onClose, onDone }: { id: string; canMana
           </Ledger>
           <Ledger title="Card and fee">
             <LedgerRow label="Card">{r.nfcCard || 'Link later'}</LedgerRow>
-            <LedgerRow label="Registration fee">{naira(r.registrationFee)}</LedgerRow>
-            {r.status === 'Pending' && <LedgerRow label="Agent wallet">{nairaKobo(r.agent.walletBalance)}</LedgerRow>}
+            <LedgerRow label="Registration fee">{naira(r.registrationFee)}, {fromSavings ? 'from the customer’s first savings' : 'from the agent’s wallet'}</LedgerRow>
+            {r.status === 'Pending' && !fromSavings && <LedgerRow label="Agent wallet">{nairaKobo(r.agent.walletBalance)}</LedgerRow>}
           </Ledger>
         </div>
       </div>

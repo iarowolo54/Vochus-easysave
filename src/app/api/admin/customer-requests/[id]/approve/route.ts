@@ -10,7 +10,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params
   const r = await approveCustomerRequest(prisma, { id, admin: guard.actor })
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status })
-  void emailRequestApproved(r.agent, { customerName: r.customerName, customerCode: r.customerCode, fee: r.fee })
+  void emailRequestApproved(r.agent, { customerName: r.customerName, customerCode: r.customerCode, fee: r.fee, feeFrom: r.feeFrom })
   void textCustomerWelcome(r.customer, { customerCode: r.customerCode, agentName: r.agent.name })
   return NextResponse.json({ ok: true, customerCode: r.customerCode, cardNotLinked: r.hadCard && !r.cardLinked })
 }
