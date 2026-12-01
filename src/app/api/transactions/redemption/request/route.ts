@@ -112,7 +112,12 @@ export async function POST(req: NextRequest) {
     const destination = isBank && resolvedBankName
       ? `${payoutDestination(resolvedBankName, String(accountNumber))}${nameCheckHeld && resolvedAccountName ? ` ${otherNameWarning(resolvedAccountName)}` : ''}`
       : ''
-    const smsBody = `Vochus Easy Save: Your redemption token is ${token}. Present this to your agent to redeem N${netPayout.toLocaleString()}. Expires ${expiryStr}.${destination ? ` ${destination}` : ''}`
+    // Kept to one SMS page (160 characters) in the usual case: every extra page is charged.
+    const smsExpiry = tokenExpiry.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lagos' })
+    const smsDestination = isBank && resolvedBankName
+      ? ` Pays to ${resolvedBankName} ****${String(accountNumber).slice(-4)}${nameCheckHeld && resolvedAccountName ? ` in the name ${resolvedAccountName}, not you. Only share if you agreed.` : '.'}`
+      : ' Give it only to your agent.'
+    const smsBody = `Vochus: Redeem code ${token} for N${netPayout.toLocaleString()}. Expires ${smsExpiry}.${smsDestination}`
 
     // The plaintext token is delivered only out-of-band (SMS/email) — never
     // logged. Only its hash is stored (createRedemptionWithUniqueCode above).
