@@ -67,6 +67,8 @@ export async function GET(req: NextRequest) {
       lga: c.lga,
       type: asCustomerType(c.type),
       lastPaidAt: lastPaid.get(c.id)?.toISOString() ?? null,
+      // Registration fee still owed from savings (src/lib/registration-fee.ts); 0 for everyone else.
+      registrationFeeOwed: c.registrationFeeOwed,
     })),
   })
 }

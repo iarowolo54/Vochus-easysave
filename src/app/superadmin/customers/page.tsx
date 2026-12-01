@@ -34,13 +34,18 @@ interface Customer {
   /** Offline = agent-created cash saver; online = self-registered. Missing until the API sends it. */
   type?: CustomerType
   lastPaidAt?: string | null
+  /** Registration fee still owed from savings; 0 once paid or when the agent paid it. */
+  registrationFeeOwed?: number
 }
 
-type Filter = 'all' | 'active' | 'locked'
+type Filter = 'all' | 'active' | 'locked' | 'fee'
 type CustomerType = 'offline' | 'online'
 type TypeFilter = 'all' | CustomerType
 
 const OVERDUE_DAYS = 3
+
+/** Still paying the registration fee out of their savings. */
+const owesFee = (c: Customer) => (c.registrationFeeOwed ?? 0) > 0
 
 /** Whole calendar days since the last saving; null if never paid. */
 function daysSince(iso: string | null | undefined) {
@@ -232,6 +237,7 @@ export default function CustomersPage() {
     all: ofType.length,
     active: ofType.filter(c => c.status === 'Active').length,
     locked: ofType.filter(c => c.status === 'Locked').length,
+    fee: ofType.filter(owesFee).length,
   }
   const typeCounts = {
     all: customers.length,
@@ -239,7 +245,8 @@ export default function CustomersPage() {
     online: customers.filter(c => c.type === 'online').length,
   }
   const overdue = customers.filter(isOverdue).length
-  const shown = ofType.filter(c => filter === 'all' ? true : filter === 'active' ? c.status === 'Active' : c.status === 'Locked')
+  const shown = ofType.filter(c => filter === 'all' ? true : filter === 'active' ? c.status === 'Active' : filter === 'fee' ? owesFee(c) : c.status === 'Locked')
+  const feeOwedTotal = shown.reduce((t, c) => t + (filter === 'fee' ? c.registrationFeeOwed ?? 0 : 0), 0)
   const paginated = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
   const hasProfileFields = (c: Customer) => 'gender' in c || 'state' in c || 'lga' in c
 
@@ -247,7 +254,7 @@ export default function CustomersPage() {
     <>
       <PageHeader
         title="Customers"
-        sub={loading && !customers.length ? 'Loading…' : failed && !customers.length ? 'Customers across all agents.' : `${typeCounts.all.toLocaleString('en-NG')} customer${typeCounts.all === 1 ? '' : 's'} across all agents${typed && overdue ? ` · ${overdue} cash saver${overdue === 1 ? '' : 's'} not paid in ${OVERDUE_DAYS}+ days` : ''}`}
+        sub={loading && !customers.length ? 'Loading…' : failed && !customers.length ? 'Customers across all agents.' : `${typeCounts.all.toLocaleString('en-NG')} customer${typeCounts.all === 1 ? '' : 's'} across all agents${typed && overdue ? ` · ${overdue} cash saver${overdue === 1 ? '' : 's'} not paid in ${OVERDUE_DAYS}+ days` : ''}${filter === 'fee' && feeOwedTotal > 0 ? ` · ${naira(feeOwedTotal)} in registration fees still owed` : ''}`}
       />
 
       <div className="toolbar">
@@ -263,6 +270,8 @@ export default function CustomersPage() {
           { value: 'all', label: 'All', count: failed && !customers.length ? undefined : counts.all },
           { value: 'active', label: 'Active', count: failed && !customers.length ? undefined : counts.active },
           { value: 'locked', label: 'Locked', count: failed && !customers.length ? undefined : counts.locked },
+          // Only while someone owes it: customers whose registration fee is still coming out of their savings.
+          ...(counts.fee > 0 || filter === 'fee' ? [{ value: 'fee' as const, label: 'Fee owed', count: counts.fee }] : []),
         ]} />
       </div>
 
@@ -271,7 +280,7 @@ export default function CustomersPage() {
           : failed ? <LoadError what="customers" onRetry={load} />
           : shown.length === 0 ? (
             q ? <Empty icon="search" title={`No customers match “${q}”`} text="Check the spelling, or search by customer ID or phone number." />
-              : filter !== 'all' ? <Empty icon="check" title="Nothing here" text={filter === 'locked' ? 'No customers are locked right now.' : 'No active customers right now.'} />
+              : filter !== 'all' ? <Empty icon="check" title="Nothing here" text={filter === 'locked' ? 'No customers are locked right now.' : filter === 'fee' ? 'Every registration fee is paid.' : 'No active customers right now.'} />
               : typed && typeFilter !== 'all' ? <Empty icon="customers" title={typeFilter === 'offline' ? 'No cash savers yet' : 'No online customers yet'}
                   text={typeFilter === 'offline' ? 'Customers an agent enrols and collects cash from show here.' : 'Customers who sign up from an agent’s invite show here.'} />
               : <Empty icon="customers" title="No customers yet" text="Customers show here once an agent enrols them." />
@@ -397,6 +406,7 @@ export default function CustomersPage() {
             <h3 className="cm-sec-title">Savings</h3>
             <dl className="dlg-ledger">
               <DlRow label="Total balance"><span className="cm-strong">{naira(detail.totalBalance)}</span></DlRow>
+              {owesFee(detail) && <DlRow label="Registration fee owed">{naira(detail.registrationFeeOwed ?? 0)}, from their next savings</DlRow>}
               <DlRow label="Active plans">{detail.activePlans}</DlRow>
               {detail.lastPaidAt !== undefined && (
                 <DlRow label="Last paid">
