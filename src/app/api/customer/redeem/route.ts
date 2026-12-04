@@ -21,6 +21,21 @@ import { notifications } from '@/lib/notifications'
 import { notifyAgentRedemptionToReview } from '@/lib/payout-notify'
 import { asCustomerType } from '@/lib/customer-type'
 
+/**
+ * The bank account this customer last asked to be paid into, on any of their plans, so the form can offer it again
+ * instead of making them type it every time. Only a bank still on our list counts. The customer's own details only.
+ */
+async function lastBankAccount(customerId: string) {
+  const last = await prisma.earlyRedemption.findFirst({
+    where: { savingsPlan: { customerId }, payoutMethod: 'BankTransfer', accountNumber: { not: null }, bankCode: { not: null } },
+    orderBy: { requestedAt: 'desc' },
+    select: { bankCode: true, accountNumber: true, accountName: true },
+  })
+  const bank = bankByCode(last?.bankCode ?? '')
+  if (!last || !bank || !/^\d{10}$/.test(last.accountNumber ?? '')) return null
+  return { bankCode: bank.code, bankName: bank.name, accountNumber: last.accountNumber as string, accountName: last.accountName ?? '' }
+}
+
 export async function GET(req: NextRequest) {
   const session = await getCustomerSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -34,7 +49,8 @@ export async function GET(req: NextRequest) {
     where: { customerId: customer.id, status: 'Active', ...(planId ? { id: planId } : {}) },
     orderBy: { startDate: 'desc' },
   })
-  if (!plan) return NextResponse.json({ plan: null, redemptions: [] })
+  const lastAccount = await lastBankAccount(customer.id)
+  if (!plan) return NextResponse.json({ plan: null, redemptions: [], lastAccount })
 
   const redemptions = await prisma.earlyRedemption.findMany({
     where: { savingsPlanId: plan.id },
@@ -45,7 +61,7 @@ export async function GET(req: NextRequest) {
   const safeRedemptions = redemptions.map(({ token, tokenExpiry, ...r }) => ({ ...r, expired: isExpiredPending({ status: r.status, tokenExpiry }) }))
 
   const hasCashDeposit = await planHasCashDeposit(prisma, plan.id)
-  return NextResponse.json({ plan: { ...plan, hasCashDeposit }, redemptions: safeRedemptions })
+  return NextResponse.json({ plan: { ...plan, hasCashDeposit }, redemptions: safeRedemptions, lastAccount })
 }
 
 export async function POST(req: NextRequest) {

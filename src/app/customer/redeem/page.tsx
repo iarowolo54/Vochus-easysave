@@ -7,7 +7,7 @@ import { NIGERIAN_BANKS } from '@/lib/banks'
 import { cleanAccountName } from '@/lib/payout-account'
 import CodeBoxes from '@/components/ui/CodeBoxes'
 import EmptyState from '@/components/ui/EmptyState'
-import { FormError } from '@/components/ui/FormErrors'
+import { FieldError, FormError } from '@/components/ui/FormErrors'
 import ListRow from '@/components/ui/ListRow'
 import { HomeSkeleton } from '@/components/ui/Skeleton'
 import { Icons } from '@/components/ui/icons'
@@ -23,6 +23,10 @@ type Redemption = {
 }
 type Plan = { onlineFee?: number; onlineFeePct?: number; onlineEarlyFee?: number; onlineEarlyPct?: number; ajoFee?: number; ajoFeePct?: number; source?: string; balance: number; interest?: number; dailyAmount: number; cadence?: string; maturityDate: string; hasCashDeposit?: boolean; goal?: string }
 type Result = { balance?: number; netPayout?: number }
+type SavedAccount = { bankCode: string; bankName: string; accountNumber: string; accountName: string }
+type FieldErrors = { reason?: string; bank?: string; acct?: string; name?: string }
+// The page's own order, so the first missing box is the one we scroll to.
+const FIELD_IDS: [keyof FieldErrors, string][] = [['reason', 'redeem-reason'], ['bank', 'redeem-bank'], ['acct', 'acct'], ['name', 'acct-name']]
 
 const REASONS = ['Plan matured', 'Medical emergency', 'School fees', 'Business need', 'Personal emergency', 'Other']
 
@@ -80,6 +84,10 @@ export default function CustomerRedeemPage() {
   const [currentRef, setCurrentRef] = useState('')
   const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState('')
+  const [fieldErr, setFieldErr] = useState<FieldErrors>({})
+  // The account they were last paid into; while chosen, the form sends it and hides the bank boxes.
+  const [savedAccount, setSavedAccount] = useState<SavedAccount | null>(null)
+  const [useSaved, setUseSaved] = useState(false)
   const [selectedRedemption, setSelectedRedemption] = useState<Redemption | null>(null)
 
   useEffect(() => {
@@ -93,15 +101,36 @@ export default function CustomerRedeemPage() {
 
     fetch(`/api/customer/redeem${wantedPlan ? `?planId=${encodeURIComponent(wantedPlan)}` : ''}`)
       .then(r => r.json())
-      .then(d => { if (d.redemptions) setRedemptions(d.redemptions) })
+      .then(d => {
+        if (d.redemptions) setRedemptions(d.redemptions)
+        if (d.lastAccount) { setSavedAccount(d.lastAccount); setUseSaved(true) }
+      })
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [router])
 
   async function submitRequest() {
     setError('')
-    if (!reason) { setError('Choose why you’re redeeming.'); return }
-    if (useBankTransfer && (!bankCode || accountNumber.length !== 10 || !cleanAccountName(accountName))) { setError(isOnline ? 'Choose your bank, enter your 10-digit account number and the account name.' : 'Choose your bank, enter your 10-digit account number and the account name, or choose cash from your agent.'); return }
+    // Each missing box gets its own note, and the page scrolls to the first one, so nothing fails silently.
+    const sending = useBankTransfer && useSaved && savedAccount
+      ? savedAccount
+      : { bankCode, bankName, accountNumber, accountName }
+    const errs: FieldErrors = {}
+    if (!reason) errs.reason = 'Choose why you’re redeeming.'
+    if (useBankTransfer && !(useSaved && savedAccount)) {
+      if (!bankCode) errs.bank = 'Choose your bank.'
+      if (accountNumber.length === 0) errs.acct = 'Enter your 10-digit account number.'
+      else if (accountNumber.length !== 10) errs.acct = `Account numbers have 10 digits. You’ve typed ${accountNumber.length}.`
+      if (!cleanAccountName(accountName)) errs.name = 'Enter the name on the account.'
+    }
+    setFieldErr(errs)
+    const first = FIELD_IDS.find(([k]) => errs[k])
+    if (first) {
+      const el = document.getElementById(first[1])
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      if (el instanceof HTMLInputElement) el.focus({ preventScroll: true })
+      return
+    }
     setSubmitting(true)
     try {
       const res = await fetch('/api/customer/redeem', {
@@ -110,7 +139,7 @@ export default function CustomerRedeemPage() {
         body: JSON.stringify({
           reason,
           ...(planIdRef.current ? { planId: planIdRef.current } : {}),
-          ...(useBankTransfer ? { accountNumber, accountName: accountName.trim(), bankCode } : {}),
+          ...(useBankTransfer ? { accountNumber: sending.accountNumber, accountName: sending.accountName.trim(), bankCode: sending.bankCode } : {}),
         }),
       })
       const data = await res.json()
@@ -286,11 +315,13 @@ export default function CustomerRedeemPage() {
               </dl>
 
               <p className="ag-label">Why are you redeeming?</p>
-              <div className="ag-goal-chips" role="group" aria-label="Reason">
-                {REASONS.map(r => (
-                  <button key={r} type="button" className="ag-chip" aria-pressed={reason === r} onClick={() => { setReason(r); setError('') }}>{r}</button>
+              <div id="redeem-reason" tabIndex={-1} className="ag-goal-chips" role="group" aria-label="Reason" aria-describedby={fieldErr.reason ? 'redeem-reason-err' : undefined}>
+                {/* "Plan matured" only once it has. */}
+                {REASONS.filter(r => !(isEarly && r === 'Plan matured')).map(r => (
+                  <button key={r} type="button" className="ag-chip" aria-pressed={reason === r} onClick={() => { setReason(r); setError(''); setFieldErr(f => ({ ...f, reason: undefined })) }}>{r}</button>
                 ))}
               </div>
+              <FieldError id="redeem-reason-err" message={fieldErr.reason} />
 
               {isOnline ? (
                 <p className="ag-label">Your bank account</p>
@@ -303,7 +334,7 @@ export default function CustomerRedeemPage() {
                 ].map(o => {
                   const Icon = Icons[o.icon]
                   return (
-                    <button key={o.t} type="button" role="radio" aria-checked={useBankTransfer === o.bank} className="ag-radio" onClick={() => { setUseBankTransfer(o.bank); setError('') }}>
+                    <button key={o.t} type="button" role="radio" aria-checked={useBankTransfer === o.bank} className="ag-radio" onClick={() => { setUseBankTransfer(o.bank); setError(''); setFieldErr(f => ({ reason: f.reason })) }}>
                       <span className="ag-radio-icon" aria-hidden="true"><Icon size={20} /></span>
                       <span className="ag-payee-main">
                         <span className="ui-row-title ui-block">{o.t}</span>
@@ -316,24 +347,49 @@ export default function CustomerRedeemPage() {
               </div>
               </>)}
 
-              {useBankTransfer && (
+              {useBankTransfer && savedAccount && (
+                <div className="ag-radio-group" role="radiogroup" aria-label="Account to pay into" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+                  {[
+                    { saved: true, t: savedAccount.bankName, s: `****${savedAccount.accountNumber.slice(-4)}${savedAccount.accountName ? ` · ${savedAccount.accountName}` : ''}` },
+                    { saved: false, t: 'A different account', s: 'Enter new bank details' },
+                  ].map(o => (
+                    <button key={String(o.saved)} type="button" role="radio" aria-checked={useSaved === o.saved} className="ag-radio"
+                      onClick={() => { setUseSaved(o.saved); setError(''); setFieldErr(f => ({ reason: f.reason })) }}>
+                      <span className="ag-radio-icon" aria-hidden="true"><Icons.loan size={20} /></span>
+                      <span className="ag-payee-main">
+                        <span className="ui-row-title ui-block">{o.t}</span>
+                        <span className="ui-row-sub ui-block">{o.s}</span>
+                      </span>
+                      <span className="ui-radio" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {useBankTransfer && !(useSaved && savedAccount) && (
                 <div className="ag-bank-fields">
-                  <BankSelect banks={NIGERIAN_BANKS} placeholder="Choose your bank" value={bankCode ? { code: bankCode, name: bankName } : null}
-                    onChange={b => { setBankCode(b.code); setBankName(b.name) }} />
-                  <div className="ag-tf-wrap">
-                    <div className={`ag-tf${!bankCode ? ' is-disabled' : ''}`}>
-                      <label className="ag-tf-label" htmlFor="acct">Account number</label>
-                      <input id="acct" className="ag-tf-input ag-tf-num" type="tel" inputMode="numeric" maxLength={10} placeholder="10 digits" disabled={!bankCode}
-                        value={accountNumber} onChange={e => setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 10))} />
-                    </div>
+                  <div id="redeem-bank" tabIndex={-1}>
+                    <BankSelect banks={NIGERIAN_BANKS} placeholder="Choose your bank" value={bankCode ? { code: bankCode, name: bankName } : null}
+                      onChange={b => { setBankCode(b.code); setBankName(b.name); setFieldErr(f => ({ ...f, bank: undefined })) }} />
+                    <FieldError id="redeem-bank-err" message={fieldErr.bank} />
                   </div>
                   <div className="ag-tf-wrap">
-                    <div className={`ag-tf${!bankCode ? ' is-disabled' : ''}`}>
-                      <label className="ag-tf-label" htmlFor="acct-name">Account name</label>
-                      <input id="acct-name" className="ag-tf-input" autoComplete="off" autoCapitalize="characters" maxLength={80} placeholder="As it is on the account" disabled={!bankCode}
-                        value={accountName} onChange={e => setAccountName(e.target.value)} />
+                    <div className={`ag-tf${fieldErr.acct ? ' is-invalid' : ''}`}>
+                      <label className="ag-tf-label" htmlFor="acct">Account number</label>
+                      <input id="acct" className="ag-tf-input ag-tf-num" type="tel" inputMode="numeric" maxLength={10} placeholder="10 digits"
+                        aria-invalid={!!fieldErr.acct} aria-describedby={fieldErr.acct ? 'acct-err' : undefined}
+                        value={accountNumber} onChange={e => { setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 10)); setFieldErr(f => ({ ...f, acct: undefined })) }} />
                     </div>
-                    <p className="ag-fineprint">Type it exactly as your bank shows it. We check it before we pay.</p>
+                    <FieldError id="acct-err" message={fieldErr.acct} />
+                  </div>
+                  <div className="ag-tf-wrap">
+                    <div className={`ag-tf${fieldErr.name ? ' is-invalid' : ''}`}>
+                      <label className="ag-tf-label" htmlFor="acct-name">Account name</label>
+                      <input id="acct-name" className="ag-tf-input" autoComplete="off" autoCapitalize="characters" maxLength={80} placeholder="As it is on the account"
+                        aria-invalid={!!fieldErr.name} aria-describedby={fieldErr.name ? 'acct-name-err' : undefined}
+                        value={accountName} onChange={e => { setAccountName(e.target.value); setFieldErr(f => ({ ...f, name: undefined })) }} />
+                    </div>
+                    {fieldErr.name ? <FieldError id="acct-name-err" message={fieldErr.name} /> : <p className="ag-fineprint">Type it exactly as your bank shows it. We check it before we pay.</p>}
                   </div>
                 </div>
               )}
