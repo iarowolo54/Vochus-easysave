@@ -1,6 +1,6 @@
 // Online savers' Platform Fee: nothing on deposits; a percentage of the amount saved when they redeem (owner's rule,
-// Nov 2026). Super admin sets one rate for redeeming at the end, one for redeeming early, and the agent's share of the
-// fee. Applies to every online plan from the moment it's set, flexible plans included (on top of their early-stop
+// Nov 2026). Super admin sets the rate every redemption pays, an extra rate added on top when the customer redeems early
+// (owner, Dec 2026: early = both rates together, never one instead of the other), and the agent's share of the fee. Applies to every online plan from the moment it's set, flexible plans included (on top of their early-stop
 // penalty). Interest is never charged. Ajo pots have their own Platform Fee.
 import type { PrismaClient } from '@prisma/client'
 import { isEarlyCollection, isFlexible } from '@/lib/flexible-savings'
@@ -44,16 +44,23 @@ export function isEarlyRedemption(plan: { cadence: string | null; maturityDate: 
   return isFlexible(plan.cadence) ? isEarlyCollection(plan.maturityDate, at) : at < plan.maturityDate
 }
 
-/** The fee on the amount saved, and the agent's part. */
-export function onlineFeeOn(saved: number, rate: OnlineRedeemFee, early: boolean): { fee: number; agent: number; pct: number } {
-  const pct = early ? rate.earlyPct : rate.maturedPct
-  const fee = cents(Math.max(0, saved) * pct / 100)
-  return { fee, agent: cents(fee * rate.agentSharePct / 100), pct }
+/**
+ * The fee on the amount saved, and the agent's part. Early adds the early rate on top of the end rate; each part is
+ * rounded on its own so the two lines a customer sees add up to the total exactly.
+ */
+export function onlineFeeOn(saved: number, rate: OnlineRedeemFee, early: boolean): { fee: number; agent: number; pct: number; earlyFee: number; earlyPct: number } {
+  const base = Math.max(0, saved)
+  const endFee = cents(base * rate.maturedPct / 100)
+  const earlyFee = early ? cents(base * rate.earlyPct / 100) : 0
+  const fee = cents(endFee + earlyFee)
+  return { fee, agent: cents(fee * rate.agentSharePct / 100), pct: rate.maturedPct, earlyFee, earlyPct: early ? rate.earlyPct : 0 }
 }
 
 /** The line shown when someone opens an online plan; null while there is no fee. */
 export function onlineFeeNote(maturedPct: number, earlyPct: number): string | null {
   if (!(maturedPct > 0) && !(earlyPct > 0)) return null
-  const rates = maturedPct === earlyPct ? `${maturedPct}%` : `${maturedPct}%, or ${earlyPct}% if you redeem before your plan ends,`
-  return `When you redeem, a Platform Fee of ${rates} comes off what you’ve saved. There’s no fee on deposits, and your interest isn’t charged.`
+  const tail = 'There’s no fee on deposits, and your interest isn’t charged.'
+  if (!(maturedPct > 0)) return `If you redeem before your plan ends, a Platform Fee of ${earlyPct}% comes off what you’ve saved. ${tail}`
+  const extra = earlyPct > 0 ? `, plus ${earlyPct}% more if you redeem before your plan ends` : ''
+  return `When you redeem, a Platform Fee of ${maturedPct}% comes off what you’ve saved${extra}. ${tail}`
 }

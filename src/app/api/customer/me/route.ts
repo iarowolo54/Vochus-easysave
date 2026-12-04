@@ -84,7 +84,7 @@ export async function GET() {
   const onlineFeeFor = (p: (typeof plansBase)[number]) => {
     if (p.source !== 'self' || p.cadence === 'ajo') return {}
     const f = onlineFeeOn(p.balance, onlineRate, isEarlyRedemption({ cadence: p.cadence, maturityDate: p.maturityDate }, nowForFee))
-    return { onlineFee: f.fee, onlineFeePct: f.pct }
+    return { onlineFee: f.fee, onlineFeePct: f.pct, onlineEarlyFee: f.earlyFee, onlineEarlyPct: f.earlyPct }
   }
   const plans = plansBase.map(p => ({
     ajoFee: ajoFees.get(p.id)?.fee,

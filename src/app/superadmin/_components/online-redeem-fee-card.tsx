@@ -60,10 +60,10 @@ export function OnlineRedeemFeeCard() {
       {failed && !saved ? <LoadError what="the fee" onRetry={load} /> : !saved ? <TableSkeleton rows={2} cols={2} /> : (
         <form onSubmit={e => { e.preventDefault(); if (changed && pin) save() }} noValidate>
           <div className="am-2col">
-            <Field id="orf-end" label="Redeeming at the end (%)" error={errors.maturedPct}>
+            <Field id="orf-end" label="Every redemption (%)" error={errors.maturedPct}>
               <input id="orf-end" className="a-input" type="text" inputMode="decimal" autoComplete="off" value={drafts.maturedPct} aria-invalid={!!errors.maturedPct} onChange={e => set('maturedPct', e.target.value)} />
             </Field>
-            <Field id="orf-early" label="Redeeming early (%)" error={errors.earlyPct}>
+            <Field id="orf-early" label="Extra for redeeming early (%)" error={errors.earlyPct} hint="Added on top when a customer redeems before the plan ends.">
               <input id="orf-early" className="a-input" type="text" inputMode="decimal" autoComplete="off" value={drafts.earlyPct} aria-invalid={!!errors.earlyPct} onChange={e => set('earlyPct', e.target.value)} />
             </Field>
           </div>
