@@ -100,6 +100,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [chatUnread, setChatUnread] = useState(0)
   const [supportUnread, setSupportUnread] = useState(0)
   const [requestsToFix, setRequestsToFix] = useState(0)
+  const [redeemWaiting, setRedeemWaiting] = useState(0)
   const [canOpenAppSettings, setCanOpenAppSettings] = useState(false)
   const [ended, setEnded] = useState(false)
   const leaving = useRef(false)
@@ -160,12 +161,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [sessionEnded])
 
   // Sign-ups and upgrades sent back by the office to fix. Checked on each page change: they only change when the office decides.
+  // Also redemptions waiting for this agent's approval (Redemptions tab count): customers can ask at any time, so poll each minute.
   useEffect(() => {
     if (!session?.user) return
-    fetch('/api/agent/request-counts', { cache: 'no-store' })
+    const load = () => fetch('/api/agent/request-counts', { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
-      .then((d: { toFix?: unknown } | null) => { if (d && typeof d.toFix === 'number') setRequestsToFix(d.toFix) })
+      .then((d: { toFix?: unknown; redeemWaiting?: unknown } | null) => {
+        if (d && typeof d.toFix === 'number') setRequestsToFix(d.toFix)
+        if (d && typeof d.redeemWaiting === 'number') setRedeemWaiting(d.redeemWaiting)
+      })
       .catch(() => {})
+    load()
+    const iv = setInterval(() => { if (document.visibilityState === 'visible') load() }, 60_000)
+    return () => clearInterval(iv)
   }, [session?.user, pathname])
 
   useEffect(() => {
@@ -273,7 +281,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <p className="ag-nav-section">{group.section}</p>
               {group.items.map(item => {
                 const Icon = Icons[item.icon]
-                const badge = item.href === '/dashboard/chat' ? chatUnread : item.href === '/dashboard/support' ? supportUnread : item.href === '/dashboard/customers/requests' ? requestsToFix : 0
+                const badge = item.href === '/dashboard/chat' ? chatUnread : item.href === '/dashboard/support' ? supportUnread : item.href === '/dashboard/customers/requests' ? requestsToFix : item.href === '/dashboard/redeem' ? redeemWaiting : 0
                 if (item.file) return (
                   <a key={item.href} href={item.href} target="_blank" rel="noopener" className="ag-nav-item">
                     <Icon size={20} aria-hidden="true" />
@@ -326,7 +334,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <AnnouncementPopup url="/api/agent/announcement" />
         <PhotoReminderPopup />
         <OwnPhotoPopup />
-        <BottomNav items={AGENT_NAV} onMore={() => setSidebarOpen(true)} badges={{ more: chatUnread + supportUnread }} />
+        <BottomNav items={AGENT_NAV} onMore={() => setSidebarOpen(true)} badges={{ more: chatUnread + supportUnread, redeem: redeemWaiting }} badgeWords={{ redeem: 'waiting for you' }} />
       </div>
     </div>
   )

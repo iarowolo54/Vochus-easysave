@@ -3,6 +3,7 @@
 //   'savings' – nothing is taken at approval; the customer owes the fee, and it comes out of their first savings
 //               (any plan) until it is paid. Each part is a 'registration_savings' transaction.
 // Both ways split the fee the same: the card cost first, then revenue.
+import { notifications, notify } from '@/lib/notifications'
 import type { Prisma } from '@prisma/client'
 import { formatNaira } from '@/lib/format'
 import { money } from '@/lib/wallet-guard'
@@ -47,7 +48,7 @@ export async function takeRegistrationFee(
   tx: Prisma.TransactionClient,
   i: { customerId: string; agentId: string; planId: string; available: number; ref: string },
 ): Promise<number> {
-  const c = await tx.customer.findUnique({ where: { id: i.customerId }, select: { registrationFeeOwed: true, customerId: true } })
+  const c = await tx.customer.findUnique({ where: { id: i.customerId }, select: { registrationFeeOwed: true, customerId: true, agentId: true, firstName: true, lastName: true } })
   const owed = money(c?.registrationFeeOwed ?? 0)
   const take = registrationTake(owed, i.available)
   if (!c || take <= 0) return 0
@@ -63,5 +64,7 @@ export async function takeRegistrationFee(
       note: owed - take > 0 ? `${formatNaira(money(owed - take))} of the registration fee still owed` : 'Registration fee fully paid',
     },
   })
+  // notify: registrationFeePaid — only on the saving that clears the debt (the conditional update above makes that one saving)
+  if (money(owed - take) <= 0) await notify(tx, notifications.registrationFeePaid({ customerId: i.customerId, agentId: c.agentId, customerName: `${c.firstName} ${c.lastName}` }))
   return take
 }

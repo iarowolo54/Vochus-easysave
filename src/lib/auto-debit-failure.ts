@@ -6,8 +6,9 @@ import { sendMail } from '@/lib/mail'
 import { sendSMS } from '@/lib/kudisms'
 import { INTENT_DONE, parseCoversKeys } from '@/lib/payment-intent'
 import { inFlightKeys } from '@/lib/pay-ahead'
+import { notifications, notify } from '@/lib/notifications'
 
-type Client = Pick<PrismaClient, 'paymentIntent' | 'planDayCoverage' | 'auditLog' | 'autoDebitMandate' | 'autoDebitAttempt' | 'savingsPlan' | 'customer'>
+type Client = Pick<PrismaClient, 'paymentIntent' | 'planDayCoverage' | 'auditLog' | 'autoDebitMandate' | 'autoDebitAttempt' | 'savingsPlan' | 'customer' | 'notification'>
 
 export const MAX_CONSECUTIVE_FAILURES = 3
 
@@ -88,6 +89,18 @@ async function auditYieldedPayments(client: Client, attempt: { savingsPlanId: st
   }
 }
 
+/** In-app notice for this attempt. Best-effort, like the email: a failure here must not undo recording the failure.
+ *  Deduped on the attempt reference, so a second caller for the same attempt writes nothing. */
+async function notifyFailedInApp(client: Client, attempt: { reference: string; savingsPlanId: string; creditAmount: number }, paused: boolean): Promise<void> {
+  try {
+    const plan = await client.savingsPlan.findUnique({ where: { id: attempt.savingsPlanId }, select: { goal: true, customerId: true } })
+    if (!plan) return
+    await notify(client, notifications.autoDebitFailed({ reference: attempt.reference, customerId: plan.customerId, planGoal: plan.goal, amount: attempt.creditAmount, paused }))
+  } catch {
+    // best-effort
+  }
+}
+
 /**
  * Record a failed auto-debit charge. Idempotent per attempt reference: an attempt
  * already marked failed is not counted twice. Pauses the mandate immediately on an
@@ -128,5 +141,6 @@ export async function recordAutoDebitFailure(
     await pauseMandate(client, mandate.id)
     await notifyPaused(client, mandate.id)
   }
+  await notifyFailedInApp(client, attempt, pause)
   return { paused: pause }
 }

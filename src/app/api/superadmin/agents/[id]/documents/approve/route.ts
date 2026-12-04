@@ -5,6 +5,8 @@ import { requirePermission } from '@/lib/admin-guard'
 import { prisma } from '@/lib/prisma'
 import { sendMail } from '@/lib/mail'
 import { logAudit } from '@/lib/audit'
+import { notifications, notify } from '@/lib/notifications'
+import { agentDocLabel } from '@/lib/agent-documents'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await requirePermission('agents', 'manage')
@@ -27,16 +29,21 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   if (action === 'approve') {
-    await prisma.agentDocument.update({
-      where: { id: document.id },
-      data: { docApprovalStatus: 'approved', docApprovedAt: new Date() },
+    const allApproved = await prisma.$transaction(async (tx) => {
+      await tx.agentDocument.update({
+        where: { id: document.id },
+        data: { docApprovalStatus: 'approved', docApprovedAt: new Date() },
+      })
+      const docs = await tx.agentDocument.findMany({ where: { agentId: id }, select: { docApprovalStatus: true } })
+      const all = docs.length > 0 && docs.every(d => d.docApprovalStatus === 'approved')
+      // notify: documentApproved
+      await notify(tx, notifications.documentApproved({ docId: document.id, agentId: id, label: agentDocLabel(docType), uploadedAt: document.uploadedAt, allApproved: all }))
+      return all
     })
 
     // Tell the agent (#13 — previously only rejections emailed). If this was the
     // last document, send the stronger "account ready" note.
     if (document.agent.email) {
-      const docs = await prisma.agentDocument.findMany({ where: { agentId: id }, select: { docApprovalStatus: true } })
-      const allApproved = docs.length > 0 && docs.every(d => d.docApprovalStatus === 'approved')
       sendMail({
         to: document.agent.email,
         ...emailMessage({
@@ -59,9 +66,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!reason) {
       return NextResponse.json({ error: 'Rejection reason required' }, { status: 400 })
     }
-    await prisma.agentDocument.update({
-      where: { id: document.id },
-      data: { docApprovalStatus: 'rejected', docRejectionReason: reason },
+    await prisma.$transaction(async (tx) => {
+      await tx.agentDocument.update({
+        where: { id: document.id },
+        data: { docApprovalStatus: 'rejected', docRejectionReason: reason },
+      })
+      // notify: documentRejected
+      await notify(tx, notifications.documentRejected({ docId: document.id, agentId: id, label: agentDocLabel(docType), uploadedAt: document.uploadedAt }))
     })
 
     if (document.agent.email) {

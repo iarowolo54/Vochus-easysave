@@ -5,12 +5,16 @@
 //  2. Scheduled: the date-based notices (plan ending in 7 days, plan ended, the agent's "plans end this week").
 // It never duplicates: every write is an upsert on dedupeKey that doesn't overwrite.
 import type { PrismaClient } from '@prisma/client'
-import { notifications as N, notify, type NotificationEvent } from '@/lib/notifications'
+import { notifications as N, notify, reviewRecipient, type NotificationEvent } from '@/lib/notifications'
 import { logAudit } from '@/lib/audit'
 import { runUncollectedReminders } from '@/lib/uncollected-reminders'
 import { ajoSweepEvents } from '@/lib/ajo-notices'
 import { depositRefOf } from '@/lib/fee-refund'
 import { supportSweepEvents } from '@/lib/support-chat'
+import { agentDocLabel } from '@/lib/agent-documents'
+import { LATE_ALLOWANCE_MS } from '@/lib/transfer-figure'
+import { TRANSFER_METHOD } from '@/lib/transfer-intent'
+import { INTENT_PENDING, REVIEW_ACTION } from '@/lib/payment-intent'
 
 /** Bulk Savings stamps each day's transaction with this + the batch's first ref, so the batch is one notification. */
 export const BULK_NOTE_PREFIX = 'Bulk Savings batch '
@@ -34,6 +38,13 @@ export interface SweepRows {
   monthlyAwards?: { id: string; agentId: string; amount: number; customersCounted: number; period: string; createdAt: Date }[]
   monthlyWinners?: { period: string; agentId: string; customersCounted: number; generatedAt: Date }[]
   feeRefunds?: { ref: string; agentId: string; amount: number; note: string | null; createdAt: Date; agentShare: number; plan: { goal: string; customer: Cust } }[]
+  withdrawalRequests?: { id: string; agentId: string; amount: number; requestedAt: Date }[]
+  /** Payments sent to review, with when (from the review audit row). */
+  reviewIntents?: { ref: string; actorType: string; agentId: string | null; customerId: string | null; amount: number; at: Date }[]
+  failedAutoDebits?: { reference: string; customerId: string; planGoal: string; amount: number; paused: boolean; at: Date }[]
+  approvedDocs?: { id: string; agentId: string; docType: string; uploadedAt: Date; approvedAt: Date; allApproved: boolean }[]
+  /** The registration_savings part that cleared a customer's fee. */
+  feesPaidOff?: { customer: Cust; createdAt: Date }[]
 }
 
 const nameOf = (c: Cust) => `${c.firstName} ${c.lastName}`
@@ -128,11 +139,45 @@ export function backfillEvents(rows: SweepRows, opts: { since: Date; agentCodes?
     out.push(...at(N.feeRefunded({ ref: r.ref, customerId: c.id, agentId: r.agentId, customerName: nameOf(c), planGoal: r.plan.goal, fee: r.amount, agentShare: r.agentShare }), r.createdAt))
   }
 
+  for (const w of rows.withdrawalRequests ?? []) {
+    if (inWindow(w.requestedAt)) out.push(...at(N.withdrawalRequested({ id: w.id, agentId: w.agentId, amount: w.amount }), w.requestedAt))
+  }
+  for (const r of rows.reviewIntents ?? []) {
+    const recipient = reviewRecipient(r)
+    if (recipient && inWindow(r.at)) out.push(...at(N.transferInReview({ ref: r.ref, recipient, amount: r.amount }), r.at))
+  }
+  for (const a of rows.failedAutoDebits ?? []) {
+    if (inWindow(a.at)) out.push(...at(N.autoDebitFailed({ reference: a.reference, customerId: a.customerId, planGoal: a.planGoal, amount: a.amount, paused: a.paused }), a.at))
+  }
+  for (const d of rows.approvedDocs ?? []) {
+    if (inWindow(d.approvedAt)) out.push(...at(N.documentApproved({ docId: d.id, agentId: d.agentId, label: agentDocLabel(d.docType), uploadedAt: d.uploadedAt, allApproved: d.allApproved }), d.approvedAt))
+  }
+  for (const f of rows.feesPaidOff ?? []) {
+    if (inWindow(f.createdAt)) out.push(...at(N.registrationFeePaid({ customerId: f.customer.id, agentId: f.customer.agentId, customerName: nameOf(f.customer) }), f.createdAt))
+  }
+
   for (const a of rows.monthlyAwards ?? []) {
     if (inWindow(a.createdAt)) out.push(...at(N.monthlyAwardPaid({ awardId: a.id, agentId: a.agentId, amount: a.amount, count: a.customersCounted, period: a.period }), a.createdAt))
   }
   for (const w of rows.monthlyWinners ?? []) {
     if (inWindow(w.generatedAt)) out.push(...at(N.agentOfTheMonth({ agentId: w.agentId, period: w.period, count: w.customersCounted }), w.generatedAt))
+  }
+  return out
+}
+
+/** Bank transfer requests that closed with no money: still Pending once the late-arrival allowance has passed, and
+ *  closed within the backfill window (so the first run doesn't notify about old requests). */
+export function transferNotReceivedEvents(
+  intents: { ref: string; actorType: string; agentId: string | null; customerId: string | null; amount: number; expiresAt: Date | null }[],
+  now: Date,
+): NotificationEvent[] {
+  const out: NotificationEvent[] = []
+  for (const i of intents) {
+    if (!i.expiresAt) continue
+    const closed = i.expiresAt.getTime() + LATE_ALLOWANCE_MS
+    if (closed > now.getTime() || closed < now.getTime() - BACKFILL_HOURS * 3_600_000) continue
+    const recipient = reviewRecipient(i)
+    if (recipient) out.push(...at(N.transferNotReceived({ ref: i.ref, recipient, amount: i.amount }), new Date(closed)))
   }
   return out
 }
@@ -170,6 +215,41 @@ async function writeMissing(client: PrismaClient, events: NotificationEvent[]): 
   return added
 }
 
+/** Rows for the kinds added on 2026-12-04 (withdrawal requested, payment review, auto-debit failed, documents, fee paid off). */
+async function gapRows(client: PrismaClient, since: Date): Promise<Partial<SweepRows>> {
+  const cust = { select: { id: true, agentId: true, firstName: true, lastName: true } } as const
+  const [withdrawalRequests, reviewAudits, failed, docs, feeParts] = await Promise.all([
+    client.agentWithdrawal.findMany({ where: { requestedAt: { gte: since } }, select: { id: true, agentId: true, amount: true, requestedAt: true } }),
+    client.auditLog.findMany({ where: { action: REVIEW_ACTION, entity: 'PaymentIntent', createdAt: { gte: since } }, select: { entityId: true, createdAt: true } }),
+    client.autoDebitAttempt.findMany({ where: { status: 'failed', updatedAt: { gte: since } }, select: { reference: true, mandateId: true, savingsPlanId: true, creditAmount: true, updatedAt: true } }),
+    client.agentDocument.findMany({ where: { docApprovalStatus: 'approved', docApprovedAt: { gte: since } }, select: { id: true, agentId: true, docType: true, uploadedAt: true, docApprovedAt: true } }),
+    client.transaction.findMany({ where: { type: 'registration_savings', note: 'Registration fee fully paid', createdAt: { gte: since } }, select: { customerId: true, createdAt: true } }),
+  ])
+  const intentIds = reviewAudits.flatMap(a => (a.entityId ? [a.entityId] : []))
+  const [intents, plans, mandates, agentDocs, customers] = await Promise.all([
+    intentIds.length ? client.paymentIntent.findMany({ where: { id: { in: intentIds } }, select: { id: true, ref: true, actorType: true, agentId: true, customerId: true, amount: true } }) : [],
+    failed.length ? client.savingsPlan.findMany({ where: { id: { in: [...new Set(failed.map(f => f.savingsPlanId))] } }, select: { id: true, goal: true, customerId: true } }) : [],
+    failed.length ? client.autoDebitMandate.findMany({ where: { id: { in: [...new Set(failed.map(f => f.mandateId))] } }, select: { id: true, status: true } }) : [],
+    docs.length ? client.agentDocument.findMany({ where: { agentId: { in: [...new Set(docs.map(d => d.agentId))] } }, select: { agentId: true, docApprovalStatus: true } }) : [],
+    feeParts.length ? client.customer.findMany({ where: { id: { in: feeParts.flatMap(f => (f.customerId ? [f.customerId] : [])) } }, ...cust }) : [],
+  ])
+  const auditAt = new Map(reviewAudits.map(a => [a.entityId, a.createdAt]))
+  const planBy = new Map(plans.map(p => [p.id, p]))
+  const pausedBy = new Map(mandates.map(m => [m.id, m.status === 'paused']))
+  const notApproved = new Set(agentDocs.filter(d => d.docApprovalStatus !== 'approved').map(d => d.agentId))
+  const custBy = new Map(customers.map(c => [c.id, c]))
+  return {
+    withdrawalRequests,
+    reviewIntents: intents.flatMap(i => { const when = auditAt.get(i.id); return when ? [{ ...i, at: when }] : [] }),
+    failedAutoDebits: failed.flatMap(f => {
+      const p = planBy.get(f.savingsPlanId)
+      return p ? [{ reference: f.reference, customerId: p.customerId, planGoal: p.goal, amount: f.creditAmount, paused: pausedBy.get(f.mandateId) ?? false, at: f.updatedAt }] : []
+    }),
+    approvedDocs: docs.flatMap(d => (d.docApprovedAt ? [{ id: d.id, agentId: d.agentId, docType: d.docType, uploadedAt: d.uploadedAt, approvedAt: d.docApprovedAt, allApproved: !notApproved.has(d.agentId) }] : [])),
+    feesPaidOff: feeParts.flatMap(f => { const c = f.customerId ? custBy.get(f.customerId) : undefined; return c ? [{ customer: c, createdAt: f.createdAt }] : [] }),
+  }
+}
+
 export async function runNotificationSweep(client: PrismaClient, now: Date = new Date()): Promise<{ backfilled: number; scheduled: number }> {
   const since = new Date(now.getTime() - BACKFILL_HOURS * 3_600_000)
   const cust = { select: { id: true, agentId: true, firstName: true, lastName: true } } as const
@@ -205,6 +285,11 @@ export async function runNotificationSweep(client: PrismaClient, now: Date = new
     savings: savings.flatMap(s => (s.plan ? [{ ...s, plan: s.plan }] : [])),
     collections, withdrawals, topUps, customerRequests, feeRefunds, customerPhotos, agentUpgrades, monthlyAwards, monthlyWinners, agentPhotos,
   }
+  try {
+    Object.assign(rows, await gapRows(client, since))
+  } catch (err) {
+    console.error('[notification-sweep] new-kind rows failed', err instanceof Error ? err.message : 'unknown')
+  }
   let backfilled = await writeMissing(client, backfillEvents(rows, { since, agentCodes: new Map(agents.map(a => [a.id, a.agentId])) }))
 
   const open = await client.savingsPlan.findMany({
@@ -226,6 +311,19 @@ export async function runNotificationSweep(client: PrismaClient, now: Date = new
     backfilled += await writeMissing(client, await supportSweepEvents(client, since))
   } catch (err) {
     console.error('[notification-sweep] support replies failed', err instanceof Error ? err.message : 'unknown')
+  }
+  // Bank transfer requests that ran out with no money (time-based, so no live path writes this).
+  try {
+    const open = await client.paymentIntent.findMany({
+      where: {
+        method: TRANSFER_METHOD, status: INTENT_PENDING, NOT: { ref: { startsWith: 'VCHS-MAN-' } },
+        expiresAt: { gte: new Date(since.getTime() - LATE_ALLOWANCE_MS), lte: new Date(now.getTime() - LATE_ALLOWANCE_MS) },
+      },
+      select: { ref: true, actorType: true, agentId: true, customerId: true, amount: true, expiresAt: true },
+    })
+    scheduled += await writeMissing(client, transferNotReceivedEvents(open, now))
+  } catch (err) {
+    console.error('[notification-sweep] transfer not received failed', err instanceof Error ? err.message : 'unknown')
   }
   // Its own failure must not stop the safety-net audit below.
   try {

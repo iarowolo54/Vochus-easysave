@@ -10,9 +10,11 @@ interface BottomNavProps {
   onMore?: () => void
   /** Unread counts by item key, shown as a dot with a number. */
   badges?: Record<string, number>
+  /** What a badge counts, read out by screen readers. Defaults to unread messages. */
+  badgeWords?: Record<string, string>
 }
 
-export default function BottomNav({ items, onMore, badges }: BottomNavProps) {
+export default function BottomNav({ items, onMore, badges, badgeWords }: BottomNavProps) {
   const pathname = usePathname()
   // Longest matching href wins, so /dashboard doesn't stay lit on /dashboard/customers.
   const active = items
@@ -25,6 +27,7 @@ export default function BottomNav({ items, onMore, badges }: BottomNavProps) {
         const isActive = item === active
         const Icon = Icons[item.icon]
         const badge = badges?.[item.key] ?? 0
+        const spoken = badge > 0 ? `${item.label}, ${badge} ${badgeWords?.[item.key] ?? 'unread messages'}` : undefined
         const content = (
           <>
             <span className={item.prominent ? 'ui-bottom-nav-fab' : 'ui-bottom-nav-icon'}>
@@ -37,13 +40,13 @@ export default function BottomNav({ items, onMore, badges }: BottomNavProps) {
         const cls = `ui-bottom-nav-item${item.prominent ? ' ui-bottom-nav-item--prominent' : ''}`
         if (item.more) {
           return (
-            <button key={item.key} type="button" className={cls} onClick={onMore} aria-label={badge > 0 ? `${item.label}, ${badge} unread messages` : item.label}>
+            <button key={item.key} type="button" className={cls} onClick={onMore} aria-label={spoken ?? item.label}>
               {content}
             </button>
           )
         }
         return (
-          <Link key={item.key} href={item.href} className={cls} aria-current={isActive ? 'page' : undefined} aria-label={badge > 0 ? `${item.label}, ${badge} unread messages` : undefined}>
+          <Link key={item.key} href={item.href} className={cls} aria-current={isActive ? 'page' : undefined} aria-label={spoken}>
             {content}
           </Link>
         )

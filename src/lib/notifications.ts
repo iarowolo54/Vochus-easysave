@@ -31,6 +31,8 @@ export type NotificationKind =
   | 'fee_refunded' | 'commission_returned'
   | 'support_reply'
   | 'monthly_award_paid' | 'agent_of_the_month'
+  | 'withdrawal_requested' | 'transfer_in_review' | 'transfer_not_received' | 'auto_debit_failed'
+  | 'document_approved' | 'document_rejected' | 'registration_fee_paid' | 'registration_fee_paid_agent'
 
 export interface NotificationEvent {
   recipient: Recipient
@@ -49,6 +51,12 @@ const name = (s: string) => displayName(s)
 const shortDay = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 const customer = (id: string): Recipient => ({ type: 'customer', id })
 const agent = (id: string): Recipient => ({ type: 'agent', id })
+
+/** Who paid on a payment intent: the agent for their own top-up, otherwise the customer. Null when neither is on it. */
+export function reviewRecipient(i: { actorType: string; agentId: string | null; customerId: string | null }): Recipient | null {
+  if (i.actorType === 'agent') return i.agentId ? agent(i.agentId) : null
+  return i.customerId ? customer(i.customerId) : null
+}
 
 type CollectionFacts = { id: string; customerId: string; agentId: string; customerName: string; amount: number }
 
@@ -222,6 +230,72 @@ export const notifications = {
 
   walletFunded(f: { agentId: string; amount: number; ref: string }): NotificationEvent[] {
     return [{ recipient: agent(f.agentId), kind: 'wallet_funded', title: `${naira(f.amount)} added to your wallet`, href: '/dashboard/wallet', dedupeKey: `wallet:${f.ref}` }]
+  },
+
+  /** The agent asked to withdraw commission; the office reviews it next. */
+  withdrawalRequested(f: { id: string; agentId: string; amount: number }): NotificationEvent[] {
+    return [{
+      recipient: agent(f.agentId), kind: 'withdrawal_requested', title: `Your withdrawal of ${naira(f.amount)} is being reviewed`,
+      body: 'We’ll tell you when it’s paid.', href: '/dashboard/withdraw', dedupeKey: `withdrawal-requested:${f.id}`,
+    }]
+  },
+
+  /** A payment (bank transfer or card) arrived but couldn't be credited, so the office checks it by hand. Never the reason. */
+  transferInReview(f: { ref: string; recipient: Recipient; amount: number }): NotificationEvent[] {
+    return [{
+      recipient: f.recipient, kind: 'transfer_in_review', title: `We’re checking your ${naira(f.amount)} payment`,
+      body: 'It arrived but needs a quick check by the office before it’s added. You don’t need to pay again.',
+      href: f.recipient.type === 'agent' ? '/dashboard/wallet' : '/customer/transactions', dedupeKey: `transfer-review:${f.ref}`,
+    }]
+  },
+
+  /** A bank transfer request closed (after the late-arrival allowance) with no money matched to it. Written by the nightly job. */
+  transferNotReceived(f: { ref: string; recipient: Recipient; amount: number }): NotificationEvent[] {
+    return [{
+      recipient: f.recipient, kind: 'transfer_not_received', title: `Your ${naira(f.amount)} transfer didn’t reach us`,
+      body: 'The time to pay ran out. If you sent the money, message Vochus Support with your receipt.',
+      href: f.recipient.type === 'agent' ? '/dashboard/support' : '/customer/chat?with=vochus', dedupeKey: `transfer-not-received:${f.ref}`,
+    }]
+  },
+
+  /** An automatic card debit failed. Never the card or the bank's words. One per attempt. */
+  autoDebitFailed(f: { reference: string; customerId: string; planGoal: string; amount: number; paused: boolean }): NotificationEvent[] {
+    return [{
+      recipient: customer(f.customerId), kind: 'auto_debit_failed',
+      title: f.paused ? `Automatic saving into ${f.planGoal} is paused` : `Your ${naira(f.amount)} automatic saving didn’t go through`,
+      body: f.paused ? 'Your card couldn’t be charged. Set it up again with a working card to keep saving automatically.' : `We couldn’t charge your card for ${f.planGoal}. We’ll try again next time.`,
+      href: '/customer/dashboard', dedupeKey: `auto-debit-failed:${f.reference}`,
+    }]
+  },
+
+  /** The office approved one of the agent's documents; allApproved when it was the last one. Keyed on the upload, so a re-upload is a new notice. */
+  documentApproved(f: { docId: string; agentId: string; label: string; uploadedAt: Date; allApproved: boolean }): NotificationEvent[] {
+    return [{
+      recipient: agent(f.agentId), kind: 'document_approved',
+      title: f.allApproved ? 'All your documents are approved' : `Your ${f.label} was approved`,
+      body: f.allApproved ? 'Your account is fully active.' : undefined,
+      href: '/dashboard/documents', dedupeKey: `doc-approved:${f.docId}:${f.uploadedAt.getTime()}`,
+    }]
+  },
+
+  /** Rejected. The reason stays on the document and shows on the Documents page, never in the notification.
+   *  No rejection time is stored, so the sweep can't refill this one. */
+  documentRejected(f: { docId: string; agentId: string; label: string; uploadedAt: Date }): NotificationEvent[] {
+    return [{
+      recipient: agent(f.agentId), kind: 'document_rejected', title: `Send your ${f.label} again`,
+      body: 'The office couldn’t accept it. Open Documents to see why.', href: '/dashboard/documents', dedupeKey: `doc-rejected:${f.docId}:${f.uploadedAt.getTime()}`,
+    }]
+  },
+
+  /** A cash saver's registration fee, taken from their savings, is fully paid. The agent hears too (their reward waits on it). */
+  registrationFeePaid(f: { customerId: string; agentId: string; customerName: string }): NotificationEvent[] {
+    return [{
+      recipient: customer(f.customerId), kind: 'registration_fee_paid', title: 'Your registration fee is fully paid',
+      body: 'From now on, everything you save goes into your plan.', href: '/customer/transactions', dedupeKey: `reg-fee-paid:${f.customerId}`,
+    }, {
+      recipient: agent(f.agentId), kind: 'registration_fee_paid_agent', title: `${name(f.customerName)}’s registration fee is fully paid`,
+      href: '/dashboard/customers', dedupeKey: `reg-fee-paid-agent:${f.customerId}`,
+    }]
   },
 
   withdrawalPaid(f: { id: string; agentId: string; amount: number }): NotificationEvent[] {

@@ -22,6 +22,9 @@ export const NOTIFICATION_TONE: Record<NotificationKind, [Tone, IconName]> = {
   fee_refunded: ['in', 'deposit'], commission_returned: ['out', 'commission'],
   support_reply: ['in', 'chat'],
   monthly_award_paid: ['in', 'gift'], agent_of_the_month: ['in', 'gift'],
+  withdrawal_requested: ['out', 'withdraw'], transfer_in_review: ['attention', 'pending'], transfer_not_received: ['attention', 'error'],
+  auto_debit_failed: ['attention', 'card'], document_approved: ['in', 'check'], document_rejected: ['attention', 'error'],
+  registration_fee_paid: ['in', 'check'], registration_fee_paid_agent: ['in', 'check'],
 }
 
 export function toneOf(kind: string): [Tone, IconName] {

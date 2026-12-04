@@ -11,7 +11,7 @@ import { money } from '@/lib/wallet-guard'
 import { depositFeeOps } from '@/lib/commission-ledger'
 import { takeRegistrationFee } from '@/lib/registration-fee'
 import { sendPaymentAlert } from '@/lib/payment-alert'
-import { notifications, notify } from '@/lib/notifications'
+import { notifications, notify, reviewRecipient } from '@/lib/notifications'
 import { alertEmailFor } from '@/lib/email-alerts'
 import { HAND_CREDIT_NOTE, handReceiptSms, wantsHandReceiptSms } from '@/lib/hand-receipt'
 import { sendSMS } from '@/lib/kudisms'
@@ -46,6 +46,9 @@ export async function sendToReview(client: PrismaClient, intent: PaymentIntent, 
       await tx.auditLog.create({
         data: { action: REVIEW_ACTION, entity: 'PaymentIntent', entityId: intent.id, details: `Not credited, needs manual review: ${reason} — ref ${reference}`, ...SYSTEM_ACTOR },
       })
+      // notify: transferInReview — the person who paid hears it's being checked (never the reason)
+      const recipient = reviewRecipient(intent)
+      if (recipient) await notify(tx, notifications.transferInReview({ ref: reference, recipient, amount: intent.amount }))
     }
     return res.count === 1
   })

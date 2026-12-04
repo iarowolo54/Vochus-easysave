@@ -9,6 +9,7 @@ import { assertSufficient, insufficientResponse, InsufficientFundsError, money }
 import { debitAgentBalance } from '@/lib/wallet-debit'
 import { getPayoutMode } from '@/lib/payout-mode'
 import { notifySuperAdminsAgentWithdrawal } from '@/lib/payout-notify'
+import { notifications, notify } from '@/lib/notifications'
 
 const MIN_WITHDRAWAL = 1
 
@@ -76,8 +77,8 @@ export async function POST(req: NextRequest) {
       // Atomically hold the commission; concurrent requests can't overdraw it.
       const debited = await debitAgentBalance(tx, agent.id, 'commissionBalance', amount)
       if (!debited) throw new InsufficientFundsError('Commission balance', balance, amount)
-      // notify: none — the agent made this request on this screen; they hear when it is paid or declined
-      return tx.agentWithdrawal.create({
+      // notify: withdrawalRequested
+      const created = await tx.agentWithdrawal.create({
         data: {
           ref,
           agentId: agent.id,
@@ -91,6 +92,8 @@ export async function POST(req: NextRequest) {
           accountName: agent.accountName,
         },
       })
+      await notify(tx, notifications.withdrawalRequested({ id: created.id, agentId: agent.id, amount }))
+      return created
     })
   } catch (e) {
     if (e instanceof InsufficientFundsError) return insufficientResponse(e)

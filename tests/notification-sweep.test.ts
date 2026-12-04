@@ -141,3 +141,27 @@ test('backfill: the office asking an agent for their own new photo, and the deci
   assert.deepEqual(events.map(e => e.dedupeKey), ['own-photo-requested:q1', 'own-photo-approved:q2', `own-photo-rejected:q3:${decidedAt.getTime()}`])
   assert.ok(events.every(e => e.recipient.type === 'agent' && e.href === '/dashboard/settings'))
 })
+
+test('a transfer request is reported as not received only after the late allowance, and only within the window', async () => {
+  const { transferNotReceivedEvents } = await import('../src/lib/notification-sweep')
+  const now = new Date('2026-12-04T02:00:00Z')
+  const H = 3_600_000
+  const mk = (ref: string, expiredHoursAgo: number) => ({ ref, actorType: 'customer', agentId: null, customerId: 'c1', amount: 1000, expiresAt: new Date(now.getTime() - expiredHoursAgo * H) })
+  const refs = transferNotReceivedEvents([mk('inside-allowance', 1), mk('just-closed', 3), mk('old', 60), mk('agent-none', 3)].map(i => i.ref === 'agent-none' ? { ...i, actorType: 'agent' } : i), now).map(e => e.dedupeKey)
+  assert.deepEqual(refs, ['transfer-not-received:just-closed'])
+})
+
+test('the sweep rebuilds the new kinds from their records', async () => {
+  const { backfillEvents } = await import('../src/lib/notification-sweep')
+  const since = new Date('2026-12-03T00:00:00Z')
+  const t = new Date('2026-12-03T12:00:00Z')
+  const keys = backfillEvents({
+    savings: [], collections: [], withdrawals: [], topUps: [],
+    withdrawalRequests: [{ id: 'w1', agentId: 'a1', amount: 10, requestedAt: t }],
+    reviewIntents: [{ ref: 'R1', actorType: 'agent', agentId: 'a1', customerId: null, amount: 5, at: t }],
+    failedAutoDebits: [{ reference: 'AD1', customerId: 'c1', planGoal: 'Rent', amount: 1, paused: false, at: t }],
+    approvedDocs: [{ id: 'd1', agentId: 'a1', docType: 'id', uploadedAt: t, approvedAt: t, allApproved: true }],
+    feesPaidOff: [{ customer: { id: 'c1', agentId: 'a1', firstName: 'Ada', lastName: 'Obi' }, createdAt: t }],
+  }, { since }).map(e => e.dedupeKey)
+  assert.deepEqual(keys, ['withdrawal-requested:w1', 'transfer-review:R1', 'auto-debit-failed:AD1', `doc-approved:d1:${t.getTime()}`, 'reg-fee-paid:c1', 'reg-fee-paid-agent:c1'])
+})

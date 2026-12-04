@@ -12,12 +12,13 @@ import { SCREENS, type ScreenKey } from '@/lib/permissions'
 import { useMyAccess, hasMoneyManage, canViewScreen } from './useMyAccess'
 import { SUPPORT_UNREAD_EVENT } from '@/lib/support-limits'
 import NoAccess from './NoAccess'
+import type { NavCountKey, NavCounts } from '@/lib/nav-counts'
 import { ChangePasswordModal, SetPinModal } from './SelfService'
 import { useToast } from './admin-ui'
 
 // `screen` gates an item for staff on that screen's View (cosmetic; the API guards enforce). `staffAccess` is the
 // Staff & access entry: the owner and any department lead. No screen = always shown.
-type NavItem = { label: string; icon: IconName; href: string; badge?: 'pendingLoans' | 'pendingCustomerRequests' | 'pendingAgentRequests' | 'supportUnread'; screen?: ScreenKey; staffAccess?: boolean }
+type NavItem = { label: string; icon: IconName; href: string; badge?: NavCountKey | 'supportUnread'; screen?: ScreenKey; staffAccess?: boolean }
 
 const navGroups: { label: string; items: NavItem[] }[] = [
   {
@@ -30,10 +31,10 @@ const navGroups: { label: string; items: NavItem[] }[] = [
   {
     label: 'Agents',
     items: [
-      { label: 'Agents', screen: 'agents', icon: 'customers', href: '/superadmin/agents' },
-      { label: 'Customer upgrades', screen: 'agent-requests', icon: 'enrol', href: '/superadmin/agent-requests', badge: 'pendingAgentRequests' },
+      { label: 'Agents', screen: 'agents', icon: 'customers', href: '/superadmin/agents', badge: 'agents' },
+      { label: 'Customer upgrades', screen: 'agent-requests', icon: 'enrol', href: '/superadmin/agent-requests', badge: 'agentRequests' },
       { label: 'Agent wallets', screen: 'agent-wallets', icon: 'wallet', href: '/superadmin/agent-wallets' },
-      { label: 'Agent withdrawals', screen: 'withdrawals', icon: 'withdraw', href: '/superadmin/agent-withdrawals' },
+      { label: 'Agent withdrawals', screen: 'withdrawals', icon: 'withdraw', href: '/superadmin/agent-withdrawals', badge: 'withdrawals' },
       { label: 'Commission', screen: 'commission', icon: 'commission', href: '/superadmin/commission' },
       { label: 'Rewards', screen: 'rewards', icon: 'gift', href: '/superadmin/rewards' },
     ],
@@ -42,16 +43,16 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     label: 'Customers',
     items: [
       { label: 'Customers', screen: 'customers', icon: 'plan', href: '/superadmin/customers' },
-      { label: 'Sign-ups & photos', screen: 'customer-requests', icon: 'customers', href: '/superadmin/customer-requests', badge: 'pendingCustomerRequests' },
+      { label: 'Sign-ups & photos', screen: 'customer-requests', icon: 'customers', href: '/superadmin/customer-requests', badge: 'customerRequests' },
       { label: 'Savings monitor', screen: 'savings', icon: 'monitor', href: '/superadmin/savings-monitor' },
       { label: 'Ajo groups', screen: 'ajo', icon: 'team', href: '/superadmin/ajo' },
-      { label: 'Redemptions', screen: 'redemptions', icon: 'redeem', href: '/superadmin/early-redemption' },
+      { label: 'Redemptions', screen: 'redemptions', icon: 'redeem', href: '/superadmin/early-redemption', badge: 'redemptions' },
     ],
   },
   {
     label: 'Loans',
     items: [
-      { label: 'Loan requests', screen: 'loans', icon: 'loan', href: '/superadmin/loan-requests', badge: 'pendingLoans' },
+      { label: 'Loan requests', screen: 'loans', icon: 'loan', href: '/superadmin/loan-requests', badge: 'loans' },
       { label: 'Disbursements', screen: 'loan-disbursements', icon: 'cash', href: '/superadmin/loan-disburse' },
       { label: 'Repayments', screen: 'loan-repayments', icon: 'repay', href: '/superadmin/loan-repay' },
       { label: 'Loan calculator', screen: 'loans', icon: 'calculator', href: '/superadmin/loan-calculator' },
@@ -61,7 +62,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     label: 'Money',
     items: [
       { label: 'Treasury', screen: 'treasury', icon: 'treasury', href: '/superadmin/treasury' },
-      { label: 'Bank transfers', screen: 'bank-transfers', icon: 'deposit', href: '/superadmin/bank-transfers' },
+      { label: 'Bank transfers', screen: 'bank-transfers', icon: 'deposit', href: '/superadmin/bank-transfers', badge: 'bankTransfers' },
       { label: 'Transactions', screen: 'transactions', icon: 'history', href: '/superadmin/transactions' },
     ],
   },
@@ -77,7 +78,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     items: [
       { label: 'Support chat', screen: 'support', icon: 'chat', href: '/superadmin/support', badge: 'supportUnread' },
       { label: 'Pop-up messages', screen: 'messages', icon: 'bell', href: '/superadmin/messages' },
-      { label: 'Problems reported', screen: 'reports', icon: 'report', href: '/superadmin/reports' },
+      { label: 'Problems reported', screen: 'reports', icon: 'report', href: '/superadmin/reports', badge: 'reports' },
     ],
   },
   {
@@ -122,9 +123,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const { data: session, status } = useSession()
   const pathname = usePathname()
   const router = useRouter()
-  const [pendingLoans, setPendingLoans] = useState(0)
-  const [pendingCustomerRequests, setPendingCustomerRequests] = useState(0)
-  const [pendingAgentRequests, setPendingAgentRequests] = useState(0)
+  const [counts, setCounts] = useState<NavCounts>({})
   const [supportUnread, setSupportUnread] = useState(0)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -140,13 +139,17 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     if (!isLoginPage && status === 'unauthenticated') router.replace('/superadmin/login')
   }, [status, router, isLoginPage])
 
+  // What waits on staff, per page: on every page change and each minute while the tab is in view.
   useEffect(() => {
-    if (status !== 'authenticated') return
-    fetch('/api/admin/stats')
+    if (status !== 'authenticated' || isLoginPage) return
+    const load = () => fetch('/api/admin/nav-counts', { cache: 'no-store' })
       .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) { setPendingLoans(d.pendingLoans ?? 0); setPendingCustomerRequests((d.pendingCustomerRequests ?? 0) + (d.pendingCustomerPhotos ?? 0)); setPendingAgentRequests(d.pendingAgentRequests ?? 0) } })
+      .then(d => { if (d && typeof d === 'object') setCounts(d as NavCounts) })
       .catch(() => {})
-  }, [status, pathname])
+    load()
+    const iv = setInterval(() => { if (document.visibilityState === 'visible') load() }, 60_000)
+    return () => clearInterval(iv)
+  }, [status, pathname, isLoginPage])
 
   // Chats waiting for a reply. Polling doesn't keep the session alive (only /api/session/ping does).
   const canSeeSupport = me.status === 'ready' && canViewScreen(me.access, 'support')
@@ -204,6 +207,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const visibleGroups = navGroups
     .map(g => ({ ...g, items: g.items.filter(canSee) }))
     .filter(g => g.items.length > 0)
+  const badgeOf = (item: NavItem) => (!item.badge ? 0 : item.badge === 'supportUnread' ? supportUnread : counts[item.badge] ?? 0)
+  const waitingTotal = visibleGroups.flatMap(g => g.items).reduce((t, i) => t + badgeOf(i), 0)
   const need = itemForPath(pathname)
   const blocked = me.status === 'ready' && !canSee(need)
   const canPin = !!access && hasMoneyManage(access.perms)
@@ -234,7 +239,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               {group.label && <div className="a-nav-grp">{group.label}</div>}
               {group.items.map(item => {
                 const Icon = Icons[item.icon]
-                const badge = item.badge === 'pendingLoans' ? pendingLoans : item.badge === 'pendingCustomerRequests' ? pendingCustomerRequests : item.badge === 'pendingAgentRequests' ? pendingAgentRequests : item.badge === 'supportUnread' ? supportUnread : 0
+                const badge = badgeOf(item)
                 const active = current === item.href
                 return (
                   <Link
@@ -270,8 +275,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
       <main className="a-main">
         <header className="a-topbar">
-          <button type="button" className="a-mob-menu" onClick={() => setSidebarOpen(true)} aria-label="Open menu" aria-expanded={sidebarOpen}>
+          <button type="button" className="a-mob-menu" onClick={() => setSidebarOpen(true)} aria-label={waitingTotal > 0 ? `Open menu, ${waitingTotal} waiting` : 'Open menu'} aria-expanded={sidebarOpen}>
             <Icons.menu size={22} aria-hidden="true" />
+            {waitingTotal > 0 && <span className="a-mob-dot" aria-hidden="true" />}
           </button>
           <div className="a-topbar-title">{currentLabel}</div>
           <div className="a-account" ref={menuRef}>

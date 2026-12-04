@@ -474,7 +474,12 @@
 .admin-root .a-mob-menu {
   display: none; width: 44px; height: 44px; margin-left: -10px;
   background: none; border: none; border-radius: 50%; cursor: pointer; color: var(--text);
-  align-items: center; justify-content: center; flex-shrink: 0;
+  align-items: center; justify-content: center; flex-shrink: 0; position: relative;
+}
+/* Something waits on one of the pages in the menu. */
+.admin-root .a-mob-dot {
+  position: absolute; top: 9px; right: 8px; width: 9px; height: 9px;
+  border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 2px var(--surface, #fff);
 }
 
 @media (max-width: 900px) {

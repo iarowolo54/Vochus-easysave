@@ -92,3 +92,32 @@ test('badge text and time labels', () => {
   assert.equal(timeLabel(new Date(2026, 10, 3, 9, 3), now), '3 Nov')
   assert.equal(timeLabel(new Date(2025, 10, 3, 9, 3), now), '3 Nov 2025')
 })
+
+test('new notices (2026-12-04): who hears, where it opens, and one per record', () => {
+  const req = N.withdrawalRequested({ id: 'w1', agentId: 'a1', amount: 5000 })[0]
+  assert.deepEqual([req.recipient, req.title, req.href, req.dedupeKey], [{ type: 'agent', id: 'a1' }, 'Your withdrawal of ₦5,000 is being reviewed', '/dashboard/withdraw', 'withdrawal-requested:w1'])
+
+  const custReview = N.transferInReview({ ref: 'T1', recipient: { type: 'customer', id: 'c1' }, amount: 2000.37 })[0]
+  assert.equal(custReview.title, 'We’re checking your ₦2,000.37 payment')
+  assert.equal(custReview.href, '/customer/transactions')
+  assert.equal(N.transferInReview({ ref: 'T2', recipient: { type: 'agent', id: 'a1' }, amount: 1 })[0].href, '/dashboard/wallet')
+
+  const late = N.transferNotReceived({ ref: 'T3', recipient: { type: 'customer', id: 'c1' }, amount: 500 })[0]
+  assert.equal(late.title, 'Your ₦500 transfer didn’t reach us')
+  assert.equal(late.dedupeKey, 'transfer-not-received:T3')
+
+  const failed = N.autoDebitFailed({ reference: 'AD1', customerId: 'c1', planGoal: 'Rent', amount: 1000, paused: false })[0]
+  assert.equal(failed.title, 'Your ₦1,000 automatic saving didn’t go through')
+  assert.equal(N.autoDebitFailed({ reference: 'AD2', customerId: 'c1', planGoal: 'Rent', amount: 1000, paused: true })[0].title, 'Automatic saving into Rent is paused')
+
+  const up = new Date('2026-12-01T10:00:00Z')
+  const ok = N.documentApproved({ docId: 'd1', agentId: 'a1', label: 'ID card', uploadedAt: up, allApproved: false })[0]
+  assert.equal(ok.title, 'Your ID card was approved')
+  assert.equal(N.documentApproved({ docId: 'd1', agentId: 'a1', label: 'ID card', uploadedAt: up, allApproved: true })[0].title, 'All your documents are approved')
+  const no1 = N.documentRejected({ docId: 'd1', agentId: 'a1', label: 'ID card', uploadedAt: up })[0]
+  const no2 = N.documentRejected({ docId: 'd1', agentId: 'a1', label: 'ID card', uploadedAt: new Date('2026-12-02T10:00:00Z') })[0]
+  assert.notEqual(no1.dedupeKey, no2.dedupeKey, 'a re-upload rejected again is a new notice')
+
+  const fee = N.registrationFeePaid({ customerId: 'c1', agentId: 'a1', customerName: 'ngozi eze' })
+  assert.deepEqual(fee.map(e => [e.recipient.type, e.title]), [['customer', 'Your registration fee is fully paid'], ['agent', 'Ngozi Eze’s registration fee is fully paid']])
+})
