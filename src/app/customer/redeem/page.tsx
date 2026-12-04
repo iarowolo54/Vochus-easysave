@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import CustomerBottomNav from '@/components/customer/CustomerBottomNav'
 import BankSelect from '@/components/ui/BankSelect'
@@ -89,25 +89,69 @@ export default function CustomerRedeemPage() {
   const [savedAccount, setSavedAccount] = useState<SavedAccount | null>(null)
   const [useSaved, setUseSaved] = useState(false)
   const [selectedRedemption, setSelectedRedemption] = useState<Redemption | null>(null)
+  // Opening the page failed: say so, rather than "nothing to redeem".
+  const [loadFailed, setLoadFailed] = useState(false)
+  // A calm note on the code screen when we picked up a request whose answer the phone never got.
+  const [notice, setNotice] = useState('')
+  // Red code boxes only when the server said the code was wrong, not when the connection dropped.
+  const [codeWrong, setCodeWrong] = useState(false)
 
-  useEffect(() => {
+  const redeemUrl = () => `/api/customer/redeem${planIdRef.current ? `?planId=${encodeURIComponent(planIdRef.current)}` : ''}`
+
+  const load = useCallback(async () => {
     // The plan Redeem was opened from; with none named, the customer's newest plan.
     const wantedPlan = new URLSearchParams(window.location.search).get('planId')
     planIdRef.current = wantedPlan
-    fetch('/api/customer/me')
-      .then(r => { if (r.status === 401) { router.push('/customer/login'); return null } return r.json() })
-      .then(d => { if (d?.type === 'online') { setIsOnline(true); setUseBankTransfer(true) } if (d) setPlan(wantedPlan ? d.plans?.find((p: { id: string }) => p.id === wantedPlan) ?? d.plan : d.plan) })
-      .catch(() => {})
-
-    fetch(`/api/customer/redeem${wantedPlan ? `?planId=${encodeURIComponent(wantedPlan)}` : ''}`)
-      .then(r => r.json())
-      .then(d => {
-        if (d.redemptions) setRedemptions(d.redemptions)
-        if (d.lastAccount) { setSavedAccount(d.lastAccount); setUseSaved(true) }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false))
+    setLoading(true)
+    setLoadFailed(false)
+    try {
+      const [meRes, rdRes] = await Promise.all([fetch('/api/customer/me', { cache: 'no-store' }), fetch(redeemUrl(), { cache: 'no-store' })])
+      if (meRes.status === 401 || rdRes.status === 401) { router.push('/customer/login'); return }
+      if (!meRes.ok || !rdRes.ok) throw new Error('load')
+      const d = await meRes.json()
+      const rd = await rdRes.json() as { redemptions?: Redemption[]; lastAccount?: SavedAccount | null }
+      if (d?.type === 'online') { setIsOnline(true); setUseBankTransfer(true) }
+      setPlan(wantedPlan ? d.plans?.find((p: { id: string }) => p.id === wantedPlan) ?? d.plan : d.plan)
+      setRedemptions(rd.redemptions ?? [])
+      if (rd.lastAccount) { setSavedAccount(rd.lastAccount); setUseSaved(true) }
+    } catch {
+      setLoadFailed(true)
+    } finally {
+      setLoading(false)
+    }
   }, [router])
+
+  useEffect(() => { load() }, [load])
+
+  /** This plan's requests, fresh from the server; null when the connection is still down. */
+  async function fetchRedemptions(): Promise<Redemption[] | null> {
+    try {
+      const r = await fetch(redeemUrl(), { cache: 'no-store' })
+      if (!r.ok) return null
+      const d = await r.json() as { redemptions?: Redemption[] }
+      const list = d.redemptions ?? []
+      setRedemptions(list)
+      return list
+    } catch { return null }
+  }
+
+  /**
+   * The phone lost the answer to "Request redemption", or the server said one is already waiting. The request may well
+   * exist and its code be on its way, so look for it and carry on there; never make a second one.
+   */
+  async function recoverRequest(fallback: string) {
+    const open = (await fetchRedemptions())?.find(r => r.status === 'Pending' && !r.expired)
+    if (!open) { setError(fallback); return }
+    openRedemption(open)
+    setNotice('Your request was sent. Enter the code we sent you by text message or email.')
+  }
+
+  /** The phone lost the answer to "Confirm request". If the server took the code, the request has moved on. */
+  async function recoverConfirm() {
+    const mine = (await fetchRedemptions())?.find(r => r.ref === currentRef)
+    if (mine && mine.status !== 'Pending') { setStep('done'); return }
+    setError('No connection. Your code is still here — check your internet and tap Confirm request again.')
+  }
 
   async function submitRequest() {
     setError('')
@@ -133,7 +177,9 @@ export default function CustomerRedeemPage() {
     }
     setSubmitting(true)
     try {
-      const res = await fetch('/api/customer/redeem', {
+      let res: Response
+      try {
+        res = await fetch('/api/customer/redeem', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -142,38 +188,52 @@ export default function CustomerRedeemPage() {
           ...(useBankTransfer ? { accountNumber: sending.accountNumber, accountName: sending.accountName.trim(), bankCode: sending.bankCode } : {}),
         }),
       })
-      const data = await res.json()
+      } catch {
+        await recoverRequest('No connection. Check your internet and try again.')
+        return
+      }
+      const data = await res.json().catch(() => ({}))
+      if (res.status === 409) { await recoverRequest(data.error ?? 'You already have a request waiting.'); return }
       if (!res.ok) { setError(data.error ?? 'Your request didn’t go through. Please try again.'); return }
       setToken(data.token)
       setCurrentRef(data.ref)
       setSentBy(Array.isArray(data.sentBy) ? data.sentBy : [])
       setResult(data)
       setTokenInput('')
+      setNotice('')
       setStep('token')
-    } catch { setError('No connection. Check your internet and try again.') }
-    finally { setSubmitting(false) }
+    } finally { setSubmitting(false) }
   }
 
   async function validateToken() {
     setError('')
+    setCodeWrong(false)
     setSubmitting(true)
     try {
-      const res = await fetch('/api/customer/redeem', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ref: currentRef, token: tokenInput }),
-      })
-      const data = await res.json()
-      if (!res.ok) { setError(data.error ?? 'That code didn’t work. Check it and try again.'); return }
+      let res: Response
+      try {
+        res = await fetch('/api/customer/redeem', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ref: currentRef, token: tokenInput }),
+        })
+      } catch {
+        await recoverConfirm()
+        return
+      }
+      const data = await res.json().catch(() => ({}))
+      // "Already processed": an earlier tap got through even though the phone never heard back.
+      if (res.status === 409) { await recoverConfirm(); return }
+      if (!res.ok) { setCodeWrong(true); setError(data.error ?? 'That code didn’t work. Check it and try again.'); return }
       setStep('done')
-      const updated = redemptions.map(r => r.ref === currentRef ? { ...r, status: 'TokenValidated' } : r)
-      setRedemptions(updated)
-    } catch { setError('No connection. Check your internet and try again.') }
-    finally { setSubmitting(false) }
+      setRedemptions(rs => rs.map(r => r.ref === currentRef ? { ...r, status: 'TokenValidated' } : r))
+    } finally { setSubmitting(false) }
   }
 
   function openRedemption(r: Redemption) {
     setError('')
+    setNotice('')
+    setCodeWrong(false)
     setTokenInput('')
     setSelectedRedemption(r)
     if (r.status === 'Pending') {
@@ -291,8 +351,9 @@ export default function CustomerRedeemPage() {
                 <strong>{token}</strong>
               </div>
             )}
+            {notice && <div className="ui-banner ui-banner--info" role="status"><Icons.pending size={18} aria-hidden="true" /><div>{notice}</div></div>}
             <FormError message={error} />
-            <CodeBoxes value={tokenInput} onChange={v => { setTokenInput(v); setError('') }} onComplete={validateToken} label="Confirmation code" error={!!error} autoFocus />
+            <CodeBoxes value={tokenInput} onChange={v => { setTokenInput(v); setError(''); setCodeWrong(false) }} onComplete={validateToken} label="Confirmation code" error={codeWrong} autoFocus />
             <button type="button" className="ui-btn ui-btn--primary ui-btn--block ag-confirm-btn" disabled={submitting || tokenInput.length !== 6} onClick={validateToken}>
               {submitting ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Checking…</> : 'Confirm request'}
             </button>
@@ -404,7 +465,12 @@ export default function CustomerRedeemPage() {
 
         ) : (
           <>
-            {plan ? (
+            {loadFailed ? (
+              <section className="ui-card">
+                <EmptyState icon="error" tone="danger" title="Couldn’t load your savings" text="Check your internet connection and try again."
+                  action={<button type="button" className="ui-btn ui-btn--secondary" onClick={load}>Try again</button>} />
+              </section>
+            ) : plan ? (
               <section className="ui-card ag-collect-hero">
                 <span className="ui-row-sub">{plan.goal ? `${plan.goal} · ` : ''}Available to redeem</span>
                 <p className="ag-status-amount">{formatNaira(plan.balance)}</p>
