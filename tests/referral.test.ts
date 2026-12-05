@@ -1,0 +1,28 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { referrerError, type ReferrerFacts } from '../src/lib/referral'
+
+const ada: ReferrerFacts = { id: 'c1', agentId: 'a1', status: 'Active', phone: '08031234567', firstName: 'Ada', lastName: 'Obi', type: 'offline' }
+
+test('no customer with that code', () => {
+  assert.equal(referrerError(null, { agentId: 'a1' }), 'No customer has this code. Check it and try again.')
+})
+
+test('a code from another agent’s customer is blocked', () => {
+  assert.equal(referrerError(ada, { agentId: 'a2' }), 'This code belongs to a customer of another agent.')
+})
+
+test('a closed or converted customer’s code cannot be used', () => {
+  for (const status of ['Suspended', 'Converted', 'Closed']) {
+    assert.equal(referrerError({ ...ada, status }, { agentId: 'a1' }), 'This customer’s account isn’t active, so their code can’t be used.')
+  }
+})
+
+test('nobody can use their own code, however the phone is written', () => {
+  assert.equal(referrerError(ada, { agentId: 'a1', newPhone: '+2348031234567' }), 'You can’t use your own code.')
+})
+
+test('an active customer of the same agent, different person: fine', () => {
+  assert.equal(referrerError(ada, { agentId: 'a1', newPhone: '08099999999' }), null)
+  assert.equal(referrerError(ada, { agentId: 'a1' }), null)
+})
