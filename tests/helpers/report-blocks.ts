@@ -22,7 +22,7 @@ export function tiles(m: ReportModel): Tiles {
 }
 
 export function moneyOf(c: Cell): number {
-  if (c.t === 'money') return c.signed ? -c.v : c.v
+  if (c.t === 'money') return c.signed ? 0 - c.v || 0 : c.v
   if (c.t === 'int') return c.v
   throw new Error(`Not a number cell: ${JSON.stringify(c)}`)
 }
