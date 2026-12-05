@@ -6,6 +6,7 @@ import { findIdentityConflict } from '@/lib/identity'
 import { identityConflictResponse } from '@/lib/identity-response'
 import { parseRequestBody, pendingConflictMessage } from '@/lib/customer-request'
 import { emailRequestSubmitted } from '@/lib/customer-request-email'
+import { referrerIdFromBody } from '@/lib/referral'
 import { requireAgent } from './_agent'
 
 export async function GET() {
@@ -32,10 +33,12 @@ export async function POST(req: NextRequest) {
 
   const conflict = await findIdentityConflict(prisma, { phone: parsed.value.phone, email: parsed.value.email })
   if (conflict) return identityConflictResponse(conflict)
+  const ref = await referrerIdFromBody(prisma, body, { agentId: agent.id, newPhone: parsed.value.phone })
+  if (!ref.ok) return NextResponse.json({ error: ref.error, field: 'referralCode' }, { status: 400 })
 
   try {
     // notify: none — the agent is on the screen that confirms it; the super admin is told by email below
-    const created = await prisma.customerRequest.create({ data: { ...parsed.value, agentId: agent.id }, select: { id: true } })
+    const created = await prisma.customerRequest.create({ data: { ...parsed.value, agentId: agent.id, referrerId: ref.referrerId }, select: { id: true } })
     const customerName = `${parsed.value.firstName} ${parsed.value.lastName}`
     logAudit({ action: 'customer_request_submitted', entity: 'CustomerRequest', entityId: created.id, details: `Customer request submitted for ${customerName}`, actorId: agent.id, actorName: agent.name })
     void emailRequestSubmitted(prisma, { customerName, agentName: agent.name, agentCode: agent.agentId, resubmitted: false })

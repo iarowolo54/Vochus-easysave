@@ -17,6 +17,7 @@ import { NG_STATES, lgasOf } from '@/lib/ng-lgas'
 import DatePicker from '@/components/ui/DatePicker'
 import EndDateField, { endDateDays } from '@/components/ui/EndDateField'
 import { FieldError, FormError } from '@/components/ui/FormErrors'
+import ReferralCodeField, { checkReferralCode, type ReferralCheck } from '@/components/agent/ReferralCodeField'
 import { Icons } from '@/components/ui/icons'
 import { REGISTRATION_FEE } from '@/lib/wallet-rates'
 
@@ -117,6 +118,12 @@ export default function EnrolPage() {
   const [fixLoad, setFixLoad] = useState<'idle' | 'loading' | 'error'>('idle')
   const fileRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
+  const [referralCode, setReferralCode] = useState('')
+  const [referral, setReferral] = useState<ReferralCheck>({ state: 'idle' })
+  const runReferralCheck = useCallback(async (code: string, phone: string) => {
+    setReferral({ state: 'checking' })
+    setReferral(await checkReferralCode(code.trim(), phone))
+  }, [])
   const [showMissing, setShowMissing] = useState(false)
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null)
   const [cameraActive, setCameraActive] = useState(false)
@@ -217,6 +224,7 @@ export default function EnrolPage() {
           })),
         }))
         setPhotoDataUrl(r.photoUrl ?? null)
+        if (r.referralCode) { setReferralCode(r.referralCode); setReferral({ state: 'idle' }) }
         setFixing({ id: r.id, reason: r.denyReason ?? '', fix: r.denyFix ?? '' })
         setFixLoad('idle')
       })
@@ -345,6 +353,7 @@ export default function EnrolPage() {
           address: form.address, state: form.state, lga: form.lga, language: form.language, bvn: form.bvn,
           nokName: form.nokName, nokRelation: form.nokRelation, nokPhone: form.nokPhone, nfcCard: form.nfcCard, feeFrom: form.feeFrom,
           photoUrl: photoDataUrl,
+          referralCode: referralCode.trim(),
           plans: form.plans.map(p => ({ ...p, dailyAmount: String(dailyEquiv(p.dailyAmount, p.cadence)) })),
         }),
       })
@@ -472,6 +481,9 @@ export default function EnrolPage() {
             {/* 1 — Personal details */}
             {step === 1 && (
               <>
+                <ReferralCodeField value={referralCode} check={referral}
+                  onChange={v => { setReferralCode(v); setReferral({ state: 'idle' }) }}
+                  onCheck={() => runReferralCheck(referralCode, form.phone)} />
                 <div className="ag-grid-2">
                   <Field id="fn" label="First name" required error={missing('firstName') ? 'Enter their first name' : ''}>
                     <input id="fn" className="ag-tf-input" autoComplete="off" value={form.firstName}
@@ -558,6 +570,10 @@ export default function EnrolPage() {
                   if (!form.firstName || !form.lastName || !form.gender || !form.dob || !form.phone || form.phone.length < 11 || !form.address || !form.state || !form.lga) {
                     setShowMissing(true)
                     setError('Some details are missing. Check the fields marked in red.')
+                    return
+                  }
+                  if (referralCode.trim() && referral.state !== 'ok') {
+                    setError(referral.state === 'bad' ? referral.error : 'Tap Check next to the referral code, or clear it.')
                     return
                   }
                   setShowMissing(false)

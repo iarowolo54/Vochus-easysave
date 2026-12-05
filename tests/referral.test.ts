@@ -26,3 +26,17 @@ test('an active customer of the same agent, different person: fine', () => {
   assert.equal(referrerError(ada, { agentId: 'a1', newPhone: '08099999999' }), null)
   assert.equal(referrerError(ada, { agentId: 'a1' }), null)
 })
+
+import { referralOnApproval } from '../src/lib/referral'
+
+test('approval: a still-valid referrer is kept', () => {
+  assert.deepEqual(referralOnApproval(ada, { agentId: 'a1', phone: '08099999999' }), { referredBy: 'c1', dropped: null })
+})
+
+test('approval: a referrer who moved agent is dropped, with the reason, and the customer is still created', () => {
+  assert.deepEqual(referralOnApproval({ ...ada, agentId: 'a9' }, { agentId: 'a1', phone: '08099999999' }), { referredBy: null, dropped: 'This code belongs to a customer of another agent.' })
+})
+
+test('approval: no code given — nothing to drop', () => {
+  assert.deepEqual(referralOnApproval(null, { agentId: 'a1', phone: '08099999999' }), { referredBy: null, dropped: null })
+})

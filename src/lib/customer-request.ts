@@ -13,6 +13,8 @@ import { validatePhoto } from '@/lib/photo'
 import { addDays, daysBetween, isoDate, MAX_PLAN_DAYS, parseDateInput } from '@/lib/plan-dates'
 import { formatNaira } from '@/lib/format'
 import { REGISTRATION_FEE } from '@/lib/wallet-rates'
+import { referralOnApproval, REFERRER_SELECT } from '@/lib/referral'
+import { newReferralCode } from '@/lib/referral-code'
 import { creditRegistrationFee, parseFeeFrom, registrationSplit, type FeeFrom } from '@/lib/registration-fee'
 
 /** Fixed plans keep the daily equivalent the plan table stores; flexible plans carry a chosen end date instead. */
@@ -224,6 +226,9 @@ export async function approveCustomerRequest(client: PrismaClient, input: { id: 
   const bad = rows.find(row => 'error' in row)
   if (bad || rows.length === 0) return { ok: false, status: 400, error: `${bad && 'error' in bad ? bad.error : 'This request has no plan.'} Deny the request so the agent can fix it.` }
 
+  const referrer = r.referrerId ? await client.customer.findUnique({ where: { id: r.referrerId }, select: REFERRER_SELECT }) : null
+  const referral = referralOnApproval(referrer, { agentId: r.agentId, phone: r.phone })
+
   const customerName = fullName(r)
   const fee = r.registrationFee
   const fromSavings = parseFeeFrom(r.feeFrom) === 'savings'
@@ -250,6 +255,7 @@ export async function approveCustomerRequest(client: PrismaClient, input: { id: 
           language: r.language, gender: r.gender, state: r.state, lga: r.lga, bvn: r.bvn,
           nokName: r.nokName, nokRelation: r.nokRelation, nokPhone: r.nokPhone, photoUrl: r.photoUrl,
           registrationFeeOwed: fromSavings ? fee : 0,
+          referredBy: referral.referredBy, referralCode: newReferralCode(),
         },
       })
 
@@ -283,7 +289,7 @@ export async function approveCustomerRequest(client: PrismaClient, input: { id: 
           { action: 'customer_request_approved', entity: 'CustomerRequest', entityId: r.id, actorType: input.admin.type, actorId: input.admin.id, actorName: input.admin.name,
             details: `Approved ${customerName} (${customerCode}) from ${r.agent.name}; ${formatNaira(fee, { minor: false })} ${fromSavings ? 'to be taken from the customer’s first savings' : 'taken from the agent’s wallet'}${r.nfcCard ? `; card ${cardLinked ? 'linked' : 'could not be linked'}` : ''}` },
           { action: 'enrolment', entity: 'Customer', entityId: customer.id, actorType: 'agent', actorId: r.agentId, actorName: r.agent.name,
-            details: `Customer enrolled — ${customerName} (${customerCode})` },
+            details: `Customer enrolled — ${customerName} (${customerCode})${referral.referredBy && referrer ? `; referred by ${referrer.firstName} ${referrer.lastName}` : ''}${referral.dropped ? `; referral dropped: ${referral.dropped}` : ''}` },
         ],
       })
       return { customerCode, cardLinked }

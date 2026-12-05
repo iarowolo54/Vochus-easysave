@@ -1707,6 +1707,18 @@ button.ui-bottom-nav-item { border: 0; background: none; cursor: pointer; font-f
 
 /* Inset-label field */
 .ag-tf-wrap { margin-bottom: var(--ui-s3); }
+/* Enrol: referral code + Check button */
+.ag-ref-row { display: flex; gap: var(--ui-s2); align-items: stretch; }
+.ag-ref-tf { flex: 1; min-width: 0; }
+.ag-ref-tf .ag-tf-input { text-transform: uppercase; letter-spacing: .08em; }
+.ag-ref-opt { font-weight: 500; color: var(--ui-ink-3); }
+.ag-ref-check { min-width: 88px; min-height: 62px; border-radius: 12px; }
+.ag-ref-ok { margin: 6px 0 0; font-size: var(--ui-fs-sm); font-weight: 600; color: var(--ui-brand-ink); }
+.ag-kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-s2); margin: 0 0 var(--ui-s4); }
+.ag-kind button { display: grid; gap: 2px; min-height: 64px; padding: 10px 12px; text-align: left; border: 1.5px solid var(--ui-line); border-radius: 12px; background: var(--ui-surface); font: inherit; color: inherit; }
+.ag-kind button[aria-checked="true"] { border-color: var(--ui-brand); box-shadow: 0 0 0 3px rgba(23,120,58,.12); }
+.ag-kind b { font-weight: 700; }
+.ag-kind span { font-size: var(--ui-fs-sm); color: var(--ui-ink-2); }
 .ag-tf {
   position: relative; min-height: 62px; padding: 9px var(--ui-s4) 7px; border: 1.5px solid var(--ui-line); border-radius: 12px; background: var(--ui-surface);
   transition: border-color .15s, box-shadow .15s; cursor: text;

@@ -33,3 +33,24 @@ export async function findReferrer(
 
 /** "Ada O." — all an agent screen needs to confirm who referred. */
 export const shortName = (r: { firstName: string; lastName: string }) => `${r.firstName} ${r.lastName.trim().charAt(0)}.`.trim()
+
+/**
+ * At approval / sign-up, the code is checked again: the referrer may have moved agent or closed since. A referral
+ * that no longer holds is dropped (with the reason, for the audit log); the new customer is still created.
+ * `referrer` is null when no code was given.
+ */
+export function referralOnApproval(referrer: ReferrerFacts | null, r: { agentId: string; phone: string }): { referredBy: string | null; dropped: string | null } {
+  if (!referrer) return { referredBy: null, dropped: null }
+  const dropped = referrerError(referrer, { agentId: r.agentId, newPhone: r.phone })
+  return dropped ? { referredBy: null, dropped } : { referredBy: referrer.id, dropped: null }
+}
+
+/** The optional referralCode on an agent's form: absent/blank → no referrer; otherwise it must pass the check. */
+export async function referrerIdFromBody(
+  client: Pick<PrismaClient, 'customer'>, body: unknown, ctx: { agentId: string; newPhone: string },
+): Promise<{ ok: true; referrerId: string | null } | { ok: false; error: string }> {
+  const raw = body && typeof body === 'object' ? (body as Record<string, unknown>).referralCode : undefined
+  if (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '')) return { ok: true, referrerId: null }
+  const found = await findReferrer(client, raw, ctx)
+  return found.ok ? { ok: true, referrerId: found.referrer.id } : found
+}
