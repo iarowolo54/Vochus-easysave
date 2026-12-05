@@ -1778,3 +1778,33 @@
 .admin-root .ap-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
 .admin-root .ap-actions .btn { min-height: 44px; }
 @media (max-width: 380px) { .admin-root .ap-compare { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; } }
+
+/* Reports: the download picker (/superadmin/business-reports) */
+.admin-root .rd-card { max-width: 760px; padding: 0; }
+.admin-root .rd-step { border: 0; margin: 0; padding: 20px 22px; border-bottom: 1px solid var(--border); min-width: 0; }
+.admin-root .rd-legend { padding: 0; margin-bottom: 12px; font-size: 13px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .04em; }
+.admin-root .rd-options { display: grid; gap: 8px; }
+.admin-root .rd-option {
+  display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; padding: 12px 14px; min-height: 56px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
+}
+.admin-root .rd-option.is-on { border-color: var(--accent); background: var(--accent-soft, var(--surface3)); box-shadow: inset 0 0 0 1px var(--accent); }
+.admin-root .rd-radio {
+  flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%;
+  border: 2px solid var(--border); color: #fff;
+}
+.admin-root .rd-option.is-on .rd-radio { background: var(--accent); border-color: var(--accent); }
+.admin-root .rd-option-title { display: block; font-weight: 700; font-size: 15px; }
+.admin-root .rd-option-text { display: block; margin-top: 2px; font-size: 13px; color: var(--text2); line-height: 1.45; }
+.admin-root .rd-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 14px; }
+.admin-root .rd-agent { display: grid; gap: 8px; margin-top: 12px; }
+.admin-root .rd-step > .rd-agent:first-of-type { margin-top: 0; }
+.admin-root .rd-skel { height: 44px; margin-top: 12px; }
+.admin-root .rd-foot { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; padding: 18px 22px; }
+.admin-root .rd-covers { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; color: var(--text2); }
+.admin-root .rd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-root .rd-actions .btn { min-height: 44px; }
+@media (max-width: 480px) {
+  .admin-root .rd-step, .admin-root .rd-foot { padding: 16px; }
+  .admin-root .rd-actions, .admin-root .rd-actions .btn { width: 100%; justify-content: center; }
+}

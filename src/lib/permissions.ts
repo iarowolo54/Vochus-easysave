@@ -36,6 +36,7 @@ export const SCREENS = [
   { key: 'treasury', label: 'Treasury', group: 'Money', actions: VM, handlesMoney: true, manageNote: 'Fund wallets, inject capital, commission payout' },
   { key: 'bank-transfers', label: 'Bank transfers', group: 'Money', actions: VM, handlesMoney: true, manageNote: 'Credit a transfer by hand' },
   { key: 'transactions', label: 'Transactions', group: 'Money', actions: V },
+  { key: 'business-reports', label: 'Business reports', group: 'Money', actions: V },
   { key: 'payout-mode', label: 'Payouts & funding', group: 'Settings', actions: VM, handlesMoney: true, manageNote: 'Switch payouts between Auto and Manual, and top-ups between bank transfer and card' },
   { key: 'cards', label: 'Cards', group: 'Cards', actions: VM, manageNote: 'Generate cards' },
   { key: 'devices', label: 'Devices', group: 'Staff & security', actions: VM, manageNote: 'Reset a device' },
