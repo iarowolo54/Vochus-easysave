@@ -10,6 +10,8 @@ import { getFundingMode } from '@/lib/funding-mode'
 import { runNotificationSweep } from '@/lib/notification-sweep'
 import { reconcileAwards } from '@/lib/agent-award'
 import { settleMonthEnd } from '@/lib/agent-award-winner'
+import { writeSnapshot, checkDrift } from '@/lib/reports/funds'
+import { logAudit } from '@/lib/audit'
 
 export const dynamic = 'force-dynamic'
 
@@ -97,6 +99,20 @@ export async function GET(req: Request) {
     console.error('[cron/daily] agent of the month failed', err instanceof Error ? err.message : 'unknown')
   }
 
+  // Pass 5b: funds held at the end of yesterday, for the business reports; then check an older day's rebuild still
+  // matches what was saved, so drift in the rebuild shows up in the audit log instead of in a report.
+  let fundsSnapshot: string | null = null
+  try {
+    const snap = await writeSnapshot(prisma, now)
+    fundsSnapshot = snap.day
+    const d = await checkDrift(prisma, now)
+    if (d && d.drift > 1) {
+      await logAudit({ action: 'funds_rebuild_drift', entity: 'report', entityId: d.day, details: `Rebuilt funds held for ${d.day} differ from the snapshot by ₦${d.drift}`, actorType: 'system', actorName: 'System' })
+    }
+  } catch (err) {
+    console.error('[cron/daily] funds snapshot failed', err instanceof Error ? err.message : 'unknown')
+  }
+
   // Pass 6: in-app notifications — the safety net (fills any a live path missed, and says so) and the date-based notices.
   let notesBackfilled = 0
   let notesScheduled = 0
@@ -108,5 +124,5 @@ export async function GET(req: Request) {
     console.error('[cron/daily] notification sweep failed', err instanceof Error ? err.message : 'unknown')
   }
 
-  return NextResponse.json({ accrued, failed, charged, skipped, debitFailed, pending, settled, emailed, smsed, summarySkipped, summaryFailed, notesBackfilled, notesScheduled, awardsPaid, winner })
+  return NextResponse.json({ accrued, failed, charged, skipped, debitFailed, pending, settled, emailed, smsed, summarySkipped, summaryFailed, notesBackfilled, notesScheduled, awardsPaid, winner, fundsSnapshot })
 }
