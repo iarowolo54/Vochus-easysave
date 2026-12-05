@@ -19,6 +19,8 @@ import { checkLoginThrottle, recordLoginFailure, clearLoginThrottle } from '@/li
 import { sendLoginAlert } from '@/lib/login-alert'
 import { alertEmailFor } from '@/lib/email-alerts'
 import { validateDob, validateGender, validateState, validateLga } from '@/lib/customer-fields'
+import { referralOnApproval, REFERRER_SELECT } from '@/lib/referral'
+import { newReferralCode } from '@/lib/referral-code'
 
 const RESUME_WINDOW_MS = 24 * 60 * 60 * 1000
 
@@ -225,11 +227,18 @@ export async function POST(req: NextRequest) {
   const days = Number(periodDays ?? 90)
   const maturityDate = maturityFrom(planStart, days)
 
+  // An agent's referral invite: the referral is checked again now (the referrer may have moved agent or closed since)
+  // and only for an unused invite, so one invite can't refer twice.
+  const referrer = invite?.referrerId && !invite.usedAt ? await prisma.customer.findUnique({ where: { id: invite.referrerId }, select: REFERRER_SELECT }) : null
+  const referral = referralOnApproval(referrer, { agentId: agentDbId, phone: String(phone) })
+
   const customer = await prisma.customer.create({
     data: {
       customerId,
       agentId: agentDbId,
       type: 'online', // registered themselves
+      referredBy: referral.referredBy,
+      referralCode: newReferralCode(),
       firstName,
       lastName,
       phone: normalizePhone(String(phone)),
@@ -345,7 +354,7 @@ export async function POST(req: NextRequest) {
     action: 'customer_self_enrol',
     entity: 'Customer',
     entityId: customer.id,
-    details: `Self-enrolment: ${customer.firstName} ${customer.lastName} (${customer.customerId}) via agent ${agent.name} — plan ${mainFlex ? `flexible, ${shortDate(mainFlex.startDate)} to ${shortDate(mainFlex.maturityDate)}` : `₦${actualDailyAmount}/${mainCadence} x ${days} days`}`,
+    details: `Self-enrolment: ${customer.firstName} ${customer.lastName} (${customer.customerId}) via agent ${agent.name} — plan ${mainFlex ? `flexible, ${shortDate(mainFlex.startDate)} to ${shortDate(mainFlex.maturityDate)}` : `₦${actualDailyAmount}/${mainCadence} x ${days} days`}${referral.referredBy && referrer ? ` — referred by ${referrer.firstName} ${referrer.lastName}` : ''}${referral.dropped ? ` — referral dropped: ${referral.dropped}` : ''}`,
     actorType: 'customer',
     actorId: customer.id,
     actorName: `${customer.firstName} ${customer.lastName}`,

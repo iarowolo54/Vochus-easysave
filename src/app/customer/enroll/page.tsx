@@ -164,7 +164,15 @@ function EnrollContent() {
     if (aid) q.set('aid', aid)
     fetch(`/api/customer/enroll/invite?${q}`)
       .then(r => { if (r.status === 410) setInviteClosed(true); return r.ok ? r.json() : null })
-      .then(d => { if (d?.firstName) setInvite({ firstName: d.firstName, area: d.area ?? null, photo: d.photo ?? null }) })
+      .then(d => {
+        if (d?.firstName) setInvite({ firstName: d.firstName, area: d.area ?? null, photo: d.photo ?? null })
+        // An invite your agent sent with your details: fill in what they typed (only empty fields, so a saved draft wins).
+        const p = d?.prefill as { firstName: string; lastName: string; phone: string; email: string } | null | undefined
+        if (p) {
+          setFirstName(v => v || p.firstName); setLastName(v => v || p.lastName)
+          setPhone(v => v || p.phone); setEmail(v => v || p.email)
+        }
+      })
       .catch(() => {}) // The welcome screen works without it.
   }, [aid, ref])
 

@@ -120,6 +120,11 @@ export default function EnrolPage() {
   const [error, setError] = useState('')
   const [referralCode, setReferralCode] = useState('')
   const [referral, setReferral] = useState<ReferralCheck>({ state: 'idle' })
+  // With a valid referral code the agent chooses: a cash saver (this form) or an online saver (an email sign-up link).
+  const [kind, setKind] = useState<'cash' | 'online'>('cash')
+  const [linkSent, setLinkSent] = useState<{ name: string; to: string } | null>(null)
+  const [linkBusy, setLinkBusy] = useState(false)
+  const online = kind === 'online' && referral.state === 'ok' && !fixing
   const runReferralCheck = useCallback(async (code: string, phone: string) => {
     setReferral({ state: 'checking' })
     setReferral(await checkReferralCode(code.trim(), phone))
@@ -396,6 +401,47 @@ export default function EnrolPage() {
     )
   }
 
+  async function sendLink() {
+    if (linkBusy) return
+    if (!form.firstName.trim() || !form.lastName.trim() || !/^0\d{10}$/.test(form.phone) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) {
+      setShowMissing(true)
+      setError('Enter their name, an 11-digit phone number and their email address.')
+      return
+    }
+    setLinkBusy(true); setError('')
+    try {
+      const res = await fetch('/api/agent/referral-invite', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ firstName: form.firstName, lastName: form.lastName, phone: form.phone, email: form.email.trim(), referralCode: referralCode.trim() }),
+      })
+      const d = await res.json().catch(() => null) as { ok?: boolean; sentTo?: string; error?: string } | null
+      if (!res.ok || !d?.ok) { setError(d?.error ?? 'The link couldn’t be sent. Please try again.'); return }
+      setLinkSent({ name: displayName(`${form.firstName} ${form.lastName}`), to: d.sentTo ?? form.email })
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch {
+      setError('We lost the connection. Please try again.')
+    } finally { setLinkBusy(false) }
+  }
+
+  if (linkSent) {
+    return (
+      <div className="ag-page">
+        <section className="ui-card ag-done ag-flow-done" aria-live="polite">
+          <span className="ag-topup-icon" aria-hidden="true"><Icons.check size={22} /></span>
+          <span className="ui-status ui-status--success ui-status--lg"><Icons.check size={16} aria-hidden="true" /> Sign-up link sent</span>
+          <p className="ag-flow-done-name">{linkSent.name}</p>
+          <p className="ui-row-sub">We emailed the link to {linkSent.to}. They finish signing up on their phone, then appear in your customers.</p>
+          <div className="ag-done-actions">
+            <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={() => {
+              setForm(empty); setReferralCode(''); setReferral({ state: 'idle' }); setKind('cash')
+              setShowMissing(false); setLinkSent(null); setStep(1)
+            }}>Enrol another customer</button>
+          </div>
+        </section>
+      </div>
+    )
+  }
+
   if (sent) {
     return (
       <div className="ag-page">
@@ -484,6 +530,35 @@ export default function EnrolPage() {
                 <ReferralCodeField value={referralCode} check={referral}
                   onChange={v => { setReferralCode(v); setReferral({ state: 'idle' }) }}
                   onCheck={() => runReferralCheck(referralCode, form.phone)} />
+                {referral.state === 'ok' && !fixing && (
+                  <div className="ag-kind" role="radiogroup" aria-label="Kind of customer">
+                    <button type="button" role="radio" aria-checked={kind === 'cash'} onClick={() => { setKind('cash'); setError('') }}>
+                      <b>Cash saver</b><span>You collect their savings</span>
+                    </button>
+                    <button type="button" role="radio" aria-checked={kind === 'online'} onClick={() => { setKind('online'); setError('') }}>
+                      <b>Online saver</b><span>They save from their phone</span>
+                    </button>
+                  </div>
+                )}
+                {online ? (
+                  <>
+                    <div className="ag-grid-2">
+                      <Field id="ofn" label="First name" required error={showMissing && !form.firstName.trim() ? 'Enter their first name' : ''}>
+                        <input id="ofn" className="ag-tf-input" autoComplete="off" value={form.firstName} onChange={e => set('firstName', e.target.value)} />
+                      </Field>
+                      <Field id="oln" label="Last name" required error={showMissing && !form.lastName.trim() ? 'Enter their last name' : ''}>
+                        <input id="oln" className="ag-tf-input" autoComplete="off" value={form.lastName} onChange={e => set('lastName', e.target.value)} />
+                      </Field>
+                    </div>
+                    <Field id="oph" label="Phone number" required error={showMissing && !/^0\d{10}$/.test(form.phone) ? 'Enter 11 digits starting with 0' : ''}>
+                      <input id="oph" className="ag-tf-input ag-tf-num" type="tel" inputMode="numeric" maxLength={11} value={form.phone} onChange={e => set('phone', digitsOnly(e.target.value).slice(0, 11))} />
+                    </Field>
+                    <Field id="oem" label="Email" required hint="We email them a link to finish signing up." error={showMissing && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim()) ? 'Enter their email address' : ''}>
+                      <input id="oem" className="ag-tf-input" type="email" inputMode="email" autoComplete="off" value={form.email} onChange={e => set('email', e.target.value)} />
+                    </Field>
+                    <FlowActions primary={<button type="button" className="ui-btn ui-btn--primary ag-flow-cta" disabled={linkBusy} onClick={sendLink}>{linkBusy ? 'Sending…' : 'Send sign-up link'}</button>} />
+                  </>
+                ) : (<>
                 <div className="ag-grid-2">
                   <Field id="fn" label="First name" required error={missing('firstName') ? 'Enter their first name' : ''}>
                     <input id="fn" className="ag-tf-input" autoComplete="off" value={form.firstName}
@@ -579,6 +654,7 @@ export default function EnrolPage() {
                   setShowMissing(false)
                   go(2)
                 }}>Continue</button>} />
+                </>)}
               </>
             )}
 

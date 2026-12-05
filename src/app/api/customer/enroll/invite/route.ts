@@ -39,9 +39,18 @@ export async function GET(req: NextRequest) {
 
   // Resolve the agent from an invite token (ref) first, else the agent id (aid).
   let agentDbId: string | null = null
+  // An agent's referral invite also carries the details the agent typed, to save the person retyping them. Only
+  // while unused: the token is the secret that was emailed to them.
+  let prefill: { firstName: string; lastName: string; phone: string; email: string } | null = null
+  let referredBy: string | null = null
   if (ref) {
-    const invite = await prisma.customerInvite.findUnique({ where: { token: ref }, select: { agentId: true } })
+    const invite = await prisma.customerInvite.findUnique({ where: { token: ref }, select: { agentId: true, usedAt: true, firstName: true, lastName: true, phone: true, email: true, referrerId: true } })
     agentDbId = invite?.agentId ?? null
+    if (invite && !invite.usedAt && invite.email) {
+      prefill = { firstName: invite.firstName ?? '', lastName: invite.lastName ?? '', phone: invite.phone ?? '', email: invite.email }
+      const referrer = invite.referrerId ? await prisma.customer.findUnique({ where: { id: invite.referrerId }, select: { firstName: true } }) : null
+      referredBy = referrer?.firstName ?? null
+    }
   }
   let agent = agentDbId
     ? await prisma.agent.findUnique({ where: { id: agentDbId }, select: { name: true, location: true, photoUrl: true, status: true } })
@@ -60,5 +69,7 @@ export async function GET(req: NextRequest) {
     firstName,
     area: agent.location,
     photo: await thumbnail(agent.photoUrl),
+    prefill,
+    referredBy,
   })
 }
