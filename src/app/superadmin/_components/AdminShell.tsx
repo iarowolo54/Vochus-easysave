@@ -64,6 +64,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
       { label: 'Treasury', screen: 'treasury', icon: 'treasury', href: '/superadmin/treasury' },
       { label: 'Bank transfers', screen: 'bank-transfers', icon: 'deposit', href: '/superadmin/bank-transfers', badge: 'bankTransfers' },
       { label: 'Transactions', screen: 'transactions', icon: 'history', href: '/superadmin/transactions' },
+      { label: 'Reports', screen: 'business-reports', icon: 'download', href: '/superadmin/business-reports' },
     ],
   },
   {

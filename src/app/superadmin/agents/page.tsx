@@ -291,7 +291,7 @@ export default function AgentsPage() {
         title="Agents"
         sub={loading && !agents.length ? 'Loading…' : failed && !agents.length ? 'Everyone who collects savings for Vochus.' : `${counts.all.toLocaleString('en-NG')} agent${counts.all === 1 ? '' : 's'}${counts.action ? ` · ${counts.action} need${counts.action === 1 ? 's' : ''} your attention` : ''}`}
         actions={<>
-          <Link href="/superadmin/reports?report=performance" className="btn btn-outline">
+          <Link href="/superadmin/business-reports?report=performance" className="btn btn-outline">
             <Icons.download size={18} aria-hidden="true" /> Agents report
           </Link>
           <button type="button" className="btn btn-green" onClick={openInvite}><Icons.add size={18} aria-hidden="true" /> Invite an agent</button>

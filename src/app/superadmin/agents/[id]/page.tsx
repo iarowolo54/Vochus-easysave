@@ -233,6 +233,9 @@ export default function AgentDetailPage() {
           <Link className="btn btn-outline btn-sm" href={`/superadmin/support?agent=${encodeURIComponent(agent.id)}`}>
             <Icons.chat size={16} aria-hidden="true" /> Message
           </Link>
+          <Link className="btn btn-outline btn-sm" href={`/superadmin/business-reports?report=agent&agent=${encodeURIComponent(agent.id)}`}>
+            <Icons.download size={16} aria-hidden="true" /> Report
+          </Link>
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(true)}>
             <Icons.enrol size={16} aria-hidden="true" /> Edit details
           </button>
