@@ -1,6 +1,6 @@
 // Pieces every report builder shares, so the same figure always comes from the same code.
 import { money } from '@/lib/money'
-import { METHOD_LABEL, type DepositMethod, type SaverKind } from './classify'
+import { METHOD_LABEL, METHOD_SHORT, type DepositMethod, type SaverKind } from './classify'
 import { naira, watDate, watTime } from './format'
 import { L, R, int, ngn, txt, type Block, type Cell } from './model'
 import { longDay } from './period'
@@ -95,10 +95,10 @@ export function everyDepositTable(rows: ReportRows, ds: DepositRow[], empty: str
   const list = [...ds].sort((a, b) => a.at.getTime() - b.at.getTime() || a.ref.localeCompare(b.ref))
   return {
     k: 'table', title: 'Every deposit', note: plural(list.length, 'row'),
-    columns: [L(withDate ? 'When' : 'Time', withDate ? 1.4 : 0.8), L('Reference', 1.3), L('Customer', 2.6), L('Plan', 1.4), L('Agent', 1.2), L('Method', 1.6), R('Amount', 1.2), R('Fee')],
+    columns: [L(withDate ? 'When' : 'Time', withDate ? 1.4 : 0.8), L('Reference', 1.3), L('Customer', 2.6), L('Plan', 1.4), L('Agent', 1.2), L('Method', 1.2), R('Amount', 1.2), R('Fee')],
     rows: list.map((d) => [
       txt(withDate ? `${watDate(d.at)} ${watTime(d.at)}` : watTime(d.at)), txt(d.ref), txt(d.customerName, d.customerCode), txt(d.planLabel),
-      txt(agents.get(d.agentId)?.code ?? '—'), txt(METHOD_LABEL[d.method]), ngn(d.amount), ngn(d.fee),
+      txt(agents.get(d.agentId)?.code ?? '—'), txt(METHOD_SHORT[d.method]), ngn(d.amount), ngn(d.fee),
     ]),
     empty, continues: true,
   }

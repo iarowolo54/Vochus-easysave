@@ -32,6 +32,9 @@ export const METHOD_LABEL: Record<DepositMethod, string> = {
   other: 'Other',
 }
 
+/** For one-line lists. */
+export const METHOD_SHORT: Record<DepositMethod, string> = { cash: 'Cash', transfer: 'Transfer', agentPaid: 'Agent paid', card: 'Card', other: 'Other' }
+
 export function saverKind(customerType: string | null): SaverKind {
   return customerType === 'online' ? 'online' : 'cash'
 }

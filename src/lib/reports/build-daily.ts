@@ -23,7 +23,6 @@ export function buildDaily(rows: ReportRows): ReportModel {
         { text: ` Cash savers brought ${split ? split.cash : 0}% of it.` },
       ]
 
-  const cashNew = newSavers.filter((s) => s.kind === 'cash').length
   return {
     kind: 'daily',
     title: 'Daily deposit report',
@@ -45,7 +44,7 @@ export function buildDaily(rows: ReportRows): ReportModel {
           methodsTable(rows.deposits),
           {
             k: 'table', title: 'Where it went',
-            note: `${plural(newSavers.length, 'new saver')} (${cashNew} cash, ${newSavers.length - cashNew} online) · ${naira(regFees)} registration fees received`,
+            note: `${plural(newSavers.length, 'new saver')} · ${naira(regFees)} registration fees`,
             columns: [L('Item', 3), R('Amount', 1.4)],
             rows: [
               [txt('Platform fees taken'), ngn(t.fees)],

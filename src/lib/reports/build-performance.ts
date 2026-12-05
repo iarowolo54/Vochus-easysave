@@ -116,7 +116,7 @@ export function buildAgent(rows: ReportRows, agentId: string): ReportModel {
         { text: `${first} collected ` }, nairaBold(t.total),
         { text: me && ranks.indexOf(me) === 0 ? ', the most of any agent,' : `, ${ordinal(ranks.indexOf(me!) + 1)} of ${ranks.length} agents,` },
         { text: ` and worked ${me?.daysWorked ?? 0} of ${workingDays(rows.range)} working days. ` },
-        { text: `${me?.behind ?? 0} of ${plural(me?.savers ?? 0, 'saver')}`, bold: true }, { text: ' are behind.' },
+        { text: 'Savers behind: ' }, { text: `${me?.behind ?? 0} of ${(me?.savers ?? 0).toLocaleString('en-US')}`, bold: true }, { text: '.' },
       ]
   return {
     kind: 'agent', title: 'Agent report', period: periodLabel(rows.range), scope: scopeLabel({ ...rows, scopeAgentId: agentId }),
@@ -157,7 +157,7 @@ export function buildPerformance(rows: ReportRows): ReportModel {
     },
     {
       k: 'table', title: 'Ranked by amount collected', note: periodLabel(rows.range),
-      columns: [R('#', 0.4), L('Agent', 2.6), L('', 1.2), R('Collected', 1.3), R('New savers'), R('Savers', 0.8), R('Behind', 0.8), R('Days worked'), R('Commission', 1.1)],
+      columns: [R('#', 0.4), L('Agent', 2.6), L('', 1.2), R('Collected', 1.3), R('New savers'), R('Savers', 0.8), R('Behind', 0.8), R('Days worked', 1.3), R('Commission', 1.2)],
       rows: ranks.map((r, i) => [int(i + 1), agentCell(rows, r.agentId), bar(max > 0 ? r.collected / max : 0), ngn(r.collected), int(r.newSavers), int(r.savers), int(r.behind, r.behind >= BEHIND_RED_AT ? 'red' : undefined), txt(`${r.daysWorked} / ${wd}`), ngn(r.commission)]),
       total: [txt(''), txt(plural(ranks.length, 'agent')), txt(''), ngn(total), int(sum(ranks, (r) => r.newSavers)), int(sum(ranks, (r) => r.savers)), int(sum(ranks, (r) => r.behind)), txt(''), ngn(money(sum(ranks, (r) => r.commission)))],
       empty: 'No agents', continues: true,

@@ -39,6 +39,7 @@
     "@types/bcryptjs": "^2.4.6",
     "@types/mailparser": "^3.9.0",
     "@types/node": "20.19.43",
+    "@types/pdfkit": "^0.17.7",
     "@types/react": "19.3.0",
     "@types/react-dom": "^19",
     "concurrently": "^9.2.1",

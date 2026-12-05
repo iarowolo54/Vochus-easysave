@@ -7,7 +7,7 @@ import { periodLabel } from './period'
 import { inRange, sum, type RedemptionRow, type ReportRows } from './rows'
 
 const DAY = 86_400_000
-const STATUS: Record<RedemptionRow['group'], string> = { paid: 'Paid', waiting: 'Waiting', rejected: 'Rejected or cancelled', other: 'Other' }
+const STATUS: Record<RedemptionRow['group'], string> = { paid: 'Paid', waiting: 'Waiting', rejected: 'Not paid', other: 'Other' }
 
 export function buildRedemption(rows: ReportRows): ReportModel {
   const { range } = rows
@@ -54,7 +54,7 @@ export function buildRedemption(rows: ReportRows): ReportModel {
     blocks: [
       {
         k: 'tiles',
-        hero: { label: 'Paid out', value: naira(paidTotal), note: `${plural(paid.length, 'redemption')} · ${avgDays.toFixed(1)} days from request to payout on average` },
+        hero: { label: 'Paid out', value: naira(paidTotal), note: `${plural(paid.length, 'redemption')} · ${avgDays.toFixed(1)} days to pay on average` },
         ...(split ? { split } : {}),
         tiles: [
           { label: 'Waiting', value: naira(tot(waiting, (x) => x.paid)), note: oldest ? `${plural(waiting.length, 'request')} · oldest from ${watDate(oldest.requestedAt)}` : 'None' },
@@ -91,7 +91,7 @@ export function buildRedemption(rows: ReportRows): ReportModel {
       },
       {
         k: 'table', title: 'Every redemption', note: plural(listed.length, 'row'),
-        columns: [L('Asked', 0.8), L('Reference', 1.2), L('Customer', 2.4), L('Type', 0.9), R('Gross', 1.1), R('Fee', 0.9), R('Paid', 1.1), L('Method', 1.1), L('Status', 1.3), L('Approved by', 1.3)],
+        columns: [L('Asked', 0.9), L('Reference', 1.2), L('Customer', 2.2), L('Type', 1), R('Gross', 1.1), R('Fee', 0.9), R('Paid', 1.1), L('Method', 1.1), L('Status', 1), L('Approved by', 1.4)],
         rows: listed.map((x) => [
           txt(watDate(x.requestedAt)), txt(x.ref), txt(x.customerName, x.customerCode), txt(x.type === 'early' ? 'Early' : 'Matured'),
           ngn(x.gross), ngn(x.fee), ngn(x.paid), txt(x.method === 'cash' ? 'Cash' : 'Transfer'), txt(STATUS[x.group]), txt(x.approvedBy),

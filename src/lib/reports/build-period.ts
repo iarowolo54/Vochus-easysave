@@ -37,7 +37,7 @@ function dailyBars(rows: ReportRows): Block {
     legend: [
       ...(peakAt >= 0 ? [`Darkest bar: busiest day, ${periodLabel(rangeOf(keys[peakAt], keys[peakAt]))} (${naira(max)})`] : []),
       'Pale bars: Sundays',
-      `Dashed line: daily average ${naira(keys.length ? total / keys.length : 0)}`,
+      `Dashed line: daily average ${naira(Math.round(keys.length ? total / keys.length : 0))}`,
     ],
   }
 }
@@ -66,8 +66,8 @@ export function buildPeriod(rows: ReportRows): ReportModel {
   const flowRows = [
     line('Deposits', t.cash, t.online, false),
     line('Platform fees', feeOf('cash'), feeOf('online'), true),
-    line('Registration fees from savings', regFrom('cash'), regFrom('online'), true),
-    line('Redemptions (balances paid out)', grossOf('cash'), grossOf('online'), true),
+    line('Registration fees taken', regFrom('cash'), regFrom('online'), true),
+    line('Redemptions paid out', grossOf('cash'), grossOf('online'), true),
   ]
   const netCash = money(t.cash - feeOf('cash') - regFrom('cash') - grossOf('cash'))
   const netOnline = money(t.online - feeOf('online') - regFrom('online') - grossOf('online'))
@@ -115,7 +115,7 @@ export function buildPeriod(rows: ReportRows): ReportModel {
         k: 'cols', ratio: [1.25, 1], blocks: [
           {
             k: 'table', title: 'Money in and out', columns: [L('', 2.6), R('Cash', 1.3), R('Online', 1.3), R('Total', 1.4)],
-            rows: flowRows, total: [txt('Net from deposits and redemptions'), ngn(netCash), ngn(netOnline), ngn(money(netCash + netOnline))], empty: 'No money moved',
+            rows: flowRows, total: [txt('Net in minus out'), ngn(netCash), ngn(netOnline), ngn(money(netCash + netOnline))], empty: 'No money moved',
           },
           {
             k: 'table', title: 'Savers and plans', columns: [L('', 2.4), R('This period'), R('Previous')],
