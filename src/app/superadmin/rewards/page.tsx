@@ -7,6 +7,7 @@ import {
   ConfirmModal, Empty, Field, LoadError, Modal, PageHeader, Pager, RowMenu, Segmented, TableSkeleton, naira, shortDate, useToast,
 } from '../_components/admin-ui'
 import MonthlyAward from './MonthlyAward'
+import ReferralBonus from './ReferralBonus'
 
 interface RewardPromo {
   id: string; name: string; startDate: string; endDate: string
@@ -57,7 +58,7 @@ export default function RewardsPage() {
   const [failed, setFailed] = useState(false)
   const [histPage, setHistPage] = useState(1)
   const [toastNode, toast] = useToast()
-  const [tab, setTab] = useState<'customer' | 'monthly'>('customer')
+  const [tab, setTab] = useState<'customer' | 'monthly' | 'referral'>('customer')
 
   // Create / edit: form, then a review step
   const [showForm, setShowForm] = useState(false)
@@ -180,12 +181,12 @@ export default function RewardsPage() {
         actions={tab === 'customer' ? <button type="button" className="btn btn-green" onClick={openNew}><Icons.add size={18} aria-hidden="true" /> New promo</button> : undefined}
       />
       <div className="ma-tabs">
-        <Segmented<'customer' | 'monthly'> label="Reward type" value={tab} onChange={setTab} options={[
-          { value: 'customer', label: 'Per customer' }, { value: 'monthly', label: 'Monthly bonus' },
+        <Segmented<'customer' | 'monthly' | 'referral'> label="Reward type" value={tab} onChange={setTab} options={[
+          { value: 'customer', label: 'Per customer' }, { value: 'monthly', label: 'Monthly bonus' }, { value: 'referral', label: 'Referral bonus' },
         ]} />
       </div>
 
-      {tab === 'monthly' ? <MonthlyAward /> : failed && !loaded ? (
+      {tab === 'monthly' ? <MonthlyAward /> : tab === 'referral' ? <ReferralBonus /> : failed && !loaded ? (
         <section className="card"><LoadError what="rewards" onRetry={load} /></section>
       ) : (
         <>

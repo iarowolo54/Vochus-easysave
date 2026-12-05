@@ -50,7 +50,7 @@ export async function getReferralSettings(client: Pick<PrismaClient, 'platformSe
   return fromStored(row?.value ?? null)
 }
 
-export async function saveReferralSettings(client: PrismaClient, next: ReferralSettings, before: ReferralSettings, actor: { id: string; name: string }): Promise<ReferralSettings> {
+export async function saveReferralSettings(client: PrismaClient, next: ReferralSettings, before: ReferralSettings, actor: { id?: string; name: string }): Promise<ReferralSettings> {
   const value = JSON.stringify(next)
   await client.platformSetting.upsert({ where: { key: REFERRAL_SETTINGS_KEY }, create: { key: REFERRAL_SETTINGS_KEY, value }, update: { value } })
   logAudit({
