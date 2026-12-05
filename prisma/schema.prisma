@@ -111,6 +111,8 @@ model Customer {
   referredBy          String?
   referrer            Customer?              @relation("Referrals", fields: [referredBy], references: [id])
   referrals           Customer[]             @relation("Referrals")
+  /// The code this customer gives friends; set the first time it's shown (src/lib/referral-code.ts).
+  referralCode        String?                @unique
   kind                String                 @default("Savings")
   firstName           String
   lastName            String
@@ -161,8 +163,66 @@ model Customer {
   firstSavedAgentId   String?
   /// Registration fee still owed when it is paid from savings (src/lib/registration-fee.ts); taken from the next savings until zero.
   registrationFeeOwed Float                  @default(0)
+  bonusesEarned       ReferralBonus[]        @relation("BonusesEarned")
+  bonusFor            ReferralBonus?         @relation("BonusFor")
+  walletEntries       CustomerWalletEntry[]
+  bonusWithdrawals    BonusWithdrawal[]
 
   @@index([firstSavedAgentId, firstSavedAt])
+}
+
+/// One per referred customer: what their referrer was paid after their first saving (src/lib/referral-bonus.ts).
+model ReferralBonus {
+  id           String   @id @default(cuid())
+  referrerId   String
+  referrer     Customer @relation("BonusesEarned", fields: [referrerId], references: [id])
+  referredId   String   @unique
+  referred     Customer @relation("BonusFor", fields: [referredId], references: [id])
+  amount       Float
+  /// The referrer's Customer.type when paid: online | offline.
+  referrerType String
+  createdAt    DateTime @default(now())
+
+  @@index([referrerId])
+}
+
+/// Every movement of a customer's referral bonus balance (Customer.walletBalance). amount is always positive.
+model CustomerWalletEntry {
+  id           String   @id @default(cuid())
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id])
+  /// referral_bonus | to_savings | bank_withdrawal | withdrawal_returned | cash_payout
+  type         String
+  amount       Float
+  balanceAfter Float
+  ref          String   @unique
+  planId       String?
+  agentId      String?
+  withdrawalId String?
+  createdAt    DateTime @default(now())
+
+  @@index([customerId, createdAt])
+}
+
+/// An online customer's request to have their referral bonus sent to a bank account; staff pay it by hand.
+model BonusWithdrawal {
+  id            String    @id @default(cuid())
+  ref           String    @unique
+  customerId    String
+  customer      Customer  @relation(fields: [customerId], references: [id])
+  amount        Float
+  bankCode      String
+  bankName      String
+  accountNumber String
+  accountName   String
+  /// Pending | Paid | Rejected
+  status        String    @default("Pending")
+  adminNote     String?
+  requestedAt   DateTime  @default(now())
+  decidedAt     DateTime?
+  decidedBy     String?
+
+  @@index([status])
 }
 
 /// An agent's request to turn one of their online customers into an agent (src/lib/agent-upgrade.ts).
@@ -256,6 +316,8 @@ model CustomerRequest {
   decidedBy       String?
   decidedById     String?
   customerCode    String?   @unique
+  /// The customer whose referral code the agent entered (same agent; re-checked at approval).
+  referrerId      String?
   submittedAt     DateTime  @default(now())
   createdAt       DateTime  @default(now())
 
@@ -553,6 +615,12 @@ model CustomerInvite {
   plan       String?
   usedAt     DateTime?
   customerId String?
+  /// Set when an agent invited an online saver with a referral code: the details pre-fill the sign-up.
+  firstName  String?
+  lastName   String?
+  phone      String?
+  email      String?
+  referrerId String?
   createdAt  DateTime  @default(now())
 }
 
