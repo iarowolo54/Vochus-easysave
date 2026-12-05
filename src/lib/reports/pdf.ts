@@ -151,14 +151,22 @@ class Writer {
     const d = this.doc
     const y = this.y
     d.roundedRect(x, y, w, h, 7).lineWidth(0.75).strokeColor(C.rule).stroke()
+    // Label, figure and note as one block, centred in the tile: tiles share the hero's height, which grows
+    // with the cash/online bar, so a top-pinned block would leave an empty band at the bottom.
+    const size = h >= 80 ? 17 : 14.5
+    const lh = (s: number) => s * 1.21
+    const block = lh(8) + 5 + lh(size) + 4 + lh(7.5)
+    let ty = y + (h - block) / 2
     let lx = x + 12
     if (t.dot) {
-      d.roundedRect(lx, y + 11.5, 6, 6, 1.5).fill(t.dot === 'cash' ? C.green : C.navy)
-      lx += 10
+      d.circle(lx + 3, ty + lh(8) / 2, 3).fill(t.dot === 'cash' ? C.green : C.navy)
+      lx += 11
     }
-    this.text(t.label, lx, y + 10, w - 24, { font: 'S', size: 8, color: C.muted })
-    this.text(t.value, x + 12, y + 24, w - 24, { font: 'B', size: 14.5 })
-    this.text(t.note, x + 12, y + 44, w - 24, { size: 7.5, color: C.muted })
+    this.text(t.label, lx, ty, x + w - 12 - lx, { font: 'S', size: 8, color: C.muted })
+    ty += lh(8) + 5
+    this.text(t.value, x + 12, ty, w - 24, { font: 'B', size })
+    ty += lh(size) + 4
+    this.text(t.note, x + 12, ty, w - 24, { size: 7.5, color: C.muted })
   }
 
   sectionHead(title: string, note: string | undefined, x: number, w: number) {
