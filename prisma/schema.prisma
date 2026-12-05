@@ -319,6 +319,8 @@ model Transaction {
   createdAt     DateTime     @default(now())
   /// Set when an agent paid this into an ONLINE customer's plan from the agent wallet (offline deposits are the agent's by nature).
   paidByAgentId String?
+
+  @@index([createdAt])
 }
 
 model Loan {
@@ -523,6 +525,9 @@ model EarlyRedemption {
   feeRule               String      @default("v1")
   /// The agent's part of `penalty` under feeRule v2, stored at request time.
   feeAgent              Float       @default(0)
+
+  @@index([requestedAt])
+  @@index([decidedAt])
 }
 
 model MemberCard {
@@ -1168,4 +1173,27 @@ model AgentPhotoRequest {
 
   @@index([agentId, askedAt])
   @@index([status])
+}
+
+/// Funds held in savings plans at the end of one WAT day, saved by the nightly job (src/lib/reports/funds.ts).
+/// Reports use it for past dates; days before the first snapshot are rebuilt from transactions instead.
+model FundsSnapshot {
+  day         String   @id // 'YYYY-MM-DD', Africa/Lagos
+  cashTotal   Float
+  onlineTotal Float
+  total       Float
+  planCount   Int
+  createdAt   DateTime @default(now())
+}
+
+/// The same snapshot split by agent, for the single-agent report.
+model FundsSnapshotAgent {
+  id      String @id @default(cuid())
+  day     String
+  agentId String
+  cash    Float
+  online  Float
+
+  @@unique([day, agentId])
+  @@index([agentId])
 }
