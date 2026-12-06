@@ -16,6 +16,7 @@ import { alertEmailFor } from '@/lib/email-alerts'
 import { HAND_CREDIT_NOTE, handReceiptSms, wantsHandReceiptSms } from '@/lib/hand-receipt'
 import { sendSMS } from '@/lib/kudisms'
 import { settleAjoTransfer } from '@/lib/ajo-settle'
+import { creditReferralBonus } from '@/lib/referral-bonus'
 
 export type SettleResult =
   | { kind: 'credited'; amount: number; planId: string; notBought: number }
@@ -174,6 +175,8 @@ export async function settleIntentPayment(client: PrismaClient, input: Input): P
   if (priorSavings === 0 || customer.registrationFeeOwed > 0) creditRegistrationReward(customer).catch(() => {})
   // Monthly award: the customer's own payment; write-once, so only the first one counts for their agent.
   onFirstSaving(customer)
+  // Referral bonus: the first saving of a referred customer pays whoever referred them (idempotent; nightly catch-up).
+  creditReferralBonus(client, customer.id).catch(() => {})
   // Best effort: the money is already credited, so a failed email or SMS must never change the result.
   const sms = wantsHandReceiptSms({ via, planSource: plan.source }) && customer.phone ? customer.phone : null
   client.savingsPlan.findUnique({ where: { id: plan.id }, select: { balance: true, goal: true } })

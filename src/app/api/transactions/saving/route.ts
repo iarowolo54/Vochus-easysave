@@ -21,6 +21,7 @@ import { getFlexibleSettings, isFlexible } from '@/lib/flexible-savings'
 import { photoBlockedResponse, photoSaveBlock } from '@/lib/photo-deadline'
 import { isCashPeriodPlan, lagosKey, periodFor, periodPaymentError } from '@/lib/cash-periods'
 import { loadCashPeriods } from '@/lib/cash-periods-db'
+import { creditReferralBonus } from '@/lib/referral-bonus'
 
 class AlreadySavedError extends Error {}
 /** A cash week or month that can't take this payment: already paid in full, or less left than the amount. */
@@ -166,6 +167,8 @@ export async function POST(req: NextRequest) {
   }
   // Monthly award: the customer's first own saving counts for their agent (write-once, so later savings change nothing).
   if (!agentPaid) onFirstSaving(customer)
+  // Referral bonus: the first saving of a referred customer pays whoever referred them (idempotent; nightly catch-up).
+  creditReferralBonus(prisma, customer.id).catch(() => {})
 
   return NextResponse.json({ transaction: txn })
 }

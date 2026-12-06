@@ -8,6 +8,7 @@ import { sendWeeklySummaries } from '@/lib/weekly-summary-run'
 import { isSummaryDay } from '@/lib/summary-day'
 import { getFundingMode } from '@/lib/funding-mode'
 import { runNotificationSweep } from '@/lib/notification-sweep'
+import { payMissedReferralBonuses } from '@/lib/referral-bonus'
 import { reconcileAwards } from '@/lib/agent-award'
 import { settleMonthEnd } from '@/lib/agent-award-winner'
 import { writeSnapshot, checkDrift } from '@/lib/reports/funds'
@@ -99,6 +100,17 @@ export async function GET(req: Request) {
     console.error('[cron/daily] agent of the month failed', err instanceof Error ? err.message : 'unknown')
   }
 
+  // Pass 5a: referral bonuses a live path missed (it runs after every saving; this only catches failures).
+  let referralBonusesCaughtUp = 0
+  try {
+    referralBonusesCaughtUp = await payMissedReferralBonuses(prisma, now)
+    if (referralBonusesCaughtUp > 0) {
+      await logAudit({ action: 'referral_bonuses_caught_up', entity: 'ReferralBonus', details: `The nightly run paid ${referralBonusesCaughtUp} referral bonus${referralBonusesCaughtUp === 1 ? '' : 'es'} a live saving path had missed`, actorType: 'system', actorName: 'System' })
+    }
+  } catch (err) {
+    console.error('[cron/daily] referral bonus catch-up failed', err instanceof Error ? err.message : 'unknown')
+  }
+
   // Pass 5b: funds held at the end of yesterday, for the business reports; then check an older day's rebuild still
   // matches what was saved, so drift in the rebuild shows up in the audit log instead of in a report.
   let fundsSnapshot: string | null = null
@@ -124,5 +136,5 @@ export async function GET(req: Request) {
     console.error('[cron/daily] notification sweep failed', err instanceof Error ? err.message : 'unknown')
   }
 
-  return NextResponse.json({ accrued, failed, charged, skipped, debitFailed, pending, settled, emailed, smsed, summarySkipped, summaryFailed, notesBackfilled, notesScheduled, awardsPaid, winner, fundsSnapshot })
+  return NextResponse.json({ accrued, failed, charged, skipped, debitFailed, pending, settled, emailed, smsed, summarySkipped, summaryFailed, notesBackfilled, notesScheduled, awardsPaid, winner, fundsSnapshot, referralBonusesCaughtUp })
 }

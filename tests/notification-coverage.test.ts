@@ -30,6 +30,8 @@ const WRITES: { what: string; re: RegExp }[] = [
   { what: 'monthly award', re: /\bagentMonthlyAward\.(create|upsert)\(/ },
   { what: 'agent of the month', re: /\bmonthlyWinner\.(create|upsert)\(/ },
   { what: 'collection request (helper)', re: /(?<!function )\bcreateRedemptionWithUniqueCode\(/ },
+  { what: 'referral bonus', re: /\breferralBonus\.(create|upsert)\(/ },
+  { what: 'bonus withdrawal', re: /\bbonusWithdrawal\.(create|update|updateMany|upsert)\(/ },
 ]
 
 function files(dir: string): string[] {

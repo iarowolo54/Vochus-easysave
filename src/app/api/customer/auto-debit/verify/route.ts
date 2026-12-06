@@ -12,6 +12,7 @@ import { ensureEnrolmentMandate, isEnrolmentRef } from '@/lib/auto-debit-enrol'
 import { notifications, notify } from '@/lib/notifications'
 import { depositFeeOps } from '@/lib/commission-ledger'
 import { takeRegistrationFee } from '@/lib/registration-fee'
+import { creditReferralBonus } from '@/lib/referral-bonus'
 
 class RouteError extends Error {
   constructor(public code: 'ALREADY_PROCESSED' | 'NOT_SELF') {
@@ -155,6 +156,8 @@ export async function POST(req: NextRequest) {
     throw e
   }
 
+  // Referral bonus: the first saving of a referred customer pays whoever referred them (idempotent; nightly catch-up).
+  creditReferralBonus(prisma, customer.id).catch(() => {})
   if (!reusable) {
     logAudit({
       action: 'auto_debit_enroll_saved_instead',

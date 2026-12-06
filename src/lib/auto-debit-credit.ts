@@ -6,6 +6,7 @@ import { PlanClosedError, creditPlanBalance } from '@/lib/plan-credit'
 import { notifications, notify } from '@/lib/notifications'
 import { depositFeeOps } from '@/lib/commission-ledger'
 import { takeRegistrationFee } from '@/lib/registration-fee'
+import { creditReferralBonus } from '@/lib/referral-bonus'
 
 export type AutoDebitCreditResult = 'credited' | 'already' | 'not_found' | 'review'
 
@@ -90,6 +91,8 @@ export async function creditAutoDebitAttempt(
     throw e
   }
 
+  // Referral bonus: the first saving of a referred customer pays whoever referred them (idempotent; nightly catch-up).
+  creditReferralBonus(client, customer.id).catch(() => {})
   // Best-effort: the credit is already committed, so a logging failure must never throw.
   try {
     await logAudit({

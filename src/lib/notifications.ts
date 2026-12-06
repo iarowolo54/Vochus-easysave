@@ -33,6 +33,7 @@ export type NotificationKind =
   | 'monthly_award_paid' | 'agent_of_the_month'
   | 'withdrawal_requested' | 'transfer_in_review' | 'transfer_not_received' | 'auto_debit_failed'
   | 'document_approved' | 'document_rejected' | 'registration_fee_paid' | 'registration_fee_paid_agent'
+  | 'referral_bonus_earned' | 'bonus_moved' | 'bonus_withdrawal_paid' | 'bonus_withdrawal_rejected' | 'bonus_paid_out' | 'bonus_paid_out_agent'
 
 export interface NotificationEvent {
   recipient: Recipient
@@ -295,6 +296,39 @@ export const notifications = {
     }, {
       recipient: agent(f.agentId), kind: 'registration_fee_paid_agent', title: `${name(f.customerName)}’s registration fee is fully paid`,
       href: '/dashboard/customers', dedupeKey: `reg-fee-paid-agent:${f.customerId}`,
+    }]
+  },
+
+  /** The referrer's bonus, after the customer they referred made their first saving. */
+  referralBonusEarned(f: { bonusId: string; referrerId: string; referredFirstName: string; amount: number }): NotificationEvent[] {
+    return [{
+      recipient: customer(f.referrerId), kind: 'referral_bonus_earned', title: `Your referral bonus of ${naira(f.amount)} is in`,
+      body: `${name(f.referredFirstName)} made their first saving.`, href: '/customer/referral', dedupeKey: `referral-bonus:${f.bonusId}`,
+    }]
+  },
+
+  bonusMoved(f: { ref: string; customerId: string; amount: number; planGoal: string }): NotificationEvent[] {
+    return [{ recipient: customer(f.customerId), kind: 'bonus_moved', title: `${naira(f.amount)} of your referral bonus went into ${f.planGoal}`, href: '/customer/referral', dedupeKey: `bonus-moved:${f.ref}` }]
+  },
+
+  bonusWithdrawalPaid(f: { id: string; customerId: string; amount: number }): NotificationEvent[] {
+    return [{ recipient: customer(f.customerId), kind: 'bonus_withdrawal_paid', title: `Your referral bonus of ${naira(f.amount)} was sent to your bank`, href: '/customer/referral', dedupeKey: `bonus-withdrawal-paid:${f.id}` }]
+  },
+
+  bonusWithdrawalRejected(f: { id: string; customerId: string; amount: number; reason: string | null }): NotificationEvent[] {
+    return [{
+      recipient: customer(f.customerId), kind: 'bonus_withdrawal_rejected', title: `Your referral bonus withdrawal of ${naira(f.amount)} wasn’t paid`,
+      body: `${f.reason ? `${f.reason} ` : ''}The money is back in your referral bonus.`, href: '/customer/referral', dedupeKey: `bonus-withdrawal-rejected:${f.id}`,
+    }]
+  },
+
+  /** A cash customer took their referral bonus in cash from their agent; the agent's wallet got it back. */
+  bonusPaidOut(f: { ref: string; customerId: string; agentId: string; customerName: string; amount: number }): NotificationEvent[] {
+    return [{
+      recipient: customer(f.customerId), kind: 'bonus_paid_out', title: `You collected ${naira(f.amount)} of your referral bonus`, href: '/customer/referral', dedupeKey: `bonus-paid-out:${f.ref}`,
+    }, {
+      recipient: agent(f.agentId), kind: 'bonus_paid_out_agent', title: `You paid ${name(f.customerName)} ${naira(f.amount)} referral bonus`,
+      body: 'The same amount was added to your wallet.', href: '/dashboard/customers', dedupeKey: `bonus-paid-out-agent:${f.ref}`,
     }]
   },
 

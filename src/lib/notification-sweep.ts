@@ -45,6 +45,10 @@ export interface SweepRows {
   approvedDocs?: { id: string; agentId: string; docType: string; uploadedAt: Date; approvedAt: Date; allApproved: boolean }[]
   /** The registration_savings part that cleared a customer's fee. */
   feesPaidOff?: { customer: Cust; createdAt: Date }[]
+  /** Referral bonuses paid, and every later movement of a customer's referral bonus balance. */
+  referralBonuses?: { id: string; referrerId: string; amount: number; createdAt: Date; referredFirstName: string }[]
+  bonusEntries?: { ref: string; type: string; customerId: string; agentId: string | null; amount: number; createdAt: Date; planGoal: string | null; customerName: string }[]
+  bonusWithdrawals?: { id: string; customerId: string; amount: number; status: string; adminNote: string | null; decidedAt: Date | null }[]
 }
 
 const nameOf = (c: Cust) => `${c.firstName} ${c.lastName}`
@@ -156,6 +160,20 @@ export function backfillEvents(rows: SweepRows, opts: { since: Date; agentCodes?
     if (inWindow(f.createdAt)) out.push(...at(N.registrationFeePaid({ customerId: f.customer.id, agentId: f.customer.agentId, customerName: nameOf(f.customer) }), f.createdAt))
   }
 
+  for (const b of rows.referralBonuses ?? []) {
+    if (inWindow(b.createdAt)) out.push(...at(N.referralBonusEarned({ bonusId: b.id, referrerId: b.referrerId, referredFirstName: b.referredFirstName, amount: b.amount }), b.createdAt))
+  }
+  for (const e of rows.bonusEntries ?? []) {
+    if (!inWindow(e.createdAt)) continue
+    if (e.type === 'to_savings' && e.planGoal) out.push(...at(N.bonusMoved({ ref: e.ref, customerId: e.customerId, amount: e.amount, planGoal: e.planGoal }), e.createdAt))
+    if (e.type === 'cash_payout' && e.agentId) out.push(...at(N.bonusPaidOut({ ref: e.ref, customerId: e.customerId, agentId: e.agentId, customerName: e.customerName, amount: e.amount }), e.createdAt))
+  }
+  for (const w of rows.bonusWithdrawals ?? []) {
+    if (!inWindow(w.decidedAt)) continue
+    if (w.status === 'Paid') out.push(...at(N.bonusWithdrawalPaid({ id: w.id, customerId: w.customerId, amount: w.amount }), w.decidedAt))
+    if (w.status === 'Rejected') out.push(...at(N.bonusWithdrawalRejected({ id: w.id, customerId: w.customerId, amount: w.amount, reason: w.adminNote }), w.decidedAt))
+  }
+
   for (const a of rows.monthlyAwards ?? []) {
     if (inWindow(a.createdAt)) out.push(...at(N.monthlyAwardPaid({ awardId: a.id, agentId: a.agentId, amount: a.amount, count: a.customersCounted, period: a.period }), a.createdAt))
   }
@@ -247,6 +265,29 @@ async function gapRows(client: PrismaClient, since: Date): Promise<Partial<Sweep
     }),
     approvedDocs: docs.flatMap(d => (d.docApprovedAt ? [{ id: d.id, agentId: d.agentId, docType: d.docType, uploadedAt: d.uploadedAt, approvedAt: d.docApprovedAt, allApproved: !notApproved.has(d.agentId) }] : [])),
     feesPaidOff: feeParts.flatMap(f => { const c = f.customerId ? custBy.get(f.customerId) : undefined; return c ? [{ customer: c, createdAt: f.createdAt }] : [] }),
+    ...(await referralRows(client, since)),
+  }
+}
+
+async function referralRows(client: PrismaClient, since: Date): Promise<Pick<SweepRows, 'referralBonuses' | 'bonusEntries' | 'bonusWithdrawals'>> {
+  const [bonuses, entries, withdrawals] = await Promise.all([
+    client.referralBonus.findMany({ where: { createdAt: { gte: since } }, select: { id: true, referrerId: true, amount: true, createdAt: true, referred: { select: { firstName: true } } } }),
+    client.customerWalletEntry.findMany({
+      where: { type: { in: ['to_savings', 'cash_payout'] }, createdAt: { gte: since } },
+      select: { ref: true, type: true, customerId: true, agentId: true, amount: true, createdAt: true, planId: true, customer: { select: { firstName: true, lastName: true } } },
+    }),
+    client.bonusWithdrawal.findMany({ where: { decidedAt: { gte: since } }, select: { id: true, customerId: true, amount: true, status: true, adminNote: true, decidedAt: true } }),
+  ])
+  const planIds = [...new Set(entries.flatMap(e => (e.planId ? [e.planId] : [])))]
+  const plans = planIds.length ? await client.savingsPlan.findMany({ where: { id: { in: planIds } }, select: { id: true, goal: true } }) : []
+  const goalOf = new Map(plans.map(p => [p.id, p.goal]))
+  return {
+    referralBonuses: bonuses.map(b => ({ id: b.id, referrerId: b.referrerId, amount: b.amount, createdAt: b.createdAt, referredFirstName: b.referred.firstName })),
+    bonusEntries: entries.map(e => ({
+      ref: e.ref, type: e.type, customerId: e.customerId, agentId: e.agentId, amount: e.amount, createdAt: e.createdAt,
+      planGoal: e.planId ? goalOf.get(e.planId) ?? null : null, customerName: `${e.customer.firstName} ${e.customer.lastName}`,
+    })),
+    bonusWithdrawals: withdrawals,
   }
 }
 
