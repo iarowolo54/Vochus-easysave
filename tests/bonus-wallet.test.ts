@@ -25,3 +25,10 @@ test('a payout code is tied to the exact amount', () => {
   assert.equal(payoutPurpose('c1', 300), 'bonus_payout:c1:30000')
   assert.notEqual(payoutPurpose('c1', 300), payoutPurpose('c1', 3000))
 })
+
+import { movablePlanWhere } from '../src/lib/bonus-wallet'
+
+test('the bonus only goes into the customer’s own open, unmatured, non-Ajo plans', () => {
+  const now = new Date('2026-12-06T10:00:00Z')
+  assert.deepEqual(movablePlanWhere('c1', now), { customerId: 'c1', status: 'Active', maturityDate: { gt: now }, cadence: { not: 'ajo' } })
+})

@@ -16,6 +16,7 @@ import { displayName, formatDate, formatNaira, formatTime } from '@/lib/format'
 import { isFlexible } from '@/lib/flexible-savings'
 import { isOpenForSaving } from '@/lib/plan-credit'
 import { PLAN_LENGTHS } from '@/lib/plan-length-filter'
+import CustomerReferral from '@/components/agent/CustomerReferral'
 
 interface Plan {
   id: string; goal: string; status: string; balance: number; dailyAmount: number
@@ -660,6 +661,8 @@ function CustomerDetail({ c, txns, txnsLoading, expandedPlan, setExpandedPlan, g
           </Link>
         </div>
       )}
+
+      <CustomerReferral customerId={c.id} name={c.firstName} />
 
       <h3 className="ag-profile-section">Details</h3>
       <dl className="ag-set-rows ag-profile-details">

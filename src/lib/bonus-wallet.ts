@@ -25,6 +25,11 @@ export function bonusDebitAllowed(balance: number, amount: number): string | nul
   return null
 }
 
+/** Plans the bonus may go into: the customer's own, open, not yet matured, and not Ajo (Ajo has its own rules). */
+export function movablePlanWhere(customerId: string, now: Date) {
+  return { customerId, status: 'Active', maturityDate: { gt: now }, cadence: { not: 'ajo' } }
+}
+
 class Short extends Error {}
 const SHORT = (balance: number) => ({ ok: false as const, status: 409, error: `You have ${naira(money(balance))} in your referral bonus.` })
 
@@ -40,12 +45,13 @@ type Actor = { type: 'customer' | 'agent'; id: string; name: string }
 
 export async function moveBonusToSavings(client: PrismaClient, input: { customerId: string; planId: string; amount: number; by: Actor }): Promise<BonusResult<{ balance: number }>> {
   const amount = money(Number(input.amount))
-  const c = await client.customer.findUnique({ where: { id: input.customerId }, select: { id: true, agentId: true, walletBalance: true, firstName: true, lastName: true } })
+  const c = await client.customer.findUnique({ where: { id: input.customerId }, select: { id: true, agentId: true, status: true, walletBalance: true, firstName: true, lastName: true } })
   if (!c) return { ok: false, status: 404, error: 'Customer not found.' }
+  if (c.status !== 'Active') return { ok: false, status: 403, error: 'This account isn’t active, so the bonus can’t be moved now.' }
   const bad = bonusDebitAllowed(c.walletBalance, amount)
   if (bad) return { ok: false, status: 400, error: bad }
-  const plan = await client.savingsPlan.findFirst({ where: { id: input.planId, customerId: c.id }, select: { id: true, goal: true } })
-  if (!plan) return { ok: false, status: 404, error: 'Plan not found.' }
+  const plan = await client.savingsPlan.findFirst({ where: { id: input.planId, ...movablePlanWhere(c.id, new Date()) }, select: { id: true, goal: true } })
+  if (!plan) return { ok: false, status: 404, error: 'Choose one of your open savings plans.' }
   if (await hasOpenRedemption(client, plan.id)) return { ok: false, status: 409, error: 'This plan has a redemption waiting, so the bonus can’t go into it yet. Choose another plan.' }
 
   try {
@@ -150,8 +156,9 @@ export async function payOutCashBonus(
   client: PrismaClient, input: { customerId: string; agent: { id: string; name: string }; amount: number; resetId: string; code: string },
 ): Promise<BonusResult<{ balance: number }>> {
   const amount = money(Number(input.amount))
-  const c = await client.customer.findFirst({ where: { id: input.customerId, agentId: input.agent.id }, select: { id: true, type: true, walletBalance: true, firstName: true, lastName: true } })
+  const c = await client.customer.findFirst({ where: { id: input.customerId, agentId: input.agent.id }, select: { id: true, type: true, status: true, walletBalance: true, firstName: true, lastName: true } })
   if (!c) return { ok: false, status: 404, error: 'Customer not found.' }
+  if (c.status !== 'Active') return { ok: false, status: 403, error: 'This customer’s account isn’t active, so the bonus can’t be paid out now.' }
   if (c.type !== 'offline') return { ok: false, status: 403, error: 'Online customers withdraw their bonus themselves.' }
   const bad = bonusDebitAllowed(c.walletBalance, amount)
   if (bad) return { ok: false, status: 400, error: bad.replace('You have', 'They have').replace('your referral', 'their referral') }

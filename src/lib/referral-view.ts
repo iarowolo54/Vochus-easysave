@@ -5,6 +5,7 @@ import { money } from '@/lib/money'
 import { ensureReferralCode } from '@/lib/referral-code'
 import { getReferralSettings } from '@/lib/referral-settings'
 import { shortName } from '@/lib/referral'
+import { movablePlanWhere } from '@/lib/bonus-wallet'
 
 export async function referralView(client: PrismaClient, customerId: string) {
   const c = await client.customer.findUnique({
@@ -20,7 +21,7 @@ export async function referralView(client: PrismaClient, customerId: string) {
     client.customer.count({ where: { referredBy: c.id } }),
     client.customerWalletEntry.findMany({ where: { customerId: c.id }, orderBy: { createdAt: 'desc' }, take: 30, select: { ref: true, type: true, amount: true, createdAt: true } }),
     client.bonusWithdrawal.findMany({ where: { customerId: c.id, status: 'Pending' }, orderBy: { requestedAt: 'desc' }, select: { ref: true, amount: true, requestedAt: true, bankName: true, accountNumber: true } }),
-    client.savingsPlan.findMany({ where: { customerId: c.id, status: 'Active', maturityDate: { gt: now }, cadence: { not: 'ajo' } }, orderBy: { startDate: 'desc' }, select: { id: true, goal: true } }),
+    client.savingsPlan.findMany({ where: movablePlanWhere(c.id, now), orderBy: { startDate: 'desc' }, select: { id: true, goal: true } }),
     client.bonusWithdrawal.findFirst({ where: { customerId: c.id }, orderBy: { requestedAt: 'desc' }, select: { bankCode: true, accountNumber: true, accountName: true } }),
   ])
   const bank = lastW ? bankByCode(lastW.bankCode) : null
