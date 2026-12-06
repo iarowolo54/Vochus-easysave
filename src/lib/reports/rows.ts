@@ -1,6 +1,7 @@
 // The raw rows every report is built from. Pure types + small helpers: the builders never touch Prisma.
 import type { DepositMethod, RedemptionGroup, SaverKind } from './classify'
 import type { FundsFigure } from './funds'
+import type { BonusOwed } from './bonus-owed'
 import type { DayKey, Range } from './period'
 
 export type DepositRow = {
@@ -39,6 +40,7 @@ export type ReportRows = {
   ledger: LedgerRow[] // prev.start to range.end
   withdrawals: MoneyRow[] // approved agent withdrawals decided in range (kind unused)
   funds: { start: FundsFigure; end: FundsFigure; prevStart: FundsFigure }
+  bonusOwed?: { start: BonusOwed; end: BonusOwed } // referral bonus money owed to customers (src/lib/reports/bonus-owed.ts)
 }
 
 export const DEPOSIT_FEE_SOURCES = ['daily_first', 'periodic_fee']

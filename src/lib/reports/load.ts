@@ -5,6 +5,7 @@ import type { PrismaClient } from '@prisma/client'
 import { money } from '@/lib/money'
 import { DEPOSIT_TYPES, REGISTRATION_FEE_TYPE, depositMethod, redemptionGroup, saverKind } from './classify'
 import { fundsAtEndOf } from './funds'
+import { loadBonusOwed } from './bonus-owed'
 import { addDays, previousRange, type Range } from './period'
 import { behindDaysOf, planLabel, type MoneyRow, type ReportRows } from './rows'
 
@@ -41,6 +42,7 @@ export async function loadReportRows(db: PrismaClient, range: Range, agentId?: s
   ])
 
   const cust = new Map(customers.map((c) => [c.id, c]))
+  const bonusOwed = await loadBonusOwed(db, range.start, range.end, new Map(customers.map((c) => [c.id, c.agentId])))
   const last = new Map(lastSaved.map((g) => [g.planId, g._max.createdAt]))
   const name = (c: { firstName: string; lastName: string }) => `${c.firstName} ${c.lastName}`.trim()
 
@@ -94,5 +96,6 @@ export async function loadReportRows(db: PrismaClient, range: Range, agentId?: s
     ledger: ledger.map((l) => ({ at: l.createdAt, agentId: l.agentId, party: l.party, source: l.source, amount: money(l.amount) })),
     withdrawals: withdrawals.map((w) => ({ at: w.decidedAt ?? range.start, agentId: w.agentId, kind: 'cash' as const, amount: money(w.amount) })),
     funds: { start: fundsStart, end: fundsEnd, prevStart: fundsPrevStart },
+    bonusOwed,
   }
 }

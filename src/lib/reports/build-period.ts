@@ -13,6 +13,21 @@ export function fundsText(f: FundsFigure, v: number = f.total): string {
   return f.source === 'rebuilt' ? `${naira(v)} (rebuilt)` : naira(v)
 }
 
+/** Referral bonus money still owed to customers (not in Funds held: it isn't in any savings plan). Only when there is some. */
+function bonusOwedBlock(rows: ReportRows): Block | null {
+  const o = rows.bonusOwed
+  if (!o) return null
+  const pick = (b: { total: number; byAgent: Map<string, number> }) => rows.scopeAgentId ? b.byAgent.get(rows.scopeAgentId) ?? 0 : b.total
+  const start = pick(o.start)
+  const end = pick(o.end)
+  if (start <= 0 && end <= 0) return null
+  return {
+    k: 'table', title: 'Referral bonuses owed to customers', columns: [L('', 3), R('Owed', 1.4)],
+    rows: [[txt('At the start'), ngn(start)], [txt('At the end'), ngn(end)]],
+    empty: 'Nothing owed',
+  }
+}
+
 export function periodTitle(r: Range): string {
   return isWholeMonth(r) ? 'Monthly report' : isWholeWeek(r) ? 'Weekly report' : 'Period report'
 }
@@ -87,7 +102,7 @@ export function buildPeriod(rows: ReportRows): ReportModel {
   const split = splitOf(t.cash, t.online)
   const fundsChange = money(end.total - rows.funds.start.total)
 
-  return {
+  const model: ReportModel = {
     kind: 'period',
     title: periodTitle(range),
     period: periodLabel(range),
@@ -138,4 +153,7 @@ export function buildPeriod(rows: ReportRows): ReportModel {
     ],
     footnotes: [end, rows.funds.start].some((f) => f.source === 'rebuilt') ? [REBUILT_NOTE] : [],
   }
+  const owed = bonusOwedBlock(rows)
+  if (owed) model.blocks.push(owed)
+  return model
 }
