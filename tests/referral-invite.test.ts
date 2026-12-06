@@ -1,15 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { referralInviteState, REFERRAL_INVITE_DAYS, inviteClosedMessage } from '../src/lib/referral-invite'
+import { referralInviteState, REFERRAL_INVITE_HOURS, inviteClosedMessage } from '../src/lib/referral-invite'
 
 const sent = new Date('2026-12-01T10:00:00Z')
-const day = 86_400_000
+const hour = 3_600_000
 
-test('a referral sign-up link works for 7 days', () => {
-  assert.equal(REFERRAL_INVITE_DAYS, 7)
+test('a referral sign-up link works for 48 hours', () => {
+  assert.equal(REFERRAL_INVITE_HOURS, 48)
   const inv = { referrerId: 'c1', usedAt: null, createdAt: sent }
-  assert.equal(referralInviteState(inv, new Date(sent.getTime() + 7 * day - 1)), 'ok')
-  assert.equal(referralInviteState(inv, new Date(sent.getTime() + 7 * day)), 'expired')
+  assert.equal(referralInviteState(inv, new Date(sent.getTime() + 48 * hour - 1)), 'ok')
+  assert.equal(referralInviteState(inv, new Date(sent.getTime() + 48 * hour)), 'expired')
 })
 
 test('a referral sign-up link works once', () => {

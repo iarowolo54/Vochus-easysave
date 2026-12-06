@@ -2,7 +2,7 @@
 // No code or password goes in it; the person sets those on the page the link opens.
 import { emailMessage } from '@/lib/email-template'
 import { displayName } from '@/lib/format'
-import { REFERRAL_INVITE_DAYS } from '@/lib/referral-invite'
+import { REFERRAL_INVITE_HOURS } from '@/lib/referral-invite'
 
 export function referralInviteEmail(input: { firstName: string; agentName: string; referrerFirstName: string; link: string }): { subject: string; html: string } {
   const first = displayName(input.firstName)
@@ -17,6 +17,6 @@ export function referralInviteEmail(input: { firstName: string; agentName: strin
     nextStep: 'Set a password, confirm your email and take a photo. It only takes a few minutes.',
     action: { label: 'Finish signing up', url: input.link },
     rows: [],
-    note: `The link works for ${REFERRAL_INVITE_DAYS} days and can be used once. If it runs out, ask your agent for a new one. If you were not expecting this, you can ignore this email.`,
+    note: `The link works for ${REFERRAL_INVITE_HOURS} hours and can be used once. If it runs out, ask your agent for a new one. If you were not expecting this, you can ignore this email.`,
   })
 }
