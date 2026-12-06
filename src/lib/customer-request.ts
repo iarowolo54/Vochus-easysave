@@ -255,7 +255,7 @@ export async function approveCustomerRequest(client: PrismaClient, input: { id: 
           language: r.language, gender: r.gender, state: r.state, lga: r.lga, bvn: r.bvn,
           nokName: r.nokName, nokRelation: r.nokRelation, nokPhone: r.nokPhone, photoUrl: r.photoUrl,
           registrationFeeOwed: fromSavings ? fee : 0,
-          referredBy: referral.referredBy, referralCode: newReferralCode(),
+          referredBy: referral.referredBy, referralDropped: referral.dropped, referralCode: newReferralCode(),
         },
       })
 
@@ -289,7 +289,7 @@ export async function approveCustomerRequest(client: PrismaClient, input: { id: 
           { action: 'customer_request_approved', entity: 'CustomerRequest', entityId: r.id, actorType: input.admin.type, actorId: input.admin.id, actorName: input.admin.name,
             details: `Approved ${customerName} (${customerCode}) from ${r.agent.name}; ${formatNaira(fee, { minor: false })} ${fromSavings ? 'to be taken from the customer’s first savings' : 'taken from the agent’s wallet'}${r.nfcCard ? `; card ${cardLinked ? 'linked' : 'could not be linked'}` : ''}` },
           { action: 'enrolment', entity: 'Customer', entityId: customer.id, actorType: 'agent', actorId: r.agentId, actorName: r.agent.name,
-            details: `Customer enrolled — ${customerName} (${customerCode})${referral.referredBy && referrer ? `; referred by ${referrer.firstName} ${referrer.lastName}` : ''}${referral.dropped ? `; referral dropped: ${referral.dropped}` : ''}` },
+            details: `Customer enrolled — ${customerName} (${customerCode})${referral.referredBy && referrer ? `; referred by ${referrer.firstName} ${referrer.lastName}` : ''}${referral.dropped ? `; ${referral.dropped}` : ''}` },
         ],
       })
       return { customerCode, cardLinked }

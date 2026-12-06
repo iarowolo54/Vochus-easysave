@@ -10,7 +10,7 @@ import { movablePlanWhere } from '@/lib/bonus-wallet'
 export async function referralView(client: PrismaClient, customerId: string) {
   const c = await client.customer.findUnique({
     where: { id: customerId },
-    select: { id: true, type: true, walletBalance: true, referrer: { select: { firstName: true, lastName: true } } },
+    select: { id: true, type: true, walletBalance: true, referralDropped: true, referrer: { select: { firstName: true, lastName: true } } },
   })
   if (!c) return null
   const now = new Date()
@@ -35,6 +35,8 @@ export async function referralView(client: PrismaClient, customerId: string) {
     earnedCount: earned._count,
     referredCount,
     referredBy: c.referrer ? shortName(c.referrer) : null,
+    /** Staff only (agent and office): why a code given at sign-up wasn't counted. The customer's own route leaves it out. */
+    referralDropped: c.referralDropped,
     entries,
     waiting: waiting.map(w => ({ ref: w.ref, amount: w.amount, requestedAt: w.requestedAt, bank: `${w.bankName} ****${w.accountNumber.slice(-4)}` })),
     plans,

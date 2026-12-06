@@ -100,6 +100,7 @@ export default function CustomerReferral({ customerId, name }: { customerId: str
               <button type="button" className="ui-link" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button></dd>
           </div>
           {data.referredBy && <div><dt>Referred by</dt><dd>{data.referredBy}</dd></div>}
+          {!data.referredBy && data.referralDropped && <div><dt>Referred by</dt><dd>{data.referralDropped}</dd></div>}
           <div><dt>Has referred</dt><dd>{data.referredCount} {data.referredCount === 1 ? 'person' : 'people'}</dd></div>
           <div><dt>Referral bonus</dt><dd>{formatNaira(data.balance)}</dd></div>
         </dl>

@@ -36,13 +36,23 @@ export const shortName = (r: { firstName: string; lastName: string }) => `${r.fi
 
 /**
  * At approval / sign-up, the code is checked again: the referrer may have moved agent or closed since. A referral
- * that no longer holds is dropped (with the reason, for the audit log); the new customer is still created.
+ * that no longer holds is dropped (the reason is saved on the customer as referralDropped); the new customer is still created.
  * `referrer` is null when no code was given.
  */
 export function referralOnApproval(referrer: ReferrerFacts | null, r: { agentId: string; phone: string }): { referredBy: string | null; dropped: string | null } {
   if (!referrer) return { referredBy: null, dropped: null }
-  const dropped = referrerError(referrer, { agentId: r.agentId, newPhone: r.phone })
-  return dropped ? { referredBy: null, dropped } : { referredBy: referrer.id, dropped: null }
+  const reason = referrerError(referrer, { agentId: r.agentId, newPhone: r.phone })
+  return reason ? { referredBy: null, dropped: droppedNote(referrer, reason) } : { referredBy: referrer.id, dropped: null }
+}
+
+/** The sentence saved on the new customer (Customer.referralDropped) and shown to the agent and the office. */
+function droppedNote(referrer: ReferrerFacts, reason: string): string {
+  const who = shortName(referrer)
+  const what = reason === OTHER_AGENT ? `${who} had moved to another agent by the time this account was opened.`
+    : reason === NOT_ACTIVE ? `${who}’s account was not active by the time this account was opened.`
+    : reason === OWN_CODE ? 'the code belongs to the same person (same phone number).'
+    : reason
+  return `Referral not counted: ${what}`
 }
 
 /** The optional referralCode on an agent's form: absent/blank → no referrer; otherwise it must pass the check. */

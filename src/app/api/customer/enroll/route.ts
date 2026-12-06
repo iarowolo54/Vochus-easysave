@@ -254,6 +254,7 @@ export async function POST(req: NextRequest) {
       agentId: agentDbId,
       type: 'online', // registered themselves
       referredBy: referral.referredBy,
+      referralDropped: referral.dropped,
       referralCode: newReferralCode(),
       firstName,
       lastName,
@@ -370,7 +371,7 @@ export async function POST(req: NextRequest) {
     action: 'customer_self_enrol',
     entity: 'Customer',
     entityId: customer.id,
-    details: `Self-enrolment: ${customer.firstName} ${customer.lastName} (${customer.customerId}) via agent ${agent.name} — plan ${mainFlex ? `flexible, ${shortDate(mainFlex.startDate)} to ${shortDate(mainFlex.maturityDate)}` : `₦${actualDailyAmount}/${mainCadence} x ${days} days`}${referral.referredBy && referrer ? ` — referred by ${referrer.firstName} ${referrer.lastName}` : ''}${referral.dropped ? ` — referral dropped: ${referral.dropped}` : ''}`,
+    details: `Self-enrolment: ${customer.firstName} ${customer.lastName} (${customer.customerId}) via agent ${agent.name} — plan ${mainFlex ? `flexible, ${shortDate(mainFlex.startDate)} to ${shortDate(mainFlex.maturityDate)}` : `₦${actualDailyAmount}/${mainCadence} x ${days} days`}${referral.referredBy && referrer ? ` — referred by ${referrer.firstName} ${referrer.lastName}` : ''}${referral.dropped ? ` — ${referral.dropped}` : ''}`,
     actorType: 'customer',
     actorId: customer.id,
     actorName: `${customer.firstName} ${customer.lastName}`,

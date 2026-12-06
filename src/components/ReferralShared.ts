@@ -2,7 +2,7 @@
 export type ReferralEntry = { ref: string; type: string; amount: number; createdAt: string }
 export type ReferralData = {
   on: boolean; amount: number; type: 'online' | 'cash'; code: string; balance: number; earned: number; earnedCount: number
-  referredCount: number; referredBy: string | null; entries: ReferralEntry[]
+  referredCount: number; referredBy: string | null; referralDropped?: string | null; entries: ReferralEntry[]
   waiting: { ref: string; amount: number; requestedAt: string; bank: string }[]
   plans: { id: string; goal: string }[]
   lastBank: { bankCode: string; bankName: string; accountNumber: string; accountName: string } | null

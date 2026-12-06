@@ -9,5 +9,8 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const view = await referralView(prisma, session.id)
   if (!view) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  return NextResponse.json(view)
+  // Why a code wasn't counted is for staff: it can mention another customer's account.
+  const { referralDropped: _dropped, ...mine } = view
+  void _dropped
+  return NextResponse.json(mine)
 }

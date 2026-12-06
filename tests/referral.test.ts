@@ -34,7 +34,14 @@ test('approval: a still-valid referrer is kept', () => {
 })
 
 test('approval: a referrer who moved agent is dropped, with the reason, and the customer is still created', () => {
-  assert.deepEqual(referralOnApproval({ ...ada, agentId: 'a9' }, { agentId: 'a1', phone: '08099999999' }), { referredBy: null, dropped: 'This code belongs to a customer of another agent.' })
+  assert.deepEqual(referralOnApproval({ ...ada, agentId: 'a9' }, { agentId: 'a1', phone: '08099999999' }), { referredBy: null, dropped: 'Referral not counted: Ada O. had moved to another agent by the time this account was opened.' })
+})
+
+test('approval: the saved reason says what happened, in plain words, for each case', () => {
+  assert.equal(referralOnApproval({ ...ada, status: 'Closed' }, { agentId: 'a1', phone: '08099999999' }).dropped,
+    'Referral not counted: Ada O.’s account was not active by the time this account was opened.')
+  assert.equal(referralOnApproval(ada, { agentId: 'a1', phone: ada.phone }).dropped,
+    'Referral not counted: the code belongs to the same person (same phone number).')
 })
 
 test('approval: no code given — nothing to drop', () => {

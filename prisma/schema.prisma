@@ -113,6 +113,8 @@ model Customer {
   referrals           Customer[]             @relation("Referrals")
   /// The code this customer gives friends; set the first time it's shown (src/lib/referral-code.ts).
   referralCode        String?                @unique
+  /// Why a referral code given at sign-up was not counted (the referrer had moved agent, closed, or it was their own code).
+  referralDropped     String?
   kind                String                 @default("Savings")
   firstName           String
   lastName            String
