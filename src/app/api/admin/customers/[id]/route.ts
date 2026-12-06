@@ -14,7 +14,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const c = await prisma.customer.findUnique({
     where: { id },
     select: {
-      id: true, dob: true, nokName: true, nokRelation: true, nokPhone: true, emailVerifiedAt: true, walletBalance: true,
+      id: true, dob: true, nokName: true, nokRelation: true, nokPhone: true, emailVerifiedAt: true, walletBalance: true, referralCode: true,
+      referrer: { select: { firstName: true, lastName: true, customerId: true } },
+      _count: { select: { referrals: true } },
       savingsPlans: {
         orderBy: { startDate: 'desc' },
         select: {
@@ -41,6 +43,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     nokRelation: c.nokRelation,
     nokPhone: c.nokPhone,
     emailVerified: c.emailVerifiedAt != null,
+    referral: {
+      code: c.referralCode,
+      referredBy: c.referrer ? `${c.referrer.firstName} ${c.referrer.lastName} (${c.referrer.customerId})` : null,
+      referredCount: c._count.referrals,
+      bonusBalance: c.walletBalance,
+    },
     transactionsHidden: !canSeeTxns,
     plans: c.savingsPlans.map(p => ({ ...p, transactions: 'transactions' in p ? p.transactions : [] })),
     otherTransactions: other,

@@ -83,6 +83,7 @@ interface PlanFull {
 interface CustomerFull {
   dob: string | null; nokName: string; nokRelation: string; nokPhone: string; emailVerified: boolean
   plans: PlanFull[]; otherTransactions: PlanTxn[]; transactionsHidden?: boolean
+  referral?: { code: string | null; referredBy: string | null; referredCount: number; bonusBalance: number }
 }
 
 const txnLabel = (t: string) => t.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())
@@ -401,6 +402,18 @@ export default function CustomersPage() {
               <DlRow label="Agent ID">{detail.agentId}</DlRow>
             </dl>
           </div>
+
+          {full?.referral && (full.referral.code || full.referral.referredBy || full.referral.bonusBalance > 0) && (
+            <div className="cm-sec">
+              <h3 className="cm-sec-title">Referral</h3>
+              <dl className="dlg-ledger">
+                {full.referral.code && <DlRow label="Code">{full.referral.code}</DlRow>}
+                {full.referral.referredBy && <DlRow label="Referred by">{full.referral.referredBy}</DlRow>}
+                <DlRow label="Has referred">{full.referral.referredCount}</DlRow>
+                <DlRow label="Referral bonus">{naira(full.referral.bonusBalance)}</DlRow>
+              </dl>
+            </div>
+          )}
 
           <div className="cm-sec">
             <h3 className="cm-sec-title">Savings</h3>

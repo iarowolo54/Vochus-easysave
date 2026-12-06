@@ -14,6 +14,7 @@ export const NAV_COUNT_SCREENS = {
   withdrawals: 'withdrawals',
   bankTransfers: 'bank-transfers',
   redemptions: 'redemptions',
+  bonusWithdrawals: 'redemptions',
   agents: 'agents',
   reports: 'reports',
   agentRequests: 'agent-requests',
@@ -28,12 +29,13 @@ export function visibleCountKeys(perms: readonly Perm[]): NavCountKey[] {
   return (Object.keys(NAV_COUNT_SCREENS) as NavCountKey[]).filter(k => hasPermission(perms, NAV_COUNT_SCREENS[k], 'view'))
 }
 
-type Client = Pick<PrismaClient, 'agentWithdrawal' | 'paymentIntent' | 'bankAlert' | 'earlyRedemption' | 'agentDocument' | 'agentPhotoRequest' | 'issueReport' | 'agentUpgradeRequest' | 'customerRequest' | 'customerPhotoRequest' | 'loan'>
+type Client = Pick<PrismaClient, 'agentWithdrawal' | 'paymentIntent' | 'bankAlert' | 'earlyRedemption' | 'agentDocument' | 'agentPhotoRequest' | 'issueReport' | 'agentUpgradeRequest' | 'customerRequest' | 'customerPhotoRequest' | 'loan' | 'bonusWithdrawal'>
 
 const COUNTERS: Record<NavCountKey, (c: Client) => Promise<number>> = {
   withdrawals: c => c.agentWithdrawal.count({ where: { status: { in: IN_FLIGHT_WITHDRAWAL_STATUSES } } }),
   bankTransfers: async c => (await c.paymentIntent.count({ where: { method: TRANSFER_METHOD, status: INTENT_REVIEW } })) + (await c.bankAlert.count({ where: { status: 'Unmatched' } })),
   redemptions: c => c.earlyRedemption.count({ where: { status: { in: OFFICE_REDEMPTION_STATUSES } } }),
+  bonusWithdrawals: c => c.bonusWithdrawal.count({ where: { status: 'Pending' } }),
   agents: async c => {
     const withDocs = await c.agentDocument.findMany({ where: { docApprovalStatus: 'pending' }, select: { agentId: true }, distinct: ['agentId'] })
     const photos = await c.agentPhotoRequest.findMany({ where: { status: 'Pending' }, select: { agentId: true } })

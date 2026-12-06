@@ -47,6 +47,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
       { label: 'Savings monitor', screen: 'savings', icon: 'monitor', href: '/superadmin/savings-monitor' },
       { label: 'Ajo groups', screen: 'ajo', icon: 'team', href: '/superadmin/ajo' },
       { label: 'Redemptions', screen: 'redemptions', icon: 'redeem', href: '/superadmin/early-redemption', badge: 'redemptions' },
+      { label: 'Bonus withdrawals', screen: 'redemptions', icon: 'gift', href: '/superadmin/bonus-withdrawals', badge: 'bonusWithdrawals' },
     ],
   },
   {
