@@ -46,6 +46,9 @@ export function newResetId() {
 }
 
 export type ResetActor = 'customer' | 'agent'
+/** Purposes whose code sets a new password; only these retire every other live code on the account. */
+const SETS_PASSWORD: ReadonlySet<string> = new Set(['reset', 'admin', 'unlock', 'password_change'])
+
 export type ResetPurpose = 'reset' | 'unlock' | 'admin' | 'login_unlock' | 'password_change' | `plan_reopen:${string}` | `bonus_payout:${string}`
 
 export function generateCode(): string {
@@ -278,11 +281,12 @@ export async function redeemResetCode(
   // Single use, even under concurrent requests. A successful reset retires every other live code too.
   const consumed = await prisma.passwordResetOtp.updateMany({ where: { id: otp.id, consumedAt: null }, data: { consumedAt: at } })
   if (consumed.count !== 1) return null
-  // A new password ends every other live code on the account, whatever its purpose; a login unlock or a plan
-  // restart sets no password, so each ends only its own kind of code. The code was right, so a failure here mustn't fail
-  // the reset; the others expire within minutes anyway.
+  // A new password ends every other live code on the account, whatever its purpose; anything else (a login unlock, a
+  // plan restart, a bonus payout) sets no password, so it ends only its own kind of code. Allow-list the password
+  // purposes so a new kind of code fails closed. The code was right, so a failure here mustn't fail the reset; the
+  // others expire within minutes anyway.
   await prisma.passwordResetOtp
-    .updateMany({ where: { actorType, actorId, consumedAt: null, ...(otp.purpose === 'login_unlock' || otp.purpose.startsWith('plan_reopen:') ? { purpose: otp.purpose } : {}) }, data: { consumedAt: at } })
+    .updateMany({ where: { actorType, actorId, consumedAt: null, ...(SETS_PASSWORD.has(otp.purpose) ? {} : { purpose: otp.purpose }) }, data: { consumedAt: at } })
     .catch(() => console.error('Older password reset codes could not be retired'))
   return otp.purpose as ResetPurpose
 }
