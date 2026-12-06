@@ -30,7 +30,20 @@ export function movablePlanWhere(customerId: string, now: Date) {
   return { customerId, status: 'Active', maturityDate: { gt: now }, cadence: { not: 'ajo' } }
 }
 
+export const MIN_BONUS_WITHDRAWAL = 100
+
+/** A bank withdrawal: the balance rule, plus a ₦100 floor so staff aren't paying out kobo by hand. */
+export function withdrawalAmountError(balance: number, amount: number): string | null {
+  const bad = bonusDebitAllowed(balance, amount)
+  if (bad && bad !== 'Enter an amount.') return amount < MIN_BONUS_WITHDRAWAL ? `The smallest withdrawal is ${naira(MIN_BONUS_WITHDRAWAL)}.` : bad
+  if (bad) return bad
+  return money(amount) < MIN_BONUS_WITHDRAWAL ? `The smallest withdrawal is ${naira(MIN_BONUS_WITHDRAWAL)}.` : null
+}
+
+export { accountNameMatches } from '@/lib/account-name-match'
+
 class Short extends Error {}
+class Blocked extends Error {}
 const SHORT = (balance: number) => ({ ok: false as const, status: 409, error: `You have ${naira(money(balance))} in your referral bonus.` })
 
 /** Take `amount` off the balance only if it's all there; returns the balance after, or throws Short. */
@@ -52,10 +65,10 @@ export async function moveBonusToSavings(client: PrismaClient, input: { customer
   if (bad) return { ok: false, status: 400, error: bad }
   const plan = await client.savingsPlan.findFirst({ where: { id: input.planId, ...movablePlanWhere(c.id, new Date()) }, select: { id: true, goal: true } })
   if (!plan) return { ok: false, status: 404, error: 'Choose one of your open savings plans.' }
-  if (await hasOpenRedemption(client, plan.id)) return { ok: false, status: 409, error: 'This plan has a redemption waiting, so the bonus can’t go into it yet. Choose another plan.' }
 
   try {
     const balance = await client.$transaction(async tx => {
+      if (await hasOpenRedemption(tx, plan.id)) throw new Blocked()
       const after = await debit(tx, c.id, amount)
       const ref = genTxnRef('RBM')
       // notify: bonusMoved
@@ -75,6 +88,7 @@ export async function moveBonusToSavings(client: PrismaClient, input: { customer
   } catch (e) {
     if (e instanceof Short) return SHORT((await client.customer.findUnique({ where: { id: c.id }, select: { walletBalance: true } }))?.walletBalance ?? 0)
     if (e instanceof PlanClosedError) return { ok: false, status: 409, error: 'This plan has ended or closed. Choose another plan.' }
+    if (e instanceof Blocked) return { ok: false, status: 409, error: 'This plan has a redemption waiting, so the bonus can’t go into it yet. Choose another plan.' }
     throw e
   }
 }
@@ -87,7 +101,7 @@ export async function requestBonusWithdrawal(
   if (!c) return { ok: false, status: 404, error: 'Customer not found.' }
   if (c.type !== 'online') return { ok: false, status: 403, error: 'Ask your agent to pay out your bonus.' }
   if (c.status !== 'Active') return { ok: false, status: 403, error: 'Your account isn’t active, so the bonus can’t be withdrawn now.' }
-  const bad = bonusDebitAllowed(c.walletBalance, amount)
+  const bad = withdrawalAmountError(c.walletBalance, amount)
   if (bad) return { ok: false, status: 400, error: bad }
   const bank = bankByCode(input.bankCode)
   const accountNumber = String(input.accountNumber ?? '')

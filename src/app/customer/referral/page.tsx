@@ -164,7 +164,7 @@ export default function ReferralPage() {
                 <label className="ag-tf-label" htmlFor="rf-amt">Amount (₦)</label>
                 <input id="rf-amt" className="ag-tf-input ag-tf-num" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.,]/g, ''))} />
               </div>
-              <p className="ag-fineprint">Up to {formatNaira(data.balance)}. No fee.</p>
+              <p className="ag-fineprint">Up to {formatNaira(data.balance)}{mode === 'withdraw' ? ', from ₦100' : ''}. No fee.</p>
             </div>
 
             {mode === 'move' && (

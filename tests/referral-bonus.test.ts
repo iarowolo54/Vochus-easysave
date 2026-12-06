@@ -52,3 +52,22 @@ test('the nightly safety net rebuilds the bonus notice with the live dedupe key'
   assert.deepEqual(events[0].recipient, { type: 'customer', id: 'c1' })
   assert.equal(events[0].title, 'Your referral bonus of ₦300 is in')
 })
+
+import { catchUpWhere } from '../src/lib/referral-bonus'
+
+test('catch-up only picks customers who can actually be paid', () => {
+  const now = new Date('2026-12-06T00:00:00Z')
+  const w = catchUpWhere({ on: true, onlineAmount: 500, cashAmount: 0, onSince: '2026-12-01T00:00:00.000Z' }, now)
+  // first saving on/after the later of onSince and 60 days ago: no saving before it at all
+  assert.deepEqual(w.NOT, { transactions: { some: { type: 'saving', status: 'Done', createdAt: { lt: new Date('2026-12-01T00:00:00.000Z') } } } })
+  // a zero cash amount: only online referrers can be paid; referrer must be active
+  assert.deepEqual(w.referrer, { status: 'Active', type: 'online' })
+  assert.equal(w.bonusFor, null)
+})
+
+test('catch-up with both amounts set accepts either referrer type; window is 60 days when on for longer', () => {
+  const now = new Date('2026-12-06T00:00:00Z')
+  const w = catchUpWhere({ on: true, onlineAmount: 500, cashAmount: 300, onSince: '2026-01-01T00:00:00.000Z' }, now)
+  assert.deepEqual(w.referrer, { status: 'Active' })
+  assert.deepEqual(w.NOT.transactions.some.createdAt, { lt: new Date(now.getTime() - 60 * 86_400_000) })
+})

@@ -3,6 +3,7 @@
 // Customers asking for their referral bonus to be sent to a bank. Staff pay by hand from the company account, then
 // mark the request Paid; or reject it with a reason, which puts the money back in the customer's referral bonus.
 import { useCallback, useEffect, useState } from 'react'
+import { accountNameMatches } from '@/lib/account-name-match'
 import { ConfirmModal, Empty, Field, LoadError, Modal, PageHeader, Segmented, TableSkeleton, dateTime, naira, useToast } from '../_components/admin-ui'
 
 type Status = 'Pending' | 'Paid' | 'Rejected'
@@ -71,7 +72,7 @@ export default function BonusWithdrawalsPage() {
                   {rows.map(r => (
                     <tr key={r.id}>
                       <td data-label="Customer">{who(r)}<span className="ui-block am-muted">{r.customer.customerId} · {r.customer.phone}</span></td>
-                      <td data-label="Pay to">{r.accountName}<span className="ui-block am-muted">{r.bankName} · {r.accountNumber}</span></td>
+                      <td data-label="Pay to">{r.accountName}<span className="ui-block am-muted">{r.bankName} · {r.accountNumber}</span>{!accountNameMatches(r.customer, r.accountName) && <span className="ui-block bdg bdg-a">Name differs from the customer’s</span>}</td>
                       <td className="num am-strong" data-label="Amount">{naira(r.amount)}</td>
                       <td className="am-muted am-nowrap" data-label={status === 'Pending' ? 'Asked' : 'Decided'}>
                         {dateTime(status === 'Pending' ? r.requestedAt : (r.decidedAt ?? r.requestedAt))}
@@ -96,7 +97,7 @@ export default function BonusWithdrawalsPage() {
 
       {paying && (
         <ConfirmModal title={`Mark ${naira(paying.amount)} as paid?`} confirmLabel="Mark paid" busy={busy} error={err || undefined} icon="gift"
-          body={<>Only once you’ve sent {naira(paying.amount)} to <b>{paying.accountName}</b>, {paying.bankName} {paying.accountNumber}. Check the account name in your bank app before paying.</>}
+          body={<>Only once you’ve sent {naira(paying.amount)} to <b>{paying.accountName}</b>, {paying.bankName} {paying.accountNumber}. Check the account name in your bank app before paying.{!accountNameMatches(paying.customer, paying.accountName) && <> <b>The account name doesn’t match {who(paying)}.</b> Call them on {paying.customer.phone} first.</>}</>}
           onConfirm={() => decide(paying, 'Paid')} onClose={() => setPaying(null)} />
       )}
       {rejecting && (

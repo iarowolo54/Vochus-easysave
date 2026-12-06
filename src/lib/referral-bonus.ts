@@ -5,6 +5,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client'
 import { genTxnRef } from '@/lib/ref'
 import { money } from '@/lib/money'
+import { formatNaira } from '@/lib/format'
 import { notifications, notify } from '@/lib/notifications'
 import { amountFor, getReferralSettings, type ReferralSettings } from '@/lib/referral-settings'
 
@@ -54,7 +55,7 @@ export async function creditReferralBonus(client: PrismaClient, referredId: stri
       await tx.auditLog.create({
         data: {
           action: 'referral_bonus_paid', entity: 'ReferralBonus', entityId: bonus.id, actorType: 'system', actorName: 'System',
-          details: `₦${d.amount.toLocaleString()} referral bonus (${ref}) to ${referrer.firstName} ${referrer.lastName} for ${referred.firstName} ${referred.lastName}’s first saving`,
+          details: `${formatNaira(d.amount, { minor: !Number.isInteger(d.amount) })} referral bonus (${ref}) to ${referrer.firstName} ${referrer.lastName} for ${referred.firstName} ${referred.lastName}’s first saving`,
         },
       })
       await notify(tx, notifications.referralBonusEarned({ bonusId: bonus.id, referrerId: referrer.id, referredFirstName: referred.firstName, amount: d.amount }))
@@ -69,16 +70,31 @@ export async function creditReferralBonus(client: PrismaClient, referredId: stri
 const CATCH_UP_DAYS = 60
 const CATCH_UP_MAX = 200
 
+/**
+ * Who the nightly catch-up should try: referred, unpaid, fee cleared, an active referrer of a type with a non-zero
+ * amount, and a first saving made since the later of when the bonus was turned on and 60 days ago. Anyone who can
+ * never be paid is left out, so they can't crowd out real misses night after night.
+ */
+export function catchUpWhere(settings: ReferralSettings, now: Date) {
+  const windowStart = new Date(now.getTime() - CATCH_UP_DAYS * 86_400_000)
+  const onSince = settings.onSince ? new Date(settings.onSince) : windowStart
+  const from = onSince > windowStart ? onSince : windowStart
+  const referrerType = settings.cashAmount <= 0 ? { type: 'online' } : settings.onlineAmount <= 0 ? { type: { not: 'online' } } : {}
+  return {
+    referredBy: { not: null },
+    bonusFor: null,
+    registrationFeeOwed: { lte: 0 },
+    referrer: { status: 'Active', ...referrerType },
+    transactions: { some: { type: 'saving', status: 'Done' } },
+    NOT: { transactions: { some: { type: 'saving', status: 'Done', createdAt: { lt: from } } } },
+  }
+}
+
 /** Nightly: referred customers who have saved but whose referrer wasn't paid (a call that failed). Returns how many were paid. */
 export async function payMissedReferralBonuses(client: PrismaClient, now: Date = new Date()): Promise<number> {
   const settings = await getReferralSettings(client)
   if (!settings.on) return 0
-  const since = new Date(now.getTime() - CATCH_UP_DAYS * 86_400_000)
-  const due = await client.customer.findMany({
-    where: { referredBy: { not: null }, bonusFor: null, registrationFeeOwed: { lte: 0 }, transactions: { some: { type: 'saving', status: 'Done', createdAt: { gte: since } } } },
-    select: { id: true },
-    take: CATCH_UP_MAX,
-  })
+  const due = await client.customer.findMany({ where: catchUpWhere(settings, now), orderBy: { createdAt: 'asc' }, select: { id: true }, take: CATCH_UP_MAX })
   let paid = 0
   for (const c of due) {
     const r = await creditReferralBonus(client, c.id).catch(() => ({ paid: false }))

@@ -32,3 +32,18 @@ test('the bonus only goes into the customer’s own open, unmatured, non-Ajo pla
   const now = new Date('2026-12-06T10:00:00Z')
   assert.deepEqual(movablePlanWhere('c1', now), { customerId: 'c1', status: 'Active', maturityDate: { gt: now }, cadence: { not: 'ajo' } })
 })
+
+import { withdrawalAmountError, MIN_BONUS_WITHDRAWAL, accountNameMatches } from '../src/lib/bonus-wallet'
+
+test('a bank withdrawal is at least ₦100, and never more than the balance', () => {
+  assert.equal(MIN_BONUS_WITHDRAWAL, 100)
+  assert.equal(withdrawalAmountError(500, 0.01), 'The smallest withdrawal is ₦100.')
+  assert.equal(withdrawalAmountError(50, 50), 'The smallest withdrawal is ₦100.')
+  assert.equal(withdrawalAmountError(500, 600), 'You have ₦500 in your referral bonus.')
+  assert.equal(withdrawalAmountError(500, 100), null)
+})
+
+test('the office is warned when the account name shares no name with the customer', () => {
+  assert.equal(accountNameMatches({ firstName: 'Tunde', lastName: 'Adebayo' }, 'ADEBAYO TUNDE JOSEPH'), true)
+  assert.equal(accountNameMatches({ firstName: 'Tunde', lastName: 'Adebayo' }, 'Chinedu Okafor'), false)
+})
