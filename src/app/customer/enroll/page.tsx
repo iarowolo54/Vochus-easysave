@@ -153,6 +153,7 @@ function EnrollContent() {
   const [invite, setInvite] = useState<{ firstName: string; area: string | null; photo: string | null } | null>(null)
   /** The link's agent is no longer active, so say so now rather than after the whole form. */
   const [inviteClosed, setInviteClosed] = useState(false)
+  const [closedText, setClosedText] = useState('')
   const [result, setResult] = useState<{ customerId: string; name: string; agentName: string; plan: unknown } | null>(null)
 
   useEffect(() => () => { streamRef.current?.getTracks().forEach(t => t.stop()) }, [])
@@ -163,7 +164,14 @@ function EnrollContent() {
     if (ref) q.set('ref', ref)
     if (aid) q.set('aid', aid)
     fetch(`/api/customer/enroll/invite?${q}`)
-      .then(r => { if (r.status === 410) setInviteClosed(true); return r.ok ? r.json() : null })
+      .then(async r => {
+        if (r.status === 410) {
+          setInviteClosed(true)
+          const d = await r.json().catch(() => null) as { error?: string; reason?: string } | null
+          if (d?.reason && d.error) setClosedText(d.error)
+        }
+        return r.ok ? r.json() : null
+      })
       .then(d => {
         if (d?.firstName) setInvite({ firstName: d.firstName, area: d.area ?? null, photo: d.photo ?? null })
         // An invite your agent sent with your details: fill in what they typed (only empty fields, so a saved draft wins).
@@ -558,7 +566,7 @@ function EnrollContent() {
     return (
       <div className="ui-screen cu-enroll">
         <main className="cu-page">
-          <EmptyState icon="error" tone="danger" title="This link is no longer active" text="You can’t open an account with it. Please contact Vochus for help." />
+          <EmptyState icon="error" tone="danger" title="This link is no longer active" text={closedText || 'You can’t open an account with it. Please contact Vochus for help.'} />
         </main>
       </div>
     )

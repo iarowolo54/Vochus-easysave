@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import sharp from 'sharp'
 import { prisma } from '@/lib/prisma'
 import { enrolRateLimiter, clientIp } from '@/lib/rate-limit'
+import { inviteClosedMessage, referralInviteState } from '@/lib/referral-invite'
 
 // Unauthenticated trust card for the enrol welcome screen: who invited this
 // customer. Returns only the agent's first name, their area, and a SMALL
@@ -44,8 +45,10 @@ export async function GET(req: NextRequest) {
   let prefill: { firstName: string; lastName: string; phone: string; email: string } | null = null
   let referredBy: string | null = null
   if (ref) {
-    const invite = await prisma.customerInvite.findUnique({ where: { token: ref }, select: { agentId: true, usedAt: true, firstName: true, lastName: true, phone: true, email: true, referrerId: true } })
+    const invite = await prisma.customerInvite.findUnique({ where: { token: ref }, select: { agentId: true, usedAt: true, createdAt: true, firstName: true, lastName: true, phone: true, email: true, referrerId: true } })
     agentDbId = invite?.agentId ?? null
+    const state = invite ? referralInviteState(invite, new Date()) : 'ok'
+    if (state !== 'ok') return NextResponse.json({ error: inviteClosedMessage(state), reason: state }, { status: 410 })
     if (invite && !invite.usedAt && invite.email) {
       prefill = { firstName: invite.firstName ?? '', lastName: invite.lastName ?? '', phone: invite.phone ?? '', email: invite.email }
       const referrer = invite.referrerId ? await prisma.customer.findUnique({ where: { id: invite.referrerId }, select: { firstName: true } }) : null

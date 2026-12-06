@@ -21,6 +21,7 @@ import { alertEmailFor } from '@/lib/email-alerts'
 import { validateDob, validateGender, validateState, validateLga } from '@/lib/customer-fields'
 import { referralOnApproval, REFERRER_SELECT } from '@/lib/referral'
 import { newReferralCode } from '@/lib/referral-code'
+import { inviteClosedMessage, referralInviteState } from '@/lib/referral-invite'
 
 const RESUME_WINDOW_MS = 24 * 60 * 60 * 1000
 
@@ -190,6 +191,11 @@ export async function POST(req: NextRequest) {
     res.cookies.set(customerCookieOptions(token))
     return res
   }
+
+  // A referral sign-up link is open for 7 days and one sign-up (src/lib/referral-invite.ts). Checked after the resume
+  // above, so someone whose own sign-up went through but whose reply was lost still gets in.
+  const inviteState = invite ? referralInviteState(invite, new Date()) : 'ok'
+  if (inviteState !== 'ok') return NextResponse.json({ error: inviteClosedMessage(inviteState), code: 'invite_closed' }, { status: 410 })
 
   // Email must have been verified via the email-OTP flow, recently. This is the
   // server-side gate — the browser check alone is not enough. The row is

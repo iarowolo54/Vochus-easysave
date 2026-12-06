@@ -430,7 +430,7 @@ export default function EnrolPage() {
           <span className="ag-topup-icon" aria-hidden="true"><Icons.check size={22} /></span>
           <span className="ui-status ui-status--success ui-status--lg"><Icons.check size={16} aria-hidden="true" /> Sign-up link sent</span>
           <p className="ag-flow-done-name">{linkSent.name}</p>
-          <p className="ui-row-sub">We emailed the link to {linkSent.to}. They finish signing up on their phone, then appear in your customers.</p>
+          <p className="ui-row-sub">We emailed the link to {linkSent.to}. It works for 7 days. They finish signing up on their phone, then appear in your customers.</p>
           <div className="ag-done-actions">
             <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={() => {
               setForm(empty); setReferralCode(''); setReferral({ state: 'idle' }); setKind('cash')
