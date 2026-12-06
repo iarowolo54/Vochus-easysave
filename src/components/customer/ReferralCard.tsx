@@ -25,8 +25,8 @@ export default function ReferralCard({ hideAmounts }: { hideAmounts: boolean }) 
     <Link href="/customer/referral" className="ui-card ui-card-link rf-card">
       <span className="ag-radio-icon" aria-hidden="true"><Icons.gift size={20} /></span>
       <span className="ui-row-main">
-        <span className="ui-row-title">Refer and earn · <span className="rf-card-code">{info.code}</span></span>
-        <span className="ui-row-sub">{sub}</span>
+        <span className="ui-row-title ui-block">Refer and earn · <span className="rf-card-code">{info.code}</span></span>
+        <span className="ui-row-sub ui-block">{sub}</span>
       </span>
       <Icons.next size={20} aria-hidden="true" />
     </Link>

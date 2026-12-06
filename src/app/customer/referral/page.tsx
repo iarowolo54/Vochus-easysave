@@ -128,11 +128,11 @@ export default function ReferralPage() {
         <section className="ui-card ui-card--list">
           <dl className="ui-summary">
             <div className="ui-row">
-              <dt className="ui-row-main"><span className="ui-row-title">Referral bonus</span><span className="ui-row-sub">Ready to use</span></dt>
+              <dt className="ui-row-main"><span className="ui-row-title ui-block">Referral bonus</span><span className="ui-row-sub ui-block">Ready to use</span></dt>
               <dd className="ui-row-value rf-balance">{formatNaira(data.balance)}</dd>
             </div>
             <div className="ui-row">
-              <dt className="ui-row-main"><span className="ui-row-title">Earned so far</span><span className="ui-row-sub">{data.earnedCount} {data.earnedCount === 1 ? 'friend' : 'friends'} saved</span></dt>
+              <dt className="ui-row-main"><span className="ui-row-title ui-block">Earned so far</span><span className="ui-row-sub ui-block">{data.earnedCount} {data.earnedCount === 1 ? 'friend' : 'friends'} saved</span></dt>
               <dd className="ui-row-value">{formatNaira(data.earned)}</dd>
             </div>
           </dl>
@@ -203,7 +203,7 @@ export default function ReferralPage() {
           <section className="ui-card ui-card--list">
             {data.waiting.map(w => (
               <div key={w.ref} className="ui-row">
-                <span className="ui-row-main"><span className="ui-row-title">To {w.bank}</span><span className="ui-row-sub">Asked {formatDate(w.requestedAt)}</span></span>
+                <span className="ui-row-main"><span className="ui-row-title ui-block">To {w.bank}</span><span className="ui-row-sub ui-block">Asked {formatDate(w.requestedAt)}</span></span>
                 <span className="ui-row-value">{formatNaira(w.amount)}</span>
               </div>
             ))}
@@ -218,7 +218,7 @@ export default function ReferralPage() {
               const l = ENTRY_LABEL[e.type] ?? { label: e.type, sign: '' }
               return (
                 <div key={e.ref} className="ui-row">
-                  <span className="ui-row-main"><span className="ui-row-title">{l.label}</span><span className="ui-row-sub">{formatDate(e.createdAt)}</span></span>
+                  <span className="ui-row-main"><span className="ui-row-title ui-block">{l.label}</span><span className="ui-row-sub ui-block">{formatDate(e.createdAt)}</span></span>
                   <span className={`ui-row-value${l.sign === '+' ? ' ui-amount--positive' : ''}`}>{l.sign}{formatNaira(e.amount)}</span>
                 </div>
               )

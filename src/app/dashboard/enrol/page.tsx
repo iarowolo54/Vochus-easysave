@@ -531,7 +531,7 @@ export default function EnrolPage() {
                   onChange={v => { setReferralCode(v); setReferral({ state: 'idle' }) }}
                   onCheck={() => runReferralCheck(referralCode, form.phone)} />
                 {referral.state === 'ok' && !fixing && (
-                  <div className="ag-kind" role="radiogroup" aria-label="Kind of customer">
+                  <div className="ag-saver-kind" role="radiogroup" aria-label="Kind of customer">
                     <button type="button" role="radio" aria-checked={kind === 'cash'} onClick={() => { setKind('cash'); setError('') }}>
                       <b>Cash saver</b><span>You collect their savings</span>
                     </button>
