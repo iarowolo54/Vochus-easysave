@@ -33,6 +33,7 @@ export function txMeta(type = 'saving'): { label: string; direction: Direction; 
     case 'registration': return { label: 'Registration',    direction: 'none', planLabel: 'Plan' }
     case 'registration_savings': return { label: 'Registration fee', direction: 'out', planLabel: 'From plan' }
     case 'fee_refund':   return { label: 'Fee refund',      direction: 'in',   planLabel: 'Paid into' }
+    case 'referral_bonus': return { label: 'Referral bonus', direction: 'in', planLabel: 'Paid into' }
     default:             return { label: type.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()), direction: 'none', planLabel: 'Plan' }
   }
 }

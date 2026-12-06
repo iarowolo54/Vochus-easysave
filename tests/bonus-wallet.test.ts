@@ -1,0 +1,27 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { bonusDebitAllowed } from '../src/lib/bonus-wallet'
+import { payoutPurpose } from '../src/lib/bonus-payout-code'
+
+test('an amount is needed', () => {
+  for (const a of [0, -5, NaN]) assert.equal(bonusDebitAllowed(500, a), 'Enter an amount.')
+})
+
+test('up to the whole balance, allowing for float dust', () => {
+  assert.equal(bonusDebitAllowed(500, 500), null)
+  assert.equal(bonusDebitAllowed(500, 500.004), null)
+  assert.equal(bonusDebitAllowed(500, 120), null)
+})
+
+test('more than the balance says how much there is', () => {
+  assert.equal(bonusDebitAllowed(500, 501), 'You have ₦500 in your referral bonus.')
+})
+
+test('a double tap after the balance was spent is refused', () => {
+  assert.equal(bonusDebitAllowed(0, 100), 'You have ₦0 in your referral bonus.')
+})
+
+test('a payout code is tied to the exact amount', () => {
+  assert.equal(payoutPurpose('c1', 300), 'bonus_payout:c1:30000')
+  assert.notEqual(payoutPurpose('c1', 300), payoutPurpose('c1', 3000))
+})

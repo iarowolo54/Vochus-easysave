@@ -46,7 +46,7 @@ export function newResetId() {
 }
 
 export type ResetActor = 'customer' | 'agent'
-export type ResetPurpose = 'reset' | 'unlock' | 'admin' | 'login_unlock' | 'password_change' | `plan_reopen:${string}`
+export type ResetPurpose = 'reset' | 'unlock' | 'admin' | 'login_unlock' | 'password_change' | `plan_reopen:${string}` | `bonus_payout:${string}`
 
 export function generateCode(): string {
   return randomInt(0, 1_000_000).toString().padStart(6, '0')

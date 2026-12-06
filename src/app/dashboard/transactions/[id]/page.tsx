@@ -31,6 +31,7 @@ const TYPES: Record<string, { label: string; icon: IconName; sign: '+' | '−' |
   enrolment: { label: 'Customer enrolment', icon: 'enrol', sign: '' },
   registration: { label: 'Registration fee', icon: 'enrol', sign: '' },
   registration_savings: { label: 'Fee from savings', icon: 'enrol', sign: '' },
+  referral_bonus: { label: 'Referral bonus to savings', icon: 'deposit', sign: '' },
   loan: { label: 'Loan application', icon: 'loan', sign: '' },
   wallet_funding: { label: 'Wallet top-up', icon: 'wallet', sign: '+' },
 }
