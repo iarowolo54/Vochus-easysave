@@ -4,7 +4,6 @@
 // Every writer of SavingsPlan.balance (audited 2026-12-05) and the row it leaves:
 //   saving routes, bulk, auto-debit, customer-settle  +(amount − feeTaken − registration fee)  Transaction 'saving' + 'registration_savings'
 //   fee-refund                                         +fee                                     Transaction 'fee_refund'
-//   referral bonus moved into a plan (bonus-wallet)    +amount                                  Transaction 'referral_bonus'
 //   redemption payout (claim / close / settle)          balance → 0                              EarlyRedemption 'Approved' (.balance, .decidedAt)
 // KNOWN GAPS (the rebuild can't see these, so a rebuilt figure can be off for the days they cover):
 //   - An OTP payout takes the balance off when the code is sent (AwaitingOTP), not when it's paid; the rebuild books
@@ -33,7 +32,7 @@ export function balanceChangesFrom(txns: TxnRow[], payouts: PayoutRow[]): Balanc
     const kind = saverKind(t.customerType)
     if (t.type === 'saving') out.push({ at: t.createdAt, agentId: t.agentId, kind, delta: money(t.amount - t.feeTaken) })
     else if (t.type === 'registration_savings') out.push({ at: t.createdAt, agentId: t.agentId, kind, delta: -money(t.amount) })
-    else if (t.type === 'fee_refund' || t.type === 'referral_bonus') out.push({ at: t.createdAt, agentId: t.agentId, kind, delta: money(t.amount) })
+    else if (t.type === 'fee_refund') out.push({ at: t.createdAt, agentId: t.agentId, kind, delta: money(t.amount) })
   }
   for (const p of payouts) {
     if (p.decidedAt) out.push({ at: p.decidedAt, agentId: p.agentId, kind: saverKind(p.customerType), delta: -money(p.balance) })
@@ -85,7 +84,7 @@ export async function fundsNow(db: PrismaClient): Promise<FundsTotals & { planCo
 export async function balanceChangesSince(db: PrismaClient, since: Date): Promise<BalanceChange[]> {
   const [txns, payouts] = await Promise.all([
     db.transaction.findMany({
-      where: { createdAt: { gte: since }, status: 'Done', type: { in: ['saving', 'registration_savings', 'fee_refund', 'referral_bonus'] }, plan: { cadence: { not: 'ajo' } } },
+      where: { createdAt: { gte: since }, status: 'Done', type: { in: ['saving', 'registration_savings', 'fee_refund'] }, plan: { cadence: { not: 'ajo' } } },
       select: { type: true, amount: true, feeTaken: true, createdAt: true, customer: { select: { agentId: true, type: true } }, agentId: true },
     }),
     db.earlyRedemption.findMany({

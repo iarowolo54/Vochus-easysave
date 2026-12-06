@@ -1,7 +1,6 @@
 // A customer's referral bonus balance (Customer.walletBalance — it only ever receives referral bonuses). Money leaves
-// it three ways, each a conditional debit so a double tap can't spend it twice, with a CustomerWalletEntry row, an
-// audit row and a notice in the same transaction:
-//   • into one of their open plans — no fee, recorded as a 'referral_bonus' transaction (never a 'saving');
+// it two ways, each a conditional debit so a double tap can't spend it twice, with a CustomerWalletEntry row, an
+// audit row and a notice in the same transaction. It can't be moved into savings (owner, 2026-12-06: too confusing).
 //   • online customers: to a bank account — a BonusWithdrawal the office pays by hand, or rejects (money back);
 //   • cash customers: as cash from their agent, confirmed by the customer's code; the agent's wallet gets it back.
 import type { PrismaClient } from '@prisma/client'
@@ -11,7 +10,6 @@ import { formatNaira } from '@/lib/format'
 import { bankByCode } from '@/lib/banks'
 import { cleanAccountName } from '@/lib/payout-account'
 import { notifications, notify } from '@/lib/notifications'
-import { creditOpenPlan, hasOpenRedemption, PlanClosedError } from '@/lib/redemption-balance'
 import { confirmBonusPayoutCode } from '@/lib/bonus-payout-code'
 
 export type BonusResult<T = object> = ({ ok: true } & T) | { ok: false; status: number; error: string }
@@ -23,11 +21,6 @@ export function bonusDebitAllowed(balance: number, amount: number): string | nul
   if (!Number.isFinite(amount) || amount <= 0) return 'Enter an amount.'
   if (money(amount) > money(balance)) return `You have ${naira(money(balance))} in your referral bonus.`
   return null
-}
-
-/** Plans the bonus may go into: the customer's own, open, not yet matured, and not Ajo (Ajo has its own rules). */
-export function movablePlanWhere(customerId: string, now: Date) {
-  return { customerId, status: 'Active', maturityDate: { gt: now }, cadence: { not: 'ajo' } }
 }
 
 export const MIN_BONUS_WITHDRAWAL = 100
@@ -43,7 +36,6 @@ export function withdrawalAmountError(balance: number, amount: number): string |
 export { accountNameMatches } from '@/lib/account-name-match'
 
 class Short extends Error {}
-class Blocked extends Error {}
 const SHORT = (balance: number) => ({ ok: false as const, status: 409, error: `You have ${naira(money(balance))} in your referral bonus.` })
 
 /** Take `amount` off the balance only if it's all there; returns the balance after, or throws Short. */
@@ -52,45 +44,6 @@ async function debit(tx: Pick<PrismaClient, 'customer'>, customerId: string, amo
   if (taken.count !== 1) throw new Short()
   const after = await tx.customer.findUnique({ where: { id: customerId }, select: { walletBalance: true } })
   return money(after?.walletBalance ?? 0)
-}
-
-type Actor = { type: 'customer' | 'agent'; id: string; name: string }
-
-export async function moveBonusToSavings(client: PrismaClient, input: { customerId: string; planId: string; amount: number; by: Actor }): Promise<BonusResult<{ balance: number }>> {
-  const amount = money(Number(input.amount))
-  const c = await client.customer.findUnique({ where: { id: input.customerId }, select: { id: true, agentId: true, status: true, walletBalance: true, firstName: true, lastName: true } })
-  if (!c) return { ok: false, status: 404, error: 'Customer not found.' }
-  if (c.status !== 'Active') return { ok: false, status: 403, error: 'This account isn’t active, so the bonus can’t be moved now.' }
-  const bad = bonusDebitAllowed(c.walletBalance, amount)
-  if (bad) return { ok: false, status: 400, error: bad }
-  const plan = await client.savingsPlan.findFirst({ where: { id: input.planId, ...movablePlanWhere(c.id, new Date()) }, select: { id: true, goal: true } })
-  if (!plan) return { ok: false, status: 404, error: 'Choose one of your open savings plans.' }
-
-  try {
-    const balance = await client.$transaction(async tx => {
-      if (await hasOpenRedemption(tx, plan.id)) throw new Blocked()
-      const after = await debit(tx, c.id, amount)
-      const ref = genTxnRef('RBM')
-      // notify: bonusMoved
-      await creditOpenPlan(tx, plan.id, amount)
-      await tx.transaction.create({ data: { ref, agentId: c.agentId, customerId: c.id, planId: plan.id, type: 'referral_bonus', amount, method: 'Referral bonus', status: 'Done', note: 'Moved from the referral bonus' } })
-      await tx.customerWalletEntry.create({ data: { customerId: c.id, type: 'to_savings', amount, balanceAfter: after, ref, planId: plan.id, ...(input.by.type === 'agent' ? { agentId: input.by.id } : {}) } })
-      await tx.auditLog.create({
-        data: {
-          action: 'referral_bonus_to_savings', entity: 'Customer', entityId: c.id, actorType: input.by.type, actorId: input.by.id, actorName: input.by.name,
-          details: `${naira(amount)} of ${c.firstName} ${c.lastName}’s referral bonus moved into ${plan.goal} (${ref}); bonus left ${naira(after)}`,
-        },
-      })
-      await notify(tx, notifications.bonusMoved({ ref, customerId: c.id, amount, planGoal: plan.goal }))
-      return after
-    })
-    return { ok: true, balance }
-  } catch (e) {
-    if (e instanceof Short) return SHORT((await client.customer.findUnique({ where: { id: c.id }, select: { walletBalance: true } }))?.walletBalance ?? 0)
-    if (e instanceof PlanClosedError) return { ok: false, status: 409, error: 'This plan has ended or closed. Choose another plan.' }
-    if (e instanceof Blocked) return { ok: false, status: 409, error: 'This plan has a redemption waiting, so the bonus can’t go into it yet. Choose another plan.' }
-    throw e
-  }
 }
 
 export async function requestBonusWithdrawal(

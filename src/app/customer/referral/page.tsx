@@ -1,7 +1,7 @@
 'use client'
 
-// The customer's referral page: their code to share, the referral bonus they've earned, and moving it into savings
-// or (online customers) withdrawing it to a bank. Cash customers collect theirs in cash from their agent.
+// The customer's referral page: their code to share, the referral bonus they've earned, and (online customers)
+// withdrawing it to a bank. Cash customers collect theirs in cash from their agent. It never goes into savings.
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import CustomerBottomNav from '@/components/customer/CustomerBottomNav'
@@ -14,7 +14,7 @@ import { NIGERIAN_BANKS } from '@/lib/banks'
 import { formatDate, formatNaira } from '@/lib/format'
 import { ENTRY_LABEL, parseAmount, type ReferralData } from '@/components/ReferralShared'
 
-type Mode = null | 'move' | 'withdraw'
+type Mode = null | 'withdraw'
 
 export default function ReferralPage() {
   const router = useRouter()
@@ -23,7 +23,6 @@ export default function ReferralPage() {
   const [copied, setCopied] = useState(false)
   const [mode, setMode] = useState<Mode>(null)
   const [amount, setAmount] = useState('')
-  const [planId, setPlanId] = useState('')
   const [useSaved, setUseSaved] = useState(true)
   const [bank, setBank] = useState<{ code: string; name: string } | null>(null)
   const [acct, setAcct] = useState('')
@@ -69,7 +68,6 @@ export default function ReferralPage() {
   const open = (m: Mode) => {
     setMode(m); setError(''); setDone('')
     setAmount(data.balance > 0 ? String(data.balance) : '')
-    setPlanId(data.plans[0]?.id ?? '')
     setUseSaved(!!data.lastBank)
   }
 
@@ -88,25 +86,19 @@ export default function ReferralPage() {
     const amt = parseAmount(amount)
     if (!(amt > 0)) { setError('Enter an amount.'); return }
     if (amt > data.balance) { setError(`You have ${formatNaira(data.balance)} in your referral bonus.`); return }
-    let body: Record<string, unknown>
-    if (mode === 'move') {
-      if (!planId) { setError('Choose a plan.'); return }
-      body = { planId, amount: amt }
-    } else {
-      const saved = useSaved && data.lastBank
-      const b = saved ? { bankCode: data.lastBank!.bankCode, accountNumber: data.lastBank!.accountNumber, accountName: data.lastBank!.accountName }
-        : { bankCode: bank?.code ?? '', accountNumber: acct, accountName: acctName.trim() }
-      if (!b.bankCode) { setError('Choose your bank.'); return }
-      if (!/^\d{10}$/.test(b.accountNumber)) { setError('Enter your 10-digit account number.'); return }
-      if (!b.accountName) { setError('Enter the account name exactly as it is on the bank account.'); return }
-      body = { amount: amt, ...b }
-    }
+    const saved = useSaved && data.lastBank
+    const b = saved ? { bankCode: data.lastBank!.bankCode, accountNumber: data.lastBank!.accountNumber, accountName: data.lastBank!.accountName }
+      : { bankCode: bank?.code ?? '', accountNumber: acct, accountName: acctName.trim() }
+    if (!b.bankCode) { setError('Choose your bank.'); return }
+    if (!/^\d{10}$/.test(b.accountNumber)) { setError('Enter your 10-digit account number.'); return }
+    if (!b.accountName) { setError('Enter the account name exactly as it is on the bank account.'); return }
+    const body = { amount: amt, ...b }
     setBusy(true); setError('')
     try {
-      const res = await fetch(`/api/customer/referral/${mode}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const res = await fetch('/api/customer/referral/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const d = await res.json().catch(() => null) as { error?: string } | null
       if (!res.ok) { setError(d?.error ?? 'That didn’t go through. Please try again.'); return }
-      setDone(mode === 'move' ? `${formatNaira(amt)} moved into your savings.` : `We’ll send ${formatNaira(amt)} to your bank. You’ll get a notice when it’s paid.`)
+      setDone(`We’ll send ${formatNaira(amt)} to your bank. You’ll get a notice when it’s paid.`)
       setMode(null)
       load()
     } catch { setError('We lost the connection. Check your referral bonus before trying again.') }
@@ -144,13 +136,11 @@ export default function ReferralPage() {
               <dd className="ui-row-value">{formatNaira(data.earned)}</dd>
             </div>
           </dl>
-          {showActions && !mode && (
+          {showActions && online && !mode && (
             <div className="rf-actions">
-              <button type="button" className="ui-btn ui-btn--primary" disabled={data.plans.length === 0} onClick={() => open('move')}>Move to savings</button>
-              {online && <button type="button" className="ui-btn ui-btn--plain" onClick={() => open('withdraw')}>Withdraw</button>}
+              <button type="button" className="ui-btn ui-btn--primary" onClick={() => open('withdraw')}>Withdraw to your bank</button>
             </div>
           )}
-          {showActions && !mode && data.plans.length === 0 && <p className="rf-note">You have no open plan to move it into.</p>}
           {showActions && !online && !mode && <p className="rf-note">To take it as cash, ask your agent to pay it out. You’ll get a code to give them.</p>}
         </section>
 
@@ -158,28 +148,15 @@ export default function ReferralPage() {
 
         {mode && (
           <section className="ui-card rf-form" aria-labelledby="rf-form-h">
-            <h2 id="rf-form-h" className="rf-form-h">{mode === 'move' ? 'Move to savings' : 'Withdraw to your bank'}</h2>
+            <h2 id="rf-form-h" className="rf-form-h">Withdraw to your bank</h2>
             <div className="ag-tf-wrap">
               <div className="ag-tf">
                 <label className="ag-tf-label" htmlFor="rf-amt">Amount (₦)</label>
                 <input id="rf-amt" className="ag-tf-input ag-tf-num" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.,]/g, ''))} />
               </div>
-              <p className="ag-fineprint">Up to {formatNaira(data.balance)}{mode === 'withdraw' ? ', from ₦100' : ''}. No fee.</p>
+              <p className="ag-fineprint">Up to {formatNaira(data.balance)}, from ₦100. No fee.</p>
             </div>
 
-            {mode === 'move' && (
-              <div className="ag-radio-group" role="radiogroup" aria-label="Plan to move it into" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
-                {data.plans.map(p => (
-                  <button key={p.id} type="button" role="radio" aria-checked={planId === p.id} className="ag-radio" onClick={() => setPlanId(p.id)}>
-                    <span className="ag-radio-icon" aria-hidden="true"><Icons.deposit size={20} /></span>
-                    <span className="ag-payee-main"><span className="ui-row-title ui-block">{p.goal}</span></span>
-                    <span className="ui-radio" aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {mode === 'withdraw' && (<>
               {data.lastBank && (
                 <div className="ag-radio-group" role="radiogroup" aria-label="Account to pay into" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
                   {[
@@ -212,11 +189,10 @@ export default function ReferralPage() {
                   </div>
                 </div>
               )}
-            </>)}
 
             <FormError message={error} />
             <div className="rf-actions">
-              <button type="button" className="ui-btn ui-btn--primary" disabled={busy} onClick={submit}>{busy ? 'Sending…' : mode === 'move' ? 'Move' : 'Withdraw'}</button>
+              <button type="button" className="ui-btn ui-btn--primary" disabled={busy} onClick={submit}>{busy ? 'Sending…' : 'Withdraw'}</button>
               <button type="button" className="ui-btn ui-btn--plain" disabled={busy} onClick={() => { setMode(null); setError('') }}>Cancel</button>
             </div>
           </section>

@@ -1,8 +1,8 @@
 'use client'
 
 // Agent → customer details: the customer's referral code (to tell them), who referred them, and their referral bonus.
-// For a cash customer the agent can pay the bonus out in cash — confirmed with a code sent to the customer — or move it
-// into one of their plans. Online customers handle their own bonus.
+// For a cash customer the agent pays the bonus out in cash, confirmed with a code sent to the customer. Online customers
+// withdraw their own bonus. The bonus never goes into savings (owner, 2026-12-06).
 import { useCallback, useEffect, useState } from 'react'
 import CodeBoxes from '@/components/ui/CodeBoxes'
 import { FormError } from '@/components/ui/FormErrors'
@@ -10,7 +10,7 @@ import { Icons } from '@/components/ui/icons'
 import { formatNaira } from '@/lib/format'
 import { parseAmount, type ReferralData } from '@/components/ReferralShared'
 
-type Step = null | { kind: 'move' } | { kind: 'pay' } | { kind: 'code'; resetId: string; sentTo: string; amount: number }
+type Step = null | { kind: 'pay' } | { kind: 'code'; resetId: string; sentTo: string; amount: number }
 
 export default function CustomerReferral({ customerId, name }: { customerId: string; name: string }) {
   const [data, setData] = useState<ReferralData | null>(null)
@@ -18,7 +18,6 @@ export default function CustomerReferral({ customerId, name }: { customerId: str
   const [copied, setCopied] = useState(false)
   const [step, setStep] = useState<Step>(null)
   const [amount, setAmount] = useState('')
-  const [planId, setPlanId] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -58,20 +57,12 @@ export default function CustomerReferral({ customerId, name }: { customerId: str
     const amt = parseAmount(amount)
     if (!(amt > 0)) { setError('Enter an amount.'); return }
     if (amt > data.balance) { setError(`They have ${formatNaira(data.balance)} in their referral bonus.`); return }
-    if (step.kind === 'move' && !planId) { setError('Choose a plan.'); return }
     setBusy(true)
     try {
-      if (step.kind === 'move') {
-        const { ok, d } = await post('/move', { planId, amount: amt })
-        if (!ok) { setError(String(d?.error ?? 'That didn’t go through. Try again.')); return }
-        setDone(`${formatNaira(amt)} moved into their savings.`)
-        setStep(null); load()
-      } else {
-        const { ok, d } = await post('/payout-code', { amount: amt })
-        if (!ok || typeof d?.resetId !== 'string') { setError(String(d?.error ?? 'We couldn’t send the code. Try again.')); return }
-        setCode('')
-        setStep({ kind: 'code', resetId: d.resetId, sentTo: String(d.sentTo ?? ''), amount: amt })
-      }
+      const { ok, d } = await post('/payout-code', { amount: amt })
+      if (!ok || typeof d?.resetId !== 'string') { setError(String(d?.error ?? 'We couldn’t send the code. Try again.')); return }
+      setCode('')
+      setStep({ kind: 'code', resetId: d.resetId, sentTo: String(d.sentTo ?? ''), amount: amt })
     } catch { setError('We lost the connection. Try again.') } finally { setBusy(false) }
   }
 
@@ -80,9 +71,9 @@ export default function CustomerReferral({ customerId, name }: { customerId: str
     try { await navigator.clipboard.writeText(data.code); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { /* not allowed */ }
   }
 
-  const start = (kind: 'move' | 'pay') => {
+  const start = () => {
     if (!data) return
-    setDone(''); setError(''); setAmount(String(data.balance)); setPlanId(data.plans[0]?.id ?? ''); setStep({ kind })
+    setDone(''); setError(''); setAmount(String(data.balance)); setStep({ kind: 'pay' })
   }
 
   return (
@@ -104,13 +95,12 @@ export default function CustomerReferral({ customerId, name }: { customerId: str
           <div><dt>Has referred</dt><dd>{data.referredCount} {data.referredCount === 1 ? 'person' : 'people'}</dd></div>
           <div><dt>Referral bonus</dt><dd>{formatNaira(data.balance)}</dd></div>
         </dl>
-        {data.type === 'online' && data.balance > 0 && <p className="ui-note">{name} moves or withdraws this from their own app.</p>}
+        {data.type === 'online' && data.balance > 0 && <p className="ui-note">{name} withdraws this from their own app.</p>}
         {done && <p className="rf-done" role="status"><Icons.check size={16} aria-hidden="true" /> {done}</p>}
 
         {data.type === 'cash' && data.balance > 0 && !step && (
           <div className="ag-profile-actions">
-            <button type="button" className="ui-btn ui-btn--secondary" onClick={() => start('pay')}><Icons.cash size={18} aria-hidden="true" /> Pay out bonus</button>
-            <button type="button" className="ui-btn ui-btn--secondary" disabled={data.plans.length === 0} onClick={() => start('move')}><Icons.deposit size={18} aria-hidden="true" /> Move to savings</button>
+            <button type="button" className="ui-btn ui-btn--secondary" onClick={start}><Icons.cash size={18} aria-hidden="true" /> Pay out bonus</button>
           </div>
         )}
 
@@ -121,29 +111,19 @@ export default function CustomerReferral({ customerId, name }: { customerId: str
               <p className="ui-note">We sent a code to {step.sentTo}. Hand over {formatNaira(step.amount)}, then enter the code they read to you.</p>
               <CodeBoxes value={code} onChange={setCode} label="6-digit code" autoFocus />
             </>) : (<>
-              <p className="rf-form-h">{step.kind === 'pay' ? 'Pay out bonus in cash' : 'Move bonus to savings'}</p>
+              <p className="rf-form-h">Pay out bonus in cash</p>
               <div className="ag-tf-wrap">
                 <div className="ag-tf">
                   <label className="ag-tf-label" htmlFor={`rfa-${customerId}`}>Amount (₦)</label>
                   <input id={`rfa-${customerId}`} className="ag-tf-input ag-tf-num" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.,]/g, ''))} />
                 </div>
-                <p className="ag-fineprint">{step.kind === 'pay' ? 'We text them a code. Your wallet gets the same amount back.' : `Up to ${formatNaira(data.balance)}. No fee.`}</p>
+                <p className="ag-fineprint">We text them a code. Your wallet gets the same amount back.</p>
               </div>
-              {step.kind === 'move' && (
-                <div className="ag-radio-group" role="radiogroup" aria-label="Plan" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
-                  {data.plans.map(p => (
-                    <button key={p.id} type="button" role="radio" aria-checked={planId === p.id} className="ag-radio" onClick={() => setPlanId(p.id)}>
-                      <span className="ag-payee-main"><span className="ui-row-title ui-block">{p.goal}</span></span>
-                      <span className="ui-radio" aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-              )}
             </>)}
             <FormError message={error} />
             <div className="rf-actions">
               <button type="button" className="ui-btn ui-btn--primary" disabled={busy} onClick={act}>
-                {busy ? 'Please wait…' : step.kind === 'code' ? 'Confirm paid' : step.kind === 'pay' ? 'Send code' : 'Move'}
+                {busy ? 'Please wait…' : step.kind === 'code' ? 'Confirm paid' : 'Send code'}
               </button>
               <button type="button" className="ui-btn ui-btn--plain" disabled={busy} onClick={() => { setStep(null); setError('') }}>Cancel</button>
             </div>

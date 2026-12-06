@@ -165,7 +165,6 @@ export function backfillEvents(rows: SweepRows, opts: { since: Date; agentCodes?
   }
   for (const e of rows.bonusEntries ?? []) {
     if (!inWindow(e.createdAt)) continue
-    if (e.type === 'to_savings' && e.planGoal) out.push(...at(N.bonusMoved({ ref: e.ref, customerId: e.customerId, amount: e.amount, planGoal: e.planGoal }), e.createdAt))
     if (e.type === 'cash_payout' && e.agentId) out.push(...at(N.bonusPaidOut({ ref: e.ref, customerId: e.customerId, agentId: e.agentId, customerName: e.customerName, amount: e.amount }), e.createdAt))
   }
   for (const w of rows.bonusWithdrawals ?? []) {
@@ -273,7 +272,7 @@ async function referralRows(client: PrismaClient, since: Date): Promise<Pick<Swe
   const [bonuses, entries, withdrawals] = await Promise.all([
     client.referralBonus.findMany({ where: { createdAt: { gte: since } }, select: { id: true, referrerId: true, amount: true, createdAt: true, referred: { select: { firstName: true } } } }),
     client.customerWalletEntry.findMany({
-      where: { type: { in: ['to_savings', 'cash_payout'] }, createdAt: { gte: since } },
+      where: { type: 'cash_payout', createdAt: { gte: since } },
       select: { ref: true, type: true, customerId: true, agentId: true, amount: true, createdAt: true, planId: true, customer: { select: { firstName: true, lastName: true } } },
     }),
     client.bonusWithdrawal.findMany({ where: { decidedAt: { gte: since } }, select: { id: true, customerId: true, amount: true, status: true, adminNote: true, decidedAt: true } }),

@@ -25,7 +25,7 @@ export const NOTIFICATION_TONE: Record<NotificationKind, [Tone, IconName]> = {
   withdrawal_requested: ['out', 'withdraw'], transfer_in_review: ['attention', 'pending'], transfer_not_received: ['attention', 'error'],
   auto_debit_failed: ['attention', 'card'], document_approved: ['in', 'check'], document_rejected: ['attention', 'error'],
   registration_fee_paid: ['in', 'check'], registration_fee_paid_agent: ['in', 'check'],
-  referral_bonus_earned: ['in', 'gift'], bonus_moved: ['in', 'deposit'], bonus_withdrawal_paid: ['in', 'cash'],
+  referral_bonus_earned: ['in', 'gift'], bonus_withdrawal_paid: ['in', 'cash'],
   bonus_withdrawal_rejected: ['attention', 'error'], bonus_paid_out: ['out', 'cash'], bonus_paid_out_agent: ['in', 'wallet'],
 }
 

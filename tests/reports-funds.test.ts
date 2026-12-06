@@ -49,10 +49,7 @@ test('balance changes from rows: saving net of fee, fee from savings, refund, pa
   ])
 })
 
-test('a referral bonus moved into a plan raises the balance from that moment (rebuild takes it back off earlier days)', () => {
+test('a cash bonus payout line is not a savings balance change', () => {
   const at = new Date('2026-12-06T09:00:00Z')
-  const changes = balanceChangesFrom([{ type: 'referral_bonus', amount: 500, feeTaken: 0, createdAt: at, agentId: 'a1', customerType: 'online' }], [])
-  assert.equal(changes.length, 1)
-  assert.equal(changes[0].delta, 500)
-  assert.equal(changes[0].kind, 'online')
+  assert.equal(balanceChangesFrom([{ type: 'referral_bonus_cash', amount: 500, feeTaken: 0, createdAt: at, agentId: 'a1', customerType: 'offline' }], []).length, 0)
 })

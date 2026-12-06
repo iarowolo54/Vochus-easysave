@@ -5,7 +5,6 @@ import { money } from '@/lib/money'
 import { ensureReferralCode } from '@/lib/referral-code'
 import { getReferralSettings } from '@/lib/referral-settings'
 import { shortName } from '@/lib/referral'
-import { movablePlanWhere } from '@/lib/bonus-wallet'
 
 export async function referralView(client: PrismaClient, customerId: string) {
   const c = await client.customer.findUnique({
@@ -13,15 +12,13 @@ export async function referralView(client: PrismaClient, customerId: string) {
     select: { id: true, type: true, walletBalance: true, referralDropped: true, referrer: { select: { firstName: true, lastName: true } } },
   })
   if (!c) return null
-  const now = new Date()
-  const [settings, code, earned, referredCount, entries, waiting, plans, lastW] = await Promise.all([
+  const [settings, code, earned, referredCount, entries, waiting, lastW] = await Promise.all([
     getReferralSettings(client),
     ensureReferralCode(client, c.id),
     client.referralBonus.aggregate({ where: { referrerId: c.id }, _sum: { amount: true }, _count: true }),
     client.customer.count({ where: { referredBy: c.id } }),
     client.customerWalletEntry.findMany({ where: { customerId: c.id }, orderBy: { createdAt: 'desc' }, take: 30, select: { ref: true, type: true, amount: true, createdAt: true } }),
     client.bonusWithdrawal.findMany({ where: { customerId: c.id, status: 'Pending' }, orderBy: { requestedAt: 'desc' }, select: { ref: true, amount: true, requestedAt: true, bankName: true, accountNumber: true } }),
-    client.savingsPlan.findMany({ where: movablePlanWhere(c.id, now), orderBy: { startDate: 'desc' }, select: { id: true, goal: true } }),
     client.bonusWithdrawal.findFirst({ where: { customerId: c.id }, orderBy: { requestedAt: 'desc' }, select: { bankCode: true, accountNumber: true, accountName: true } }),
   ])
   const bank = lastW ? bankByCode(lastW.bankCode) : null
@@ -39,7 +36,6 @@ export async function referralView(client: PrismaClient, customerId: string) {
     referralDropped: c.referralDropped,
     entries,
     waiting: waiting.map(w => ({ ref: w.ref, amount: w.amount, requestedAt: w.requestedAt, bank: `${w.bankName} ****${w.accountNumber.slice(-4)}` })),
-    plans,
     lastBank: lastW && bank ? { bankCode: bank.code, bankName: bank.name, accountNumber: lastW.accountNumber, accountName: lastW.accountName } : null,
   }
 }

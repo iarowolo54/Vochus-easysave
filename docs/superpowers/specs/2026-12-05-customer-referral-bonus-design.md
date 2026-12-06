@@ -1,5 +1,10 @@
 # Customer referral bonus — design
 
+> **Changed 2026-12-06 (owner):** the bonus can no longer be moved into savings — it was too confusing. Online customers
+> withdraw it to a bank (same flow as before: no extra password or code); cash customers take it as cash from their agent.
+> Sign-up links an agent emails carry a referral and work for 48 hours, once. Mentions of "move to savings" below are superseded.
+
+
 Date: 2026-12-05 · Status: approved by owner 2026-12-05
 
 ## What it does

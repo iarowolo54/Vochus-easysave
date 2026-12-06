@@ -33,7 +33,7 @@ export type NotificationKind =
   | 'monthly_award_paid' | 'agent_of_the_month'
   | 'withdrawal_requested' | 'transfer_in_review' | 'transfer_not_received' | 'auto_debit_failed'
   | 'document_approved' | 'document_rejected' | 'registration_fee_paid' | 'registration_fee_paid_agent'
-  | 'referral_bonus_earned' | 'bonus_moved' | 'bonus_withdrawal_paid' | 'bonus_withdrawal_rejected' | 'bonus_paid_out' | 'bonus_paid_out_agent'
+  | 'referral_bonus_earned' | 'bonus_withdrawal_paid' | 'bonus_withdrawal_rejected' | 'bonus_paid_out' | 'bonus_paid_out_agent'
 
 export interface NotificationEvent {
   recipient: Recipient
@@ -307,9 +307,7 @@ export const notifications = {
     }]
   },
 
-  bonusMoved(f: { ref: string; customerId: string; amount: number; planGoal: string }): NotificationEvent[] {
-    return [{ recipient: customer(f.customerId), kind: 'bonus_moved', title: `${naira(f.amount)} of your referral bonus went into ${f.planGoal}`, href: '/customer/referral', dedupeKey: `bonus-moved:${f.ref}` }]
-  },
+
 
   bonusWithdrawalPaid(f: { id: string; customerId: string; amount: number }): NotificationEvent[] {
     return [{ recipient: customer(f.customerId), kind: 'bonus_withdrawal_paid', title: `Your referral bonus of ${naira(f.amount)} was sent to your bank`, href: '/customer/referral', dedupeKey: `bonus-withdrawal-paid:${f.id}` }]
