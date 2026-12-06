@@ -2873,3 +2873,17 @@ button.ui-cal-day:disabled:active { transform: none; }
   .ag-guide-body .with-shot { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: var(--ui-s5); align-items: start; }
   .ag-guide-body figure { margin: 0; }
 }
+
+/* Customer referral page (src/app/customer/referral) and the dashboard card */
+.rf-code-card { text-align: center; }
+.rf-code { margin: var(--ui-s2) 0 var(--ui-s4); font-family: var(--ui-font-display); font-size: 2rem; font-weight: 700; letter-spacing: .18em; color: var(--ui-ink); }
+.rf-how { margin: var(--ui-s3) 0 0; font-size: var(--ui-fs-sm); line-height: 1.5; color: var(--ui-ink-2); }
+.rf-balance { font-size: var(--ui-fs-lg); font-weight: 700; }
+.rf-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--ui-s2); margin: var(--ui-s3) 0; }
+.rf-actions .ui-btn { min-height: 48px; }
+.rf-note { margin: 0 0 var(--ui-s3); font-size: var(--ui-fs-sm); color: var(--ui-ink-2); }
+.rf-done { display: flex; gap: var(--ui-s2); align-items: center; margin: var(--ui-s3) 0; padding: var(--ui-s3) var(--ui-s4); border-radius: 12px; background: #eaf6ee; color: var(--ui-brand-ink); font-weight: 600; }
+.rf-form-h { margin: 0 0 var(--ui-s3); font-size: var(--ui-fs-lg); }
+.rf-form .ag-radio-group { margin-bottom: var(--ui-s3); }
+.rf-card { display: flex; align-items: center; gap: var(--ui-s3); width: 100%; text-align: left; }
+.rf-card-code { font-weight: 700; letter-spacing: .12em; }

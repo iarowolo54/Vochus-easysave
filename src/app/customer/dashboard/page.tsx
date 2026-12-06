@@ -33,6 +33,7 @@ import { BULK_SAVINGS_LABEL, isEligiblePlan, selectableKeys } from '@/lib/catchu
 import NotificationBell from '@/components/ui/NotificationBell'
 import { useFundingMode } from '@/lib/use-funding-mode'
 import { buildSlots, currentSlot, dateKey, dayDeposits, hasEnded, isWeekly } from '@/lib/savings-card'
+import ReferralCard from '@/components/customer/ReferralCard'
 
 type Plan = {
   id: string; dailyAmount: number; periodDays: number; cadence?: string; goal: string
@@ -404,6 +405,8 @@ export default function CustomerDashboard() {
           </button>
         )}
 
+
+        <ReferralCard hideAmounts={hideBalance} />
 
         <div className="ui-section-head">
           <h2>Recent savings</h2>
