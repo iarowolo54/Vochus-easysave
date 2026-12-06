@@ -238,6 +238,16 @@ export async function POST(req: NextRequest) {
   const referrer = invite?.referrerId && !invite.usedAt ? await prisma.customer.findUnique({ where: { id: invite.referrerId }, select: REFERRER_SELECT }) : null
   const referral = referralOnApproval(referrer, { agentId: agentDbId, phone: String(phone) })
 
+  // Claim a referral link before the account exists, in one conditional write, so two sign-ups sent at the same
+  // moment can't both use it. The claim is handed back if the account can't be created.
+  if (invite?.referrerId) {
+    const claimed = await prisma.customerInvite.updateMany({ where: { id: invite.id, usedAt: null }, data: { usedAt: new Date() } })
+    if (claimed.count !== 1) return NextResponse.json({ error: inviteClosedMessage('used'), code: 'invite_closed' }, { status: 410 })
+  }
+  const releaseClaim = () => invite?.referrerId
+    ? prisma.customerInvite.updateMany({ where: { id: invite.id, customerId: null }, data: { usedAt: null } }).catch(() => undefined)
+    : Promise.resolve(undefined)
+
   const customer = await prisma.customer.create({
     data: {
       customerId,
@@ -273,7 +283,7 @@ export async function POST(req: NextRequest) {
       },
     },
     include: { savingsPlans: true },
-  })
+  }).catch(async (e: unknown) => { await releaseClaim(); throw e })
 
   // Consume the email verification (all rows for this email) so it can't be reused.
   // Only the verified row, so the daily send count onboarding shares isn't reset.
