@@ -184,7 +184,14 @@ export async function payOutCashBonus(
     const balance = await client.$transaction(async tx => {
       const after = await debit(tx, c.id, amount)
       const ref = genTxnRef('RBC')
-      await tx.agent.update({ where: { id: input.agent.id }, data: { walletBalance: { increment: amount } } })
+      const agentAfter = await tx.agent.update({ where: { id: input.agent.id }, data: { walletBalance: { increment: amount } }, select: { walletBalance: true } })
+      // A line in the agent's transaction history for the wallet money they got back. No plan: savings are untouched.
+      await tx.transaction.create({
+        data: {
+          ref, agentId: input.agent.id, customerId: c.id, type: 'referral_bonus_cash', amount, method: 'Cash', status: 'Done',
+          walletAfter: money(agentAfter.walletBalance), note: `Referral bonus paid in cash to ${c.firstName} ${c.lastName}; your wallet got ${naira(amount)} back`,
+        },
+      })
       await tx.customerWalletEntry.create({ data: { customerId: c.id, type: 'cash_payout', amount, balanceAfter: after, ref, agentId: input.agent.id } })
       await tx.auditLog.create({
         data: {
