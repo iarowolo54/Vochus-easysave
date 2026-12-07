@@ -622,7 +622,7 @@ export default function EnrolPage() {
                 <div className="ag-grid-2">
                   <Field id="nokr" label="Relationship">
                     <select id="nokr" className="ag-tf-input ag-tf-select" value={form.nokRelation} onChange={e => set('nokRelation', e.target.value)}>
-                      <option>Spouse</option><option>Parent</option><option>Sibling</option><option>Friend</option>
+                      <option>Spouse</option><option>Parent</option><option>Sibling</option><option>Child</option><option>Friend</option>
                     </select>
                   </Field>
                   <Field id="nokp" label="Phone">
