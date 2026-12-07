@@ -26,10 +26,20 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     prisma.bulkMessageRecipient.count({ where }),
     prisma.bulkMessageRecipient.groupBy({ by: ['status'], where: { bulkMessageId: id }, _count: true }),
   ])
-  const { filters, idemKey: _k, ...rest } = m
+  const { filters: raw, idemKey: _k, ...rest } = m
   void _k
+  const filters = JSON.parse(raw) as BulkFilters
+  // Names of hand-picked people, so a scheduled send can be edited with them shown.
+  const [pc, pa] = await Promise.all([
+    filters.pickedCustomerIds.length ? prisma.customer.findMany({ where: { id: { in: filters.pickedCustomerIds } }, select: { id: true, customerId: true, firstName: true, lastName: true, type: true } }) : [],
+    filters.pickedAgentIds.length ? prisma.agent.findMany({ where: { id: { in: filters.pickedAgentIds } }, select: { id: true, agentId: true, name: true } }) : [],
+  ])
+  const picked = [
+    ...pc.map(c => ({ kind: 'customer' as const, id: c.id, displayId: c.customerId, name: `${c.firstName} ${c.lastName}`.trim(), note: c.type === 'online' ? 'Online customer' : 'Cash customer' })),
+    ...pa.map(a => ({ kind: 'agent' as const, id: a.id, displayId: a.agentId, name: a.name, note: 'Agent' })),
+  ]
   return NextResponse.json({
-    send: { ...rest, filters: JSON.parse(filters) as BulkFilters, summary: bulkSummary(JSON.parse(filters) as BulkFilters) },
+    send: { ...rest, filters, picked, summary: bulkSummary(filters) },
     counts: Object.fromEntries(byStatus.map(s => [s.status, s._count])),
     recipients, total, page, pages: Math.max(1, Math.ceil(total / PAGE)),
   })

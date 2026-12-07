@@ -21,11 +21,8 @@ export type Channel = 'sms' | 'email'
 export type BulkTexts = { smsText: string | null; emailSubject: string | null; emailBody: string | null }
 export type BulkRequest = { filters: BulkFilters; channelMode: ChannelMode; scheduledAt: Date | null; idemKey: string } & BulkTexts
 
-export const SMS_MAX = 918 // 6 plain pages
-export const SUBJECT_MAX = 120
-export const EMAIL_BODY_MAX = 5000
-export const MIN_AHEAD_MS = 5 * 60_000
-export const MAX_AHEAD_MS = 30 * 86_400_000
+import { EMAIL_BODY_MAX, MAX_AHEAD_MS, MIN_AHEAD_MS, SMS_MAX, SUBJECT_MAX } from '@/lib/bulk-limits'
+export { EMAIL_BODY_MAX, MAX_AHEAD_MS, MIN_AHEAD_MS, SMS_MAX, SUBJECT_MAX }
 const GROUPS: readonly Group[] = ['cash', 'online', 'agents']
 const MODES: readonly ChannelMode[] = ['usual', 'sms', 'email', 'both']
 const IDS_MAX = 2000
