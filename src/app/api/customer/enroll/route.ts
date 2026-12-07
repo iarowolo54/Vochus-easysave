@@ -19,8 +19,8 @@ import { checkLoginThrottle, recordLoginFailure, clearLoginThrottle } from '@/li
 import { sendLoginAlert } from '@/lib/login-alert'
 import { alertEmailFor } from '@/lib/email-alerts'
 import { validateDob, validateGender, validateState, validateLga } from '@/lib/customer-fields'
-import { referralOnApproval, REFERRER_SELECT } from '@/lib/referral'
-import { newReferralCode } from '@/lib/referral-code'
+import { referralOnApproval, REFERRER_SELECT, linkReferrerError, LINK_CLOSED } from '@/lib/referral'
+import { newReferralCode, normalizeReferralCode } from '@/lib/referral-code'
 import { inviteClosedMessage, referralInviteState } from '@/lib/referral-invite'
 
 const RESUME_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json()
-  const { ref, aid, firstName, lastName, phone, email, dob, address, gender, state, lga, bvn,
+  const { ref, aid, r: rawLinkCode, firstName, lastName, phone, email, dob, address, gender, state, lga, bvn,
           nokName, nokRelation, nokPhone, photoUrl, dailyAmount, periodDays, goal, password, cadence, plans, startDate, endDate } = body
 
   if (!firstName || !lastName || !phone || !email || !address || !nokName || !nokRelation || !nokPhone || !password) {
@@ -149,13 +149,25 @@ export async function POST(req: NextRequest) {
 
   const invite = typeof ref === 'string' && ref ? await prisma.customerInvite.findUnique({ where: { token: ref } }) : null
 
-  const agent = invite
+  // An online customer's own link (?r=CODE, src/lib/referral.ts): the agent is the referrer's agent right now — never
+  // anything from the request — so the link follows the customer if they move and can't be edited to point elsewhere.
+  const linkCode = !invite && typeof rawLinkCode === 'string' ? normalizeReferralCode(rawLinkCode) : null
+  const linkReferrer = linkCode ? await prisma.customer.findUnique({ where: { referralCode: linkCode }, select: REFERRER_SELECT }) : null
+  if (linkCode) {
+    const owner = linkReferrer ? await prisma.agent.findUnique({ where: { id: linkReferrer.agentId }, select: { status: true } }) : null
+    const closed = linkReferrerError(linkReferrer, owner?.status === 'Active', { phone: String(phone ?? ''), email: String(email ?? '') })
+    if (closed) return NextResponse.json({ error: closed, code: closed === LINK_CLOSED ? 'invite_closed' : 'own_link' }, { status: closed === LINK_CLOSED ? 410 : 400 })
+  }
+
+  const agent = linkReferrer
+    ? await prisma.agent.findUnique({ where: { id: linkReferrer.agentId } })
+    : invite
     ? await prisma.agent.findUnique({ where: { id: invite.agentId } })
     : typeof aid === 'string' && aid
       ? await prisma.agent.findFirst({ where: { agentId: aid } })
       : null
 
-  const agentDbId = invite?.agentId ?? agent?.id
+  const agentDbId = linkReferrer?.agentId ?? invite?.agentId ?? agent?.id
 
   if (!agent || !agentDbId) {
     return NextResponse.json({ error: 'Invalid invite link — ask your agent for a new link' }, { status: 400 })
@@ -235,7 +247,8 @@ export async function POST(req: NextRequest) {
 
   // An agent's referral invite: the referral is checked again now (the referrer may have moved agent or closed since)
   // and only for an unused invite, so one invite can't refer twice.
-  const referrer = invite?.referrerId && !invite.usedAt ? await prisma.customer.findUnique({ where: { id: invite.referrerId }, select: REFERRER_SELECT }) : null
+  const referrer = linkReferrer
+    ?? (invite?.referrerId && !invite.usedAt ? await prisma.customer.findUnique({ where: { id: invite.referrerId }, select: REFERRER_SELECT }) : null)
   const referral = referralOnApproval(referrer, { agentId: agentDbId, phone: String(phone) })
 
   // Claim a referral link before the account exists, in one conditional write, so two sign-ups sent at the same

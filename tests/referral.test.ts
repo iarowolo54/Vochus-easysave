@@ -47,3 +47,29 @@ test('approval: the saved reason says what happened, in plain words, for each ca
 test('approval: no code given — nothing to drop', () => {
   assert.deepEqual(referralOnApproval(null, { agentId: 'a1', phone: '08099999999' }), { referredBy: null, dropped: null })
 })
+
+import { linkReferrerError, LINK_CLOSED, referralLinkPath } from '../src/lib/referral'
+
+const tunde = { ...ada, id: 'c2', type: 'online', email: 'tunde@example.test', phone: '08035551202' }
+
+test('link: an active online customer whose agent is active — the link works', () => {
+  assert.equal(linkReferrerError(tunde, true), null)
+  assert.equal(linkReferrerError(tunde, true, { phone: '08099999999', email: 'new@example.test' }), null)
+})
+
+test('link: unknown code, a cash customer, an inactive customer or an inactive agent — the link is closed', () => {
+  assert.equal(linkReferrerError(null, true), LINK_CLOSED)
+  assert.equal(linkReferrerError({ ...tunde, type: 'offline' }, true), LINK_CLOSED)
+  assert.equal(linkReferrerError({ ...tunde, status: 'Closed' }, true), LINK_CLOSED)
+  assert.equal(linkReferrerError(tunde, false), LINK_CLOSED)
+  assert.equal(LINK_CLOSED, 'This link is no longer active. Ask the person who sent it for a new one, or contact Vochus.')
+})
+
+test('link: nobody signs up through their own link, by phone or email', () => {
+  assert.equal(linkReferrerError(tunde, true, { phone: '+2348035551202' }), 'You can’t sign up with your own link.')
+  assert.equal(linkReferrerError(tunde, true, { email: ' TUNDE@example.test ' }), 'You can’t sign up with your own link.')
+})
+
+test('link: the path carries only the code', () => {
+  assert.equal(referralLinkPath('TQ7KM2'), '/customer/enroll?r=TQ7KM2')
+})

@@ -4,7 +4,7 @@ import type { PrismaClient } from '@prisma/client'
 import { normalizePhone } from '@/lib/phone'
 import { normalizeReferralCode } from '@/lib/referral-code'
 
-export type ReferrerFacts = { id: string; agentId: string; status: string; phone: string; firstName: string; lastName: string; type: string }
+export type ReferrerFacts = { id: string; agentId: string; status: string; phone: string; firstName: string; lastName: string; type: string; email?: string | null }
 
 export const NO_SUCH_CODE = 'No customer has this code. Check it and try again.'
 export const OTHER_AGENT = 'This code belongs to a customer of another agent.'
@@ -20,7 +20,7 @@ export function referrerError(r: ReferrerFacts | null, ctx: { agentId: string; n
   return null
 }
 
-export const REFERRER_SELECT = { id: true, agentId: true, status: true, phone: true, firstName: true, lastName: true, type: true } as const
+export const REFERRER_SELECT = { id: true, agentId: true, status: true, phone: true, firstName: true, lastName: true, type: true, email: true } as const
 
 export async function findReferrer(
   client: Pick<PrismaClient, 'customer'>, rawCode: unknown, ctx: { agentId: string; newPhone?: string },
@@ -63,4 +63,24 @@ export async function referrerIdFromBody(
   if (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '')) return { ok: true, referrerId: null }
   const found = await findReferrer(client, raw, ctx)
   return found.ok ? { ok: true, referrerId: found.referrer.id } : found
+}
+
+// ── An online customer's own sign-up link (owner, 2026-12-07) ────────────────────────────────────────────────────
+// One link per customer, usable by anyone, any number of times. It carries only their code: the agent is read from
+// the customer at the moment a friend signs up, so it follows them if they move and can't be edited to point elsewhere.
+
+export const LINK_CLOSED = 'This link is no longer active. Ask the person who sent it for a new one, or contact Vochus.'
+export const OWN_LINK = 'You can’t sign up with your own link.'
+
+export { referralLinkPath } from '@/components/ReferralShared'
+
+/** Why a friend can't sign up through this customer's link, or null when they can. `agentActive`: the referrer's agent. */
+export function linkReferrerError(
+  r: ReferrerFacts | null, agentActive: boolean, friend?: { phone?: string; email?: string },
+): string | null {
+  if (!r || r.type !== 'online' || r.status !== 'Active' || !agentActive) return LINK_CLOSED
+  if (friend?.phone && normalizePhone(friend.phone) === normalizePhone(r.phone)) return OWN_LINK
+  const mail = (v: string | null | undefined) => (v ?? '').trim().toLowerCase()
+  if (friend?.email && r.email && mail(friend.email) === mail(r.email)) return OWN_LINK
+  return null
 }

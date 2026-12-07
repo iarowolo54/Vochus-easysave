@@ -16,3 +16,6 @@ export const ENTRY_LABEL: Record<string, { label: string; sign: '+' | '−' }> =
 
 /** "500" / "500.5" → number, or NaN. Commas allowed. */
 export const parseAmount = (s: string) => Number(s.replace(/,/g, '').trim() || 'NaN')
+
+/** An online customer's own sign-up link (path only; the page adds its own address). */
+export const referralLinkPath = (code: string) => `/customer/enroll?r=${encodeURIComponent(code)}`

@@ -1,5 +1,6 @@
-// A referral sign-up link (an agent's invite carrying a referral) is open for a short time and for one sign-up only,
-// so a forwarded or old link can't be used by someone else. Agents' general invite links (no referral) are unchanged.
+// Agent-emailed referral sign-up links (an invite carrying a referral) were open for 48 hours and one sign-up only.
+// Agents no longer send them (owner, 2026-12-07: online customers share their own link, src/lib/referral.ts); this
+// stays so links already sent keep the same rule until they run out. Agents' general invite links are unchanged.
 export const REFERRAL_INVITE_HOURS = 48
 
 export type InviteState = 'ok' | 'used' | 'expired'

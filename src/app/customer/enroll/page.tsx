@@ -69,6 +69,8 @@ function EnrollContent() {
   const searchParams = useSearchParams()
   const ref = searchParams.get('ref') ?? ''
   const aid = searchParams.get('aid') ?? ''
+  // An online customer's own sign-up link: their referral code (the agent comes from them, on the server).
+  const linkCode = searchParams.get('r') ?? ''
   const planParam = searchParams.get('plan')
 
   const parsedPlan = planParam?.match(/(\d+)x(\d+)d/)
@@ -150,7 +152,7 @@ function EnrollContent() {
   /** Seconds until a new email code can be requested (the server allows one a minute). */
   const [resendIn, setResendIn] = useState(0)
   /** The agent who sent the invite, shown on the welcome screen. */
-  const [invite, setInvite] = useState<{ firstName: string; area: string | null; photo: string | null } | null>(null)
+  const [invite, setInvite] = useState<{ firstName: string; area: string | null; photo: string | null; referredBy: string | null } | null>(null)
   /** The link's agent is no longer active, so say so now rather than after the whole form. */
   const [inviteClosed, setInviteClosed] = useState(false)
   const [closedText, setClosedText] = useState('')
@@ -159,10 +161,11 @@ function EnrollContent() {
   useEffect(() => () => { streamRef.current?.getTracks().forEach(t => t.stop()) }, [])
 
   useEffect(() => {
-    if (!aid && !ref) return
+    if (!aid && !ref && !linkCode) return
     const q = new URLSearchParams()
     if (ref) q.set('ref', ref)
     if (aid) q.set('aid', aid)
+    if (linkCode) q.set('r', linkCode)
     fetch(`/api/customer/enroll/invite?${q}`)
       .then(async r => {
         if (r.status === 410) {
@@ -173,7 +176,7 @@ function EnrollContent() {
         return r.ok ? r.json() : null
       })
       .then(d => {
-        if (d?.firstName) setInvite({ firstName: d.firstName, area: d.area ?? null, photo: d.photo ?? null })
+        if (d?.firstName) setInvite({ firstName: d.firstName, area: d.area ?? null, photo: d.photo ?? null, referredBy: typeof d.referredBy === 'string' && linkCode ? d.referredBy : null })
         // An invite your agent sent with your details: fill in what they typed (only empty fields, so a saved draft wins).
         const p = d?.prefill as { firstName: string; lastName: string; phone: string; email: string } | null | undefined
         if (p) {
@@ -182,7 +185,7 @@ function EnrollContent() {
         }
       })
       .catch(() => {}) // The welcome screen works without it.
-  }, [aid, ref])
+  }, [aid, ref, linkCode])
 
   useEffect(() => {
     if (resendIn <= 0) return
@@ -215,20 +218,20 @@ function EnrollContent() {
 
   useEffect(() => {
     const d = readDraft()
-    if (d && d.aid === aid && d.ref === ref) setResume(d)
+    if (d && d.aid === aid && d.ref === ref && (d.r ?? '') === linkCode) setResume(d)
     else if (d) clearDraft()
     draftReady.current = true
-  }, [aid, ref])
+  }, [aid, ref, linkCode])
 
   useEffect(() => {
     if (!draftReady.current || result || screen === 'intro') return
     const t = setTimeout(() => writeDraft({
-      v: 1, savedAt: Date.now(), aid, ref, screen,
+      v: 1, savedAt: Date.now(), aid, ref, r: linkCode, screen,
       firstName, lastName, phone, email, verifiedEmail: emailVerified ? email : '', verifiedAt: emailVerified ? verifiedAt : 0, dob, gender, address, state, lga,
       nokName, nokRelation, nokPhone, plans, plan: { daily, period, goal, cadence, start: planStart, ...(flexible ? { flexEnd } : {}) }, startGoal,
     }), 400)
     return () => clearTimeout(t)
-  }, [aid, ref, screen, firstName, lastName, phone, email, emailVerified, verifiedAt, dob, gender, address, state, lga, nokName, nokRelation, nokPhone, plans, daily, period, goal, cadence, flexible, flexEnd, startGoal, result])
+  }, [aid, ref, linkCode, screen, firstName, lastName, phone, email, emailVerified, verifiedAt, dob, gender, address, state, lga, nokName, nokRelation, nokPhone, plans, daily, period, goal, cadence, flexible, flexEnd, startGoal, result])
 
   function continueDraft(d: Draft) {
     setFirstName(d.firstName); setLastName(d.lastName); setPhone(d.phone); setEmail(d.email)
@@ -496,7 +499,7 @@ function EnrollContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ref, aid, firstName, lastName, phone, email, dob, address, state, lga, gender, bvn,
+          ref, aid, r: linkCode || undefined, firstName, lastName, phone, email, dob, address, state, lga, gender, bvn,
           nokName, nokRelation, nokPhone, photoUrl: photo, password,
           // This API takes the amount per payment and divides weekly / monthly amounts itself. It reads the first
           // plan's length as days but the other plans' lengths in weeks or months, so send each the way it reads it.
@@ -586,7 +589,9 @@ function EnrollContent() {
                 {invite.photo
                   ? <img src={invite.photo} alt="" />
                   : <span className="cu-invite-initial" aria-hidden="true">{invite.firstName[0]}</span>}
-                <span>Invited by <strong>{invite.firstName}</strong>, your agent{invite.area ? ` in ${invite.area}` : ''}</span>
+                {invite.referredBy
+                  ? <span><strong>{invite.referredBy}</strong> invited you. Your agent is <strong>{invite.firstName}</strong>{invite.area ? ` in ${invite.area}` : ''}</span>
+                  : <span>Invited by <strong>{invite.firstName}</strong>, your agent{invite.area ? ` in ${invite.area}` : ''}</span>}
               </p>
             )}
             <h1 className="cu-hello-title">{resume?.firstName ? `Welcome back, ${resume.firstName}` : 'Let’s save for what matters to you'}</h1>
@@ -1106,7 +1111,7 @@ const DRAFT_TTL = 24 * 60 * 60 * 1000
 const CONFIRM_FRESH_MS = 25 * 60 * 1000
 
 type Draft = {
-  v: 1; savedAt: number; aid: string; ref: string; screen: Screen
+  v: 1; savedAt: number; aid: string; ref: string; r?: string; screen: Screen
   firstName: string; lastName: string; phone: string; email: string; verifiedEmail: string
   /** When the email was confirmed (ms); missing in drafts saved before this was kept, which then confirm again. */
   verifiedAt?: number

@@ -3,6 +3,8 @@ import sharp from 'sharp'
 import { prisma } from '@/lib/prisma'
 import { enrolRateLimiter, clientIp } from '@/lib/rate-limit'
 import { inviteClosedMessage, referralInviteState } from '@/lib/referral-invite'
+import { REFERRER_SELECT, linkReferrerError, shortName } from '@/lib/referral'
+import { normalizeReferralCode } from '@/lib/referral-code'
 
 // Unauthenticated trust card for the enrol welcome screen: who invited this
 // customer. Returns only the agent's first name, their area, and a SMALL
@@ -37,6 +39,7 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   const aid = searchParams.get('aid')?.trim()
   const ref = searchParams.get('ref')?.trim()
+  const r = searchParams.get('r')?.trim()
 
   // Resolve the agent from an invite token (ref) first, else the agent id (aid).
   let agentDbId: string | null = null
@@ -44,6 +47,16 @@ export async function GET(req: NextRequest) {
   // while unused: the token is the secret that was emailed to them.
   let prefill: { firstName: string; lastName: string; phone: string; email: string } | null = null
   let referredBy: string | null = null
+  // An online customer's own link (?r=CODE): the friend joins that customer's agent as it is right now.
+  if (!ref && r) {
+    const code = normalizeReferralCode(r)
+    const referrer = code ? await prisma.customer.findUnique({ where: { referralCode: code }, select: REFERRER_SELECT }) : null
+    const owner = referrer ? await prisma.agent.findUnique({ where: { id: referrer.agentId }, select: { status: true } }) : null
+    const closed = linkReferrerError(referrer, owner?.status === 'Active')
+    if (closed || !referrer) return NextResponse.json({ error: closed, reason: 'closed' }, { status: 410 })
+    agentDbId = referrer.agentId
+    referredBy = shortName(referrer)
+  }
   if (ref) {
     const invite = await prisma.customerInvite.findUnique({ where: { token: ref }, select: { agentId: true, usedAt: true, createdAt: true, firstName: true, lastName: true, phone: true, email: true, referrerId: true } })
     agentDbId = invite?.agentId ?? null

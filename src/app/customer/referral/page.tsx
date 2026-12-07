@@ -12,7 +12,7 @@ import { FormSkeleton } from '@/components/ui/Skeleton'
 import { Icons } from '@/components/ui/icons'
 import { NIGERIAN_BANKS } from '@/lib/banks'
 import { formatDate, formatNaira } from '@/lib/format'
-import { ENTRY_LABEL, parseAmount, type ReferralData } from '@/components/ReferralShared'
+import { ENTRY_LABEL, parseAmount, referralLinkPath, type ReferralData } from '@/components/ReferralShared'
 
 type Mode = null | 'withdraw'
 
@@ -73,10 +73,15 @@ export default function ReferralPage() {
 
   async function copy() {
     if (!data) return
-    const text = `Join me on Vochus Easy Save. Ask my agent to sign you up and give them my referral code: ${data.code}`
+    // Online customers share a sign-up link (the friend fills in their own details and joins this customer's agent).
+    const link = `${window.location.origin}${referralLinkPath(data.code)}`
+    const isOnline = data.type === 'online'
+    const text = isOnline
+      ? `Join me on Vochus Easy Save. Sign up here: ${link}`
+      : `Join me on Vochus Easy Save. Ask my agent to sign you up and give them my referral code: ${data.code}`
     try {
       if (navigator.share) { await navigator.share({ text }); return }
-      await navigator.clipboard.writeText(data.code)
+      await navigator.clipboard.writeText(isOnline ? link : data.code)
       setCopied(true); setTimeout(() => setCopied(false), 2500)
     } catch { /* closed the share sheet */ }
   }
@@ -116,12 +121,13 @@ export default function ReferralPage() {
           <p className="ui-row-sub">Your referral code</p>
           <p className="rf-code" aria-label={`Your referral code is ${data.code.split('').join(' ')}`}>{data.code}</p>
           <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={copy}>
-            <Icons.share size={18} aria-hidden="true" /> {copied ? 'Copied' : 'Share code'}
+            <Icons.share size={18} aria-hidden="true" /> {copied ? 'Copied' : online ? 'Share link' : 'Share code'}
           </button>
           <p className="rf-how">
-            {data.on && data.amount > 0
-              ? <>Send a friend to your agent with this code. When your agent signs them up and they make their first saving, you get {formatNaira(data.amount, { minor: false })}.</>
-              : <>Send a friend to your agent with this code. Referral bonuses are paused right now.</>}
+            {online ? 'Send a friend your link to sign up. For a friend who saves in cash, give your agent this code.' : 'Send a friend to your agent with this code.'}
+            {' '}{data.on && data.amount > 0
+              ? <>When they make their first saving, you get {formatNaira(data.amount, { minor: false })}.</>
+              : 'Referral bonuses are paused right now.'}
           </p>
         </section>
 
