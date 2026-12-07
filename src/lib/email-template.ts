@@ -16,6 +16,8 @@ export type EmailContent = {
   statusLabel: string
   heading: string
   intro?: string
+  /** Free-text paragraphs after the intro, for a message someone typed. A single newline inside one becomes a line break. */
+  paragraphs?: string[]
   /** A picture under the intro, centred. Only for a celebration; `src` may be `cid:` for an attached file. */
   image?: { src: string; alt: string; width: number; height: number }
   amount?: string
@@ -119,6 +121,16 @@ export function renderEmail(c: EmailContent): string {
 
   const intro = c.intro
     ? `<p class="body" style="margin:12px 0 0;font-family:${FONT};font-size:16px;line-height:26px;color:${BODY}">${e(c.intro)}</p>`
+    : ''
+
+  const paras = c.paragraphs?.filter((t) => t.trim() !== '').length
+    ? section(
+        c.paragraphs
+          .filter((t) => t.trim() !== '')
+          .map((t, i) => `<p class="body msg-p" style="margin:${i ? 16 : 0}px 0 0;font-family:${FONT};font-size:16px;line-height:26px;color:${BODY};word-break:break-word">${e(t.trim()).replace(/\r?\n/g, '<br>')}</p>`)
+          .join(''),
+        20,
+      )
     : ''
 
   const image = c.image
@@ -258,7 +270,7 @@ export function renderEmail(c: EmailContent): string {
           status + `<h1 class="h1 ink" style="margin:0;font-family:${FONT};font-size:30px;line-height:37px;font-weight:700;letter-spacing:-0.3px;color:${INK}">${e(c.heading)}</h1>` + intro,
           36,
         ) +
-        image + plainAmount + banner + code + reason + nextStep + button + list + details + tips + note,
+        paras + image + plainAmount + banner + code + reason + nextStep + button + list + details + tips + note,
     ) +
     `</td></tr>` +
     `<tr><td class="muted foot" align="center" style="padding:22px 24px 0;font-family:${FONT};font-size:13px;line-height:20px;color:${FOOT}">${footerHelp(c)}Vochus Easy Save &middot; Zipwaves Technologies Limited</td></tr>` +

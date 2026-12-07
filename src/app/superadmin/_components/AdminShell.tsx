@@ -80,6 +80,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     items: [
       { label: 'Support chat', screen: 'support', icon: 'chat', href: '/superadmin/support', badge: 'supportUnread' },
       { label: 'Pop-up messages', screen: 'messages', icon: 'bell', href: '/superadmin/messages' },
+      { label: 'Send SMS or email', screen: 'bulk-messages', icon: 'send', href: '/superadmin/bulk-messages' },
       { label: 'Problems reported', screen: 'reports', icon: 'report', href: '/superadmin/reports', badge: 'reports' },
     ],
   },

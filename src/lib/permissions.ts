@@ -42,6 +42,7 @@ export const SCREENS = [
   { key: 'devices', label: 'Devices', group: 'Staff & security', actions: VM, manageNote: 'Reset a device' },
   { key: 'audit', label: 'Audit log', group: 'Staff & security', actions: V },
   { key: 'messages', label: 'Pop-up messages', group: 'Messages', actions: VM, manageNote: 'Create, edit, switch off and delete pop-up messages' },
+  { key: 'bulk-messages', label: 'Send SMS or email', group: 'Messages', actions: VM, manageNote: 'Send, schedule, edit and cancel bulk SMS and email; sending SMS costs money' },
   { key: 'reports', label: 'Problems reported', group: 'Messages', actions: VM, manageNote: 'Update the status of a report' },
   { key: 'support', label: 'Support chat', group: 'Messages', actions: VM, manageNote: 'Reply to agents and customers, start a chat, close or reopen one' },
 ] as const satisfies readonly ScreenDef[]
