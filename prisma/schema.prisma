@@ -1267,3 +1267,56 @@ model FundsSnapshotAgent {
   @@unique([day, agentId])
   @@index([agentId])
 }
+
+/// A bulk SMS/email send from the super admin (docs/superpowers/specs/2026-12-07-bulk-messages-design.md).
+/// status: Scheduled | Sending | Done | NotSent | Cancelled. filters is JSON (BulkFilters in src/lib/bulk-audience.ts).
+/// Recipient rows are written when it starts, so a scheduled send reaches the group as it is on the day.
+model BulkMessage {
+  id            String                 @id @default(cuid())
+  status        String                 @default("Scheduled")
+  filters       String
+  channelMode   String
+  smsText       String?
+  emailSubject  String?
+  emailBody     String?
+  scheduledAt   DateTime
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  notSentReason String?
+  estPeople     Int
+  estSmsPages   Int
+  estCost       Float
+  sentCount     Int                    @default(0)
+  failedCount   Int                    @default(0)
+  smsPagesSent  Int                    @default(0)
+  idemKey       String                 @unique
+  createdById   String?
+  createdByName String
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  recipients    BulkMessageRecipient[]
+
+  @@index([status, scheduledAt])
+}
+
+/// One person on one channel of a bulk send. status: Waiting | Sending | Sent | Failed. body is the final text.
+model BulkMessageRecipient {
+  id            String      @id @default(cuid())
+  bulkMessageId String
+  bulkMessage   BulkMessage @relation(fields: [bulkMessageId], references: [id])
+  kind          String
+  personId      String
+  displayId     String
+  name          String
+  channel       String
+  to            String
+  body          String
+  pages         Int         @default(0)
+  status        String      @default("Waiting")
+  error         String?
+  claimedAt     DateTime?
+  sentAt        DateTime?
+
+  @@unique([bulkMessageId, channel, to])
+  @@index([bulkMessageId, status])
+}
