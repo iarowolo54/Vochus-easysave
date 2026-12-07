@@ -214,7 +214,10 @@ export default function AgentDetailPage() {
       <header className="am-hero">
         <Avatar name={agent.name} photoUrl={photo?.photoUrl} tone={agent.status === 'Active' ? 'green' : 'amber'} />
         <div className="am-hero-main">
-          <h1>{agent.name}</h1>
+          <div className="am-hero-title">
+            <h1>{agent.name}</h1>
+            <StatusBadge s={agent.status} />
+          </div>
           <p className="am-hero-meta">{[agent.agentId, agent.location, agent.phone].filter(Boolean).join(' · ')}</p>
           {agent.accountName && (
             <p className="am-bank">
@@ -224,7 +227,6 @@ export default function AgentDetailPage() {
           )}
         </div>
         <div className="am-hero-end">
-          <StatusBadge s={agent.status} />
           {agent.deviceBound && (
             <button type="button" className="btn btn-outline btn-sm" onClick={() => { setResetError(''); setConfirmReset(true) }}>
               <Icons.device size={16} aria-hidden="true" /> Reset device

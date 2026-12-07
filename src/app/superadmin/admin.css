@@ -961,12 +961,14 @@
 .admin-root .am-back:hover { color: var(--text); }
 .admin-root .am-hero { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
 .admin-root .am-hero .av { width: 56px; height: 56px; font-size: 18px; }
-.admin-root .am-hero-main { flex: 1; min-width: 0; }
+.admin-root .am-hero-main { flex: 1 1 280px; min-width: 0; }
 .admin-root .am-hero-main h1 { font-family: var(--display); font-size: 28px; font-weight: 800; letter-spacing: -.5px; line-height: 1.15; overflow-wrap: anywhere; }
+.admin-root .am-hero-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .admin-root .am-hero-meta { color: var(--text2); font-size: 14px; margin-top: 4px; }
 .admin-root .am-bank { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--text); }
 .admin-root .am-bank svg { color: var(--text2); flex-shrink: 0; }
 .admin-root .am-hero-end { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.admin-root .am-hero-end > .btn { min-height: 40px; font-size: 13.5px; }
 .admin-root .am-tabs { overflow-x: auto; scrollbar-width: none; }
 .admin-root .am-tabs .tab { flex-shrink: 0; }
 .admin-root .am-tab-count { margin-left: 6px; color: var(--text3); font-weight: 600; }
@@ -1057,8 +1059,11 @@
   .admin-root .am-stats-3, .admin-root .am-stats-4 { grid-template-columns: repeat(2, 1fr); }
   .admin-root .am-stats-3 > :last-child { grid-column: 1 / -1; }
   .admin-root .am-hero { gap: 12px; margin-bottom: 18px; }
+  .admin-root .am-hero-main { flex-basis: 0; }
   .admin-root .am-hero-main h1 { font-size: 22px; }
-  .admin-root .am-hero-end { width: 100%; }
+  .admin-root .am-hero-end { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .admin-root .am-hero-end > .btn { width: 100%; min-height: 44px; padding: 0 10px; }
+  .admin-root .am-hero-end > .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .admin-root .am-cust-hd { flex-wrap: wrap; padding: 14px 16px; gap: 12px; }
   .admin-root .am-figs { order: 3; width: 100%; justify-content: flex-start; gap: 16px; padding-left: 52px; flex-wrap: wrap; }
   .admin-root .am-fig { text-align: left; }
