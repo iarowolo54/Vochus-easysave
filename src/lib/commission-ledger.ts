@@ -91,6 +91,7 @@ const sumFees = (rows: { feeTaken: number }[]) => rows.reduce((t, r) => t + r.fe
  */
 async function dailyFeeKept(client: Pick<PrismaClient, 'earlyRedemption' | 'transaction'>, planId: string, savings: { feeTaken: number }[]): Promise<number> {
   const since = await lastRedeemedAt(client, planId)
+  // notify: none — a read: adds up past fee refunds to work out the fee kept; nothing is written
   const refunds = await client.transaction.aggregate({
     where: { planId, type: 'fee_refund', status: 'Done', ...(since ? { createdAt: { gte: since } } : {}) },
     _sum: { amount: true },
