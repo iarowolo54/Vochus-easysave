@@ -23,7 +23,8 @@ export default function ConfirmSend({ draft, preview, editing, onBack, onClose, 
   onDone: (msg: string) => void
 }) {
   const [idemKey] = useState(() => crypto.randomUUID())
-  const start = editing ? new Date(editing.scheduledAt) : new Date(Date.now() + 60 * 60_000)
+  // A fresh schedule starts an hour ahead, on the next quarter hour.
+  const start = editing ? new Date(editing.scheduledAt) : new Date(Math.ceil((Date.now() + 60 * 60_000) / 900_000) * 900_000)
   const [when, setWhen] = useState<'now' | 'later'>(editing ? 'later' : 'now')
   const [day, setDay] = useState(lagosParts(start).day)
   const [time, setTime] = useState(lagosParts(start).time)

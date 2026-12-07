@@ -38,7 +38,8 @@ test('names the characters that force Unicode, once each, in order', () => {
 
 test('the one-tap fix makes plain text', () => {
   const fixed = makeGsmSafe('🎉 Earn ₦500 – it’s “free”…')
-  assert.equal(fixed, ' Earn N500 - it\'s "free"...')
+  assert.equal(fixed, 'Earn N500 - it\'s "free"...', 'no space left where the emoji was')
+  assert.equal(makeGsmSafe('Hi 🎉 there'), 'Hi there')
   assert.equal(smsPages(fixed).unicode, false)
 })
 

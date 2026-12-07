@@ -43,5 +43,6 @@ export function makeGsmSafe(text: string): string {
     if (isGsm(ch)) out += ch
     else if (SWAPS[ch] !== undefined) out += SWAPS[ch]
   }
-  return out
+  // A dropped emoji leaves its spaces behind: tidy doubled spaces and the ends of each line.
+  return out.replace(/ {2,}/g, ' ').replace(/^ +| +$/gm, '')
 }

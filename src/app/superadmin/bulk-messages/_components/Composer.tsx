@@ -225,7 +225,7 @@ export default function Composer({ draft, setDraft, options, errors }: {
             <input id="bm-subj" className="a-input" value={draft.emailSubject} maxLength={SUBJECT_MAX} aria-invalid={!!errors.emailSubject}
               onChange={e => set('emailSubject', e.target.value)} />
           </Field>
-          <Field id="bm-body" label="Email" hint="Leave a blank line between paragraphs. It goes out in the Vochus email design." error={errors.emailBody}>
+          <Field id="bm-body" label="Email" hint="It already starts with “Hi {first name},” so you don’t need a greeting. Leave a blank line between paragraphs." error={errors.emailBody}>
             <textarea id="bm-body" ref={bodyRef} className="a-input" rows={6} value={draft.emailBody} maxLength={EMAIL_BODY_MAX} aria-invalid={!!errors.emailBody}
               onChange={e => set('emailBody', e.target.value)} />
           </Field>

@@ -189,7 +189,7 @@ export default function BulkMessagesPage() {
                         <td data-label="Who">{s.summary}</td>
                         <td data-label="When" className="am-nowrap">{dateTime(s.startedAt ?? s.scheduledAt)}</td>
                         <td data-label="Progress">{progress(s)}</td>
-                        <td data-label="Cost (est.)" className="num">{s.estSmsPages ? nairaKobo(s.status === 'Scheduled' ? s.estCost : (s.estCost / s.estSmsPages) * s.smsPagesSent) : '—'}</td>
+                        <td data-label="Cost (est.)" className="num">{s.estSmsPages && s.status !== 'NotSent' && s.status !== 'Cancelled' ? nairaKobo(s.status === 'Scheduled' ? s.estCost : (s.estCost / s.estSmsPages) * s.smsPagesSent) : '—'}</td>
                         <td data-label="Status"><span className={`bdg ${STATUS[s.status].cls}`}>{STATUS[s.status].label}</span></td>
                         <td>
                           <div className="a-row-actions">
