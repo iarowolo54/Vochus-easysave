@@ -48,3 +48,12 @@ test('pages are counted per recipient: a long name can add a page', () => {
   assert.equal(smsPages(template.replace('NAME', 'Ada')).pages, 1)
   assert.equal(smsPages(template.replace('NAME', 'Oluwaseyifunmi Adebayo-Ogunleye')).pages, 2)
 })
+
+test('M7: a two-part character never splits across pages', () => {
+  // 306 plain septets would be 2 pages, but the { (2 septets) can't straddle the 153 boundary
+  assert.equal(smsPages('a'.repeat(152) + '{' + 'a'.repeat(152)).pages, 3)
+  assert.equal(smsPages('a'.repeat(151) + '{' + 'a'.repeat(153)).pages, 2)
+  // an emoji (2 UTF-16 units) can't straddle a 67-unit Unicode page boundary
+  assert.equal(smsPages('a'.repeat(66) + '😀' + 'a'.repeat(66)).pages, 3)
+  assert.equal(smsPages('a'.repeat(65) + '😀' + 'a'.repeat(67)).pages, 2)
+})

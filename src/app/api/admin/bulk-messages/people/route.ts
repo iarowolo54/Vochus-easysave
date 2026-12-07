@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requirePermission } from '@/lib/admin-guard'
 import { prisma } from '@/lib/prisma'
 
-/** Search customers and agents to pick by hand: name, ID or phone. */
+/** Search customers and agents to pick by hand: name, ID or phone. Only for staff who can send. */
 export async function GET(req: NextRequest) {
-  const guard = await requirePermission('bulk-messages', 'view')
+  const guard = await requirePermission('bulk-messages', 'manage')
   if (!guard.ok) return guard.response
   const q = (req.nextUrl.searchParams.get('q') ?? '').trim().slice(0, 60)
   if (q.length < 2) return NextResponse.json({ people: [] })

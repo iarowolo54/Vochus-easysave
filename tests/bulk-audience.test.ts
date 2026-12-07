@@ -91,3 +91,8 @@ test('M2: one Nigerian number in any format is the same number', () => {
   assert.equal(normalizePhone(''), '')
   assert.equal(normalizePhone('12345'), '12345')
 })
+
+test('M6: a subject with a line break is refused', () => {
+  const r = parseBulkRequest({ ...base, groups: ['online'], emailSubject: 'Hello\nBcc: x@y.z' }, now)
+  assert.ok(!r.ok && r.errors.emailSubject)
+})

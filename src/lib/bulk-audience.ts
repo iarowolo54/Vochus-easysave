@@ -71,7 +71,8 @@ export function parseBulkRequest(raw: unknown, now: Date): { ok: true; value: Bu
   if (smsText.length > SMS_MAX) errors.smsText = `Keep the text message under ${SMS_MAX} characters.`
   if (use.email && !emailSubject) errors.emailSubject = 'Write the email subject.'
   if (emailSubject.length > SUBJECT_MAX) errors.emailSubject = `Keep the subject under ${SUBJECT_MAX} characters.`
-  if (/\{[^}]*\}/.test(emailSubject)) errors.emailSubject = 'Names and codes can go in the email itself, not the subject.'
+  if (/[\r\n]/.test(emailSubject)) errors.emailSubject = 'Keep the subject on one line.'
+  else if (/\{[^}]*\}/.test(emailSubject)) errors.emailSubject = 'Names and codes can go in the email itself, not the subject.'
   if (use.email && !emailBody) errors.emailBody = 'Write the email.'
   if (emailBody.length > EMAIL_BODY_MAX) errors.emailBody = `Keep the email under ${EMAIL_BODY_MAX} characters.`
 

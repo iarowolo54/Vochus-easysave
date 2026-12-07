@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bulkSummary, canEdit, isNight } from '../src/lib/bulk-message-rules'
+import { bulkSummary, canEdit, isNight, maskContact } from '../src/lib/bulk-message-rules'
 import { parseBalance } from '../src/lib/kudisms-balance'
 import type { BulkFilters } from '../src/lib/bulk-audience'
 
@@ -41,4 +41,11 @@ test('the KudiSMS balance is read from the shapes it may come in', () => {
   assert.equal(parseBalance({ status: 'error', error_code: '300', balance: 5 }), null)
   assert.equal(parseBalance({ status: 'success' }), null)
   assert.equal(parseBalance('nope'), null)
+})
+
+test('M5: view-only staff see contact details masked', () => {
+  assert.equal(maskContact('08031234567'), '0803****567')
+  assert.equal(maskContact('ada.obi@gmail.com'), 'a***@gmail.com')
+  assert.equal(maskContact('a@x.ng'), 'a***@x.ng')
+  assert.equal(maskContact('123'), '***')
 })

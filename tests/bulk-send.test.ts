@@ -200,3 +200,19 @@ test('I4: a gateway timeout is "not sure", not failed, so Retry won\'t resend it
   assert.equal(store.msgs[0].failed, 0)
   assert.equal(store.msgs[0].status, 'Done')
 })
+
+test('M3: a send that comes due while a long one runs starts before the long one ends', async () => {
+  const later = new Date(now.getTime() + 1)
+  const store = memoryStore([sched('big'), { ...sched('urgent'), scheduledAt: later }])
+  let t = now
+  const order: string[] = []
+  const { d } = deps(store, {
+    resolve: async f => f.groups.includes('agents') ? [draft(900)] : Array.from({ length: 120 }, (_, i) => draft(i)),
+    sendSMS: async to => { order.push(to); if (order.length === 10) t = later; return { success: true } },
+  })
+  store.msgs[1].send = { ...send('urgent'), filters: { ...send('urgent').filters, groups: ['agents'] } }
+  await runDue(d, () => t)
+  const urgentAt = order.indexOf('08030009' + '00')
+  assert.ok(urgentAt >= 0 && urgentAt < 119, `urgent text went out at position ${urgentAt} of ${order.length}`)
+  assert.deepEqual(store.msgs.map(m => m.status), ['Done', 'Done'])
+})

@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
 import { parseBulkRequest, type BulkFilters } from '@/lib/bulk-audience'
 import { buildPreview, refuseReason } from '@/lib/bulk-preview'
-import { bulkSummary, EDIT_CUTOFF_MS } from '@/lib/bulk-message-rules'
+import { bulkSummary, EDIT_CUTOFF_MS, maskContact } from '@/lib/bulk-message-rules'
 
 const PAGE = 50
 
@@ -13,6 +13,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const guard = await requirePermission('bulk-messages', 'view')
   if (!guard.ok) return guard.response
   const { id } = await ctx.params
+  // Staff who can only view sends see phone numbers and emails masked; those who can send see them in full.
+  const canManage = (await requirePermission('bulk-messages', 'manage')).ok
   const m = await prisma.bulkMessage.findUnique({ where: { id } })
   if (!m) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const page = Math.max(1, Number(req.nextUrl.searchParams.get('page')) || 1)
@@ -41,7 +43,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   return NextResponse.json({
     send: { ...rest, filters, picked, summary: bulkSummary(filters) },
     counts: Object.fromEntries(byStatus.map(s => [s.status, s._count])),
-    recipients, total, page, pages: Math.max(1, Math.ceil(total / PAGE)),
+    recipients: canManage ? recipients : recipients.map(r => ({ ...r, to: maskContact(r.to) })),
+    total, page, pages: Math.max(1, Math.ceil(total / PAGE)),
   })
 }
 

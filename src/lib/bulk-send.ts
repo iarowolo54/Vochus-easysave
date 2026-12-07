@@ -17,7 +17,7 @@ export const STOP_AFTER_FAILURES = 5 // texts in a row: KudiSMS is down or out o
 // send can take (KudiSMS times out at 9 s; nodemailer's socket timeout is 10 min), so a slow send is never doubled.
 export const STUCK_AFTER_MS = 15 * 60_000
 const SMS_GAP_MS = 300
-const BATCH = 50
+const BATCH = 20 // small, so sends take turns and due ones start quickly
 const FINISH_TRIES = 4
 
 export type SendRow = { id: string; filters: BulkFilters; channelMode: ChannelMode; emailSubject: string | null } & BulkTexts
@@ -87,71 +87,88 @@ async function finishWithRetry(deps: SendDeps, sendId: string, rowId: string, r:
   }
 }
 
-/** Start what's due, then send what's waiting. Returns what this run did. */
+/**
+ * Start what's due, then send what's waiting, a batch from each send in turn. Due sends are started again between
+ * batches, so an urgent notice scheduled while a long promo is going out starts within a batch, not after the promo.
+ */
 export async function runDue(deps: SendDeps = realDeps(), now: () => Date = () => new Date()): Promise<{ started: number; notSent: number; sent: number; failed: number }> {
   const out = { started: 0, notSent: 0, sent: 0, failed: 0 }
   const { store } = deps
 
   await store.releaseStuck(new Date(now().getTime() - STUCK_AFTER_MS))
 
-  for (const id of await store.dueScheduled(now())) {
-    try {
-      const r = await startOne(deps, id, now)
-      if (r === 'started') out.started++
-      if (r === 'notSent') out.notSent++
-    } catch (e) {
-      console.error('[bulk-messages] could not start', id, errText(e)) // stays Scheduled; the next run tries again
+  const startDue = async () => {
+    for (const id of await store.dueScheduled(now())) {
+      try {
+        const r = await startOne(deps, id, now)
+        if (r === 'started') out.started++
+        if (r === 'notSent') out.notSent++
+      } catch (e) {
+        console.error('[bulk-messages] could not start', id, errText(e)) // stays Scheduled; the next run tries again
+      }
     }
   }
 
-  for (const id of await store.sendingIds()) {
-    try {
-      const send = await store.loadSend(id)
-      if (!send) continue
-      let failsInARow = 0
-      let stopped = false
-      for (;;) {
-        const rows = await store.waiting(id, BATCH)
-        if (!rows.length) break
-        let claimedAny = false
-        for (const row of rows) {
-          if (!(await store.claimRow(row.id, now()))) continue
-          claimedAny = true
-          let outcome: Outcome = 'Failed'
-          let error: string | undefined
-          if (row.channel === 'sms') {
-            // sms: bulk message chosen by the super admin
-            const res = await deps.sendSMS(row.to, row.body)
-            outcome = res.success ? 'Sent' : isTimeout(res.error) ? 'Unknown' : 'Failed'
-            error = res.success ? undefined : res.error
-          } else {
-            try {
-              const mail = bulkMessageEmail({ subject: send.emailSubject ?? '', body: row.body, firstName: firstWord(row.name), audience: row.kind })
-              await deps.sendEmail(row.to, mail.subject, mail.html)
-              outcome = 'Sent'
-            } catch (e) {
-              outcome = isTimeout(errText(e)) ? 'Unknown' : 'Failed'
-              error = errText(e).slice(0, 200)
-            }
-          }
-          await finishWithRetry(deps, id, row.id, { outcome, error, pages: row.channel === 'sms' ? row.pages : 0 }, now)
-          if (outcome === 'Sent') out.sent++
-          else out.failed++
-          if (row.channel === 'sms') failsInARow = outcome === 'Failed' ? failsInARow + 1 : 0
-          if (failsInARow >= STOP_AFTER_FAILURES) {
-            await store.stop(id, `Stopped after ${STOP_AFTER_FAILURES} texts failed in a row. Check the KudiSMS balance, then press Retry.`)
-            stopped = true
-            break
-          }
-          if (row.channel === 'sms') await deps.sleep(SMS_GAP_MS)
+  const sends = new Map<string, SendRow | null>()
+  const failsInARow = new Map<string, number>()
+
+  /** One batch of one send. Returns whether this instance sent anything. */
+  const batch = async (id: string): Promise<boolean> => {
+    if (!sends.has(id)) sends.set(id, await store.loadSend(id))
+    const send = sends.get(id)
+    if (!send) return false
+    const rows = await store.waiting(id, BATCH)
+    if (!rows.length) { await store.finishIfDone(id, now()); return false }
+    let claimedAny = false
+    for (const row of rows) {
+      if (!(await store.claimRow(row.id, now()))) continue // the other instance has it, or the send was stopped
+      claimedAny = true
+      let outcome: Outcome = 'Failed'
+      let error: string | undefined
+      if (row.channel === 'sms') {
+        // sms: bulk message chosen by the super admin
+        const res = await deps.sendSMS(row.to, row.body)
+        outcome = res.success ? 'Sent' : isTimeout(res.error) ? 'Unknown' : 'Failed'
+        error = res.success ? undefined : res.error
+      } else {
+        try {
+          const mail = bulkMessageEmail({ subject: send.emailSubject ?? '', body: row.body, firstName: firstWord(row.name), audience: row.kind })
+          await deps.sendEmail(row.to, mail.subject, mail.html)
+          outcome = 'Sent'
+        } catch (e) {
+          outcome = isTimeout(errText(e)) ? 'Unknown' : 'Failed'
+          error = errText(e).slice(0, 200)
         }
-        // Nothing claimable: the other instance has these rows, or the send was stopped. Leave the rest to it.
-        if (stopped || !claimedAny) break
       }
-      if (!stopped) await store.finishIfDone(id, now())
-    } catch (e) {
-      console.error('[bulk-messages] send run failed', id, errText(e)) // rows left Sending are given back after STUCK_AFTER_MS
+      await finishWithRetry(deps, id, row.id, { outcome, error, pages: row.channel === 'sms' ? row.pages : 0 }, now)
+      if (outcome === 'Sent') out.sent++
+      else out.failed++
+      if (row.channel === 'sms') {
+        const n = outcome === 'Failed' ? (failsInARow.get(id) ?? 0) + 1 : 0
+        failsInARow.set(id, n)
+        if (n >= STOP_AFTER_FAILURES) {
+          await store.stop(id, `Stopped after ${STOP_AFTER_FAILURES} texts failed in a row. Check the KudiSMS balance, then press Retry.`)
+          return true
+        }
+        await deps.sleep(SMS_GAP_MS)
+      }
     }
+    return claimedAny
+  }
+
+  await startDue()
+  for (;;) {
+    let progressed = false
+    for (const id of await store.sendingIds()) {
+      try {
+        if (await batch(id)) progressed = true
+      } catch (e) {
+        console.error('[bulk-messages] send run failed', id, errText(e)) // rows left Sending are given back after STUCK_AFTER_MS
+      }
+      await startDue()
+    }
+    // Nothing this instance could take: everything is sent, stopped, or being sent by the other instance.
+    if (!progressed) break
   }
   return out
 }

@@ -34,3 +34,11 @@ export function bulkSummary(f: BulkFilters): string {
   if (picked) s += `, plus ${picked} picked by hand`
   return cap(s)
 }
+
+/** A phone or email shown to staff who can view sends but not send them: enough to recognise, not to copy. */
+export function maskContact(to: string): string {
+  const at = to.indexOf('@')
+  if (at > 0) return `${to[0]}***${to.slice(at)}`
+  if (to.length < 8) return '***'
+  return `${to.slice(0, 4)}****${to.slice(-3)}`
+}
