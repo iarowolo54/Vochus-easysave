@@ -1,10 +1,10 @@
 // Unit test: the new savings fee rules (offline daily first-day amount, weekly/monthly deposit fee) and their splits.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { calendarMonthsSpanned, depositFee, feeSentence, monthsSavedIn, planFeePreview, settleUpFee, watMonthKey, type FeeRules } from '../src/lib/savings-fee'
+import { cyclesSavedIn, cyclesSpanned, depositFee, feeCycleOf, feeSentence, planFeePreview, settleUpFee, termStart, type FeeRules } from '../src/lib/savings-fee'
 
 const R: FeeRules = { dailyFirstAgentPct: 60, periodicFeePct: 7.5, periodicAgentPct: 60 }
-const daily = (feePaid: number, deposit: number, dailyAmount = 500, monthsSaved = 1) => ({ cadence: 'daily', dailyAmount, monthsSaved, feePaid, deposit })
+const daily = (feePaid: number, deposit: number, dailyAmount = 500, cyclesSaved = 1) => ({ cadence: 'daily', dailyAmount, cyclesSaved, feePaid, deposit })
 
 test('a daily deposit of one day takes that day as the fee, split 60/40', () => {
   assert.deepEqual(depositFee(daily(0, 500), R), { fee: 500, agent: 300, platform: 200 })
@@ -26,27 +26,27 @@ test('a deposit smaller than what is owed is all fee', () => {
 })
 
 test('a null cadence counts as daily', () => {
-  assert.equal(depositFee({ cadence: null, dailyAmount: 500, monthsSaved: 1, feePaid: 0, deposit: 500 }, R).fee, 500)
+  assert.equal(depositFee({ cadence: null, dailyAmount: 500, cyclesSaved: 1, feePaid: 0, deposit: 500 }, R).fee, 500)
 })
 
 test('weekly and monthly take the percentage of each deposit, and the shares add up to the fee', () => {
-  const w = depositFee({ cadence: 'weekly', dailyAmount: 1000, monthsSaved: 1, feePaid: 0, deposit: 1001 }, R)
+  const w = depositFee({ cadence: 'weekly', dailyAmount: 1000, cyclesSaved: 1, feePaid: 0, deposit: 1001 }, R)
   assert.equal(w.fee, 75.08)
   assert.equal(w.agent + w.platform, w.fee)
-  assert.equal(depositFee({ cadence: 'monthly', dailyAmount: 1000, monthsSaved: 1, feePaid: 0, deposit: 1000 }, R).fee, 75)
+  assert.equal(depositFee({ cadence: 'monthly', dailyAmount: 1000, cyclesSaved: 1, feePaid: 0, deposit: 1000 }, R).fee, 75)
 })
 
 test('a fee rate of 0 takes nothing', () => {
-  assert.equal(depositFee({ cadence: 'weekly', dailyAmount: 1000, monthsSaved: 1, feePaid: 0, deposit: 1000 }, { ...R, periodicFeePct: 0 }).fee, 0)
+  assert.equal(depositFee({ cadence: 'weekly', dailyAmount: 1000, cyclesSaved: 1, feePaid: 0, deposit: 1000 }, { ...R, periodicFeePct: 0 }).fee, 0)
 })
 
 test('settle-up on a daily plan collects one day for each month saved in, less what was paid, capped at the balance', () => {
   const base = { cadence: 'daily', dailyAmount: 500, preGoLiveDeposits: 0 }
-  assert.equal(settleUpFee({ ...base, monthsSaved: 1, feePaid: 0, balance: 5000 }, R).fee, 500)
-  assert.equal(settleUpFee({ ...base, monthsSaved: 1, feePaid: 0, balance: 300 }, R).fee, 300)
-  assert.equal(settleUpFee({ ...base, monthsSaved: 1, feePaid: 500, balance: 5000 }, R).fee, 0)
-  assert.deepEqual(settleUpFee({ ...base, monthsSaved: 3, feePaid: 700, balance: 20000 }, R), { fee: 800, agent: 480, platform: 320 })
-  assert.equal(settleUpFee({ ...base, monthsSaved: 0, feePaid: 0, balance: 5000 }, R).fee, 0)
+  assert.equal(settleUpFee({ ...base, cyclesSaved: 1, feePaid: 0, balance: 5000 }, R).fee, 500)
+  assert.equal(settleUpFee({ ...base, cyclesSaved: 1, feePaid: 0, balance: 300 }, R).fee, 300)
+  assert.equal(settleUpFee({ ...base, cyclesSaved: 1, feePaid: 500, balance: 5000 }, R).fee, 0)
+  assert.deepEqual(settleUpFee({ ...base, cyclesSaved: 3, feePaid: 700, balance: 20000 }, R), { fee: 800, agent: 480, platform: 320 })
+  assert.equal(settleUpFee({ ...base, cyclesSaved: 0, feePaid: 0, balance: 5000 }, R).fee, 0)
 })
 
 test('a new month owes a fresh day even after an earlier month paid', () => {
@@ -62,43 +62,58 @@ test('an earlier unpaid month is taken straight away from the next saving, with 
   assert.equal(depositFee(daily(1100, 600, 500, 3), R).fee, 400)
 })
 
-test('calendar months are Lagos months, whatever their length', () => {
-  // 31 Jan 23:30 UTC is already 1 Feb in Lagos.
-  assert.equal(watMonthKey(new Date('2026-01-31T23:30:00Z')), '2026-02')
-  assert.equal(watMonthKey(new Date('2026-01-31T22:59:00Z')), '2026-01')
-  assert.equal(watMonthKey(new Date('2028-02-29T12:00:00Z')), '2028-02')
+test('a fee cycle is 31 Lagos days from the start of the term', () => {
+  const start = new Date('2026-11-08T00:00:00Z') // 8 Nov, 01:00 in Lagos
+  assert.equal(feeCycleOf(new Date('2026-11-08T12:00:00Z'), start), 0)
+  assert.equal(feeCycleOf(new Date('2026-12-08T12:00:00Z'), start), 0) // day 31
+  assert.equal(feeCycleOf(new Date('2026-12-09T12:00:00Z'), start), 1) // day 32
+  assert.equal(feeCycleOf(new Date('2026-11-07T12:00:00Z'), start), -1)
+  // Lagos midnight, not UTC: 23:30 UTC on 7 Dec is already 8 Dec in Lagos (day 31), 23:30 UTC on 8 Dec is 9 Dec (day 32).
+  assert.equal(feeCycleOf(new Date('2026-12-08T23:30:00Z'), start), 1)
+  assert.equal(feeCycleOf(new Date('2026-12-07T23:30:00Z'), start), 0)
 })
 
-test('months saved in counts each calendar month once; months with no saving are not counted', () => {
-  const d = (iso: string) => new Date(iso)
-  assert.equal(monthsSavedIn([d('2026-10-20T12:00:00Z'), d('2026-10-21T12:00:00Z'), d('2026-12-01T12:00:00Z'), d('2026-12-31T12:00:00Z')]), 2)
-  assert.equal(monthsSavedIn([]), 0)
+test('Amos (CST-93883): a 31-day plan from 8 Nov saved to 8 Dec is one cycle, so one fee, not one per calendar month', () => {
+  const start = termStart({ maturityDate: new Date('2026-12-09T00:00:00Z'), periodDays: 31 })
+  assert.equal(start.toISOString(), '2026-11-08T00:00:00.000Z')
+  const days = Array.from({ length: 31 }, (_, i) => new Date(Date.UTC(2026, 10, 8 + i, 12)))
+  assert.equal(cyclesSavedIn(days, start), 1)
+  // His 1 Dec saving already paid November's fee, so it owes nothing more.
+  assert.equal(depositFee({ cadence: 'daily', dailyAmount: 1000, cyclesSaved: 1, feePaid: 1000, deposit: 1000 }, R).fee, 0)
 })
 
-test('a plan from 28 Nov for 35 days runs in three calendar months; a 30-day plan from 1 Sep in one', () => {
-  assert.equal(calendarMonthsSpanned(new Date('2026-11-28T12:00:00Z'), 35), 3)
-  assert.equal(calendarMonthsSpanned(new Date('2026-09-01T12:00:00Z'), 30), 1)
-  assert.equal(calendarMonthsSpanned(new Date('2026-12-15T12:00:00Z'), 365), 13)
-  assert.equal(calendarMonthsSpanned(new Date('2026-12-15T12:00:00Z'), 0), 0)
+test('cycles saved in count each cycle once; cycles with no saving are not counted', () => {
+  const start = new Date('2026-10-01T00:00:00Z')
+  const d = (s: string) => new Date(s)
+  assert.equal(cyclesSavedIn([d('2026-10-02T12:00:00Z'), d('2026-10-20T12:00:00Z'), d('2026-12-05T12:00:00Z')], start), 2)
+  assert.equal(cyclesSavedIn([], start), 0)
+})
+
+test('a plan has one cycle per 31 days: 31 → 1, 62 → 2, 186 → 6, 365 → 12', () => {
+  assert.equal(cyclesSpanned(31), 1)
+  assert.equal(cyclesSpanned(62), 2)
+  assert.equal(cyclesSpanned(186), 6)
+  assert.equal(cyclesSpanned(365), 12)
+  assert.equal(cyclesSpanned(0), 0)
 })
 
 test('settle-up on a weekly plan is the percentage of the older deposits still in the balance', () => {
-  const base = { cadence: 'weekly', dailyAmount: 1000, monthsSaved: 0, feePaid: 0 }
+  const base = { cadence: 'weekly', dailyAmount: 1000, cyclesSaved: 0, feePaid: 0 }
   assert.equal(settleUpFee({ ...base, balance: 30000, preGoLiveDeposits: 40000 }, R).fee, 2250)
   assert.equal(settleUpFee({ ...base, balance: 30000, preGoLiveDeposits: 0 }, R).fee, 0)
 })
 
-test('plan previews: daily shows one day per calendar month, weekly the percentage of the total', () => {
-  assert.deepEqual(planFeePreview({ cadence: 'daily', amountPerPayment: 500, totalSaved: 45000, periodicFeePct: 7.5, months: 4 }), { kind: 'first-day', total: 2000 })
-  assert.deepEqual(planFeePreview({ cadence: 'weekly', amountPerPayment: 10000, totalSaved: 100000, periodicFeePct: 7.5, months: 3 }), { kind: 'percent', total: 7500 })
+test('plan previews: daily shows one day per 31-day cycle, weekly the percentage of the total', () => {
+  assert.deepEqual(planFeePreview({ cadence: 'daily', amountPerPayment: 500, totalSaved: 45000, periodicFeePct: 7.5, cycles: 4 }), { kind: 'first-day', total: 2000 })
+  assert.deepEqual(planFeePreview({ cadence: 'weekly', amountPerPayment: 10000, totalSaved: 100000, periodicFeePct: 7.5, cycles: 3 }), { kind: 'percent', total: 7500 })
 })
 
 test('feeSentence says what the old rule says before go-live', () => {
   assert.equal(feeSentence({ live: false, cadence: 'daily', amountPerPayment: 500, periodicFeePct: 7.5 }), 'A platform fee is taken when they redeem.')
 })
 
-test('feeSentence for a live daily plan names one day\'s amount each month', () => {
-  assert.equal(feeSentence({ live: true, cadence: 'daily', amountPerPayment: 500, periodicFeePct: 7.5 }), 'One day\'s savings (₦500) each month is the platform fee, taken from the first saving of every month.')
+test('feeSentence for a live daily plan names one day\'s amount in every 31 days', () => {
+  assert.equal(feeSentence({ live: true, cadence: 'daily', amountPerPayment: 500, periodicFeePct: 7.5 }), 'One day\'s savings (₦500) in every 31 days is the platform fee, taken from the first saving in each 31 days.')
 })
 
 test('feeSentence for a live weekly or monthly plan names the percentage', () => {
@@ -106,7 +121,7 @@ test('feeSentence for a live weekly or monthly plan names the percentage', () =>
   assert.equal(feeSentence({ live: true, cadence: 'monthly', amountPerPayment: 10000, periodicFeePct: 5 }), 'A platform fee of 5% is taken from each deposit.')
 })
 
-const flex = { cadence: 'flexible', dailyAmount: 0, monthsSaved: 0, feePaid: 0 }
+const flex = { cadence: 'flexible', dailyAmount: 0, cyclesSaved: 0, feePaid: 0 }
 
 test('a flexible deposit takes no fee, even though it is not daily', () => {
   assert.deepEqual(depositFee({ ...flex, deposit: 2000 }, R), { fee: 0, agent: 0, platform: 0 })
@@ -117,7 +132,7 @@ test('settle-up on a flexible plan owes nothing here (its charge is worked out f
 })
 
 test('a flexible plan preview has no per-deposit fee', () => {
-  assert.deepEqual(planFeePreview({ cadence: 'flexible', amountPerPayment: 0, totalSaved: 0, periodicFeePct: 7.5, months: 1 }), { kind: 'flexible', total: 0 })
+  assert.deepEqual(planFeePreview({ cadence: 'flexible', amountPerPayment: 0, totalSaved: 0, periodicFeePct: 7.5, cycles: 1 }), { kind: 'flexible', total: 0 })
 })
 
 test('feeSentence for flexible names the commission and the penalty (cash) or only the penalty (online)', () => {

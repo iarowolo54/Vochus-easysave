@@ -4,7 +4,7 @@ import { ajoPlanFee } from '@/lib/ajo-fee'
 import { cashEarlyFeeOn, getCashEarlyFee } from '@/lib/cash-early-fee'
 import { money } from '@/lib/money'
 import { feeRulesOf, getCommissionRates, pct, type CommissionRates } from '@/lib/commission-rates'
-import { depositFee, monthsSavedIn, settleUpFee } from '@/lib/savings-fee'
+import { cyclesSavedIn, depositFee, settleUpFee, termStart } from '@/lib/savings-fee'
 import { flexibleDeduction, getFlexibleSettings, isFlexible } from '@/lib/flexible-savings'
 
 export const GO_LIVE_KEY = 'commissionGoLive'
@@ -84,6 +84,20 @@ async function dailySavingsSinceRedeemed(client: Pick<PrismaClient, 'earlyRedemp
 
 const sumFees = (rows: { feeTaken: number }[]) => rows.reduce((t, r) => t + r.feeTaken, 0)
 
+/**
+ * A daily plan's fee actually kept since its last redemption: what its savings took, less any fee the office refunded
+ * (a refund leaves the saving's feeTaken as history, so without this a refunded cycle would count as paid and the next
+ * cycle's fee would be skipped).
+ */
+async function dailyFeeKept(client: Pick<PrismaClient, 'earlyRedemption' | 'transaction'>, planId: string, savings: { feeTaken: number }[]): Promise<number> {
+  const since = await lastRedeemedAt(client, planId)
+  const refunds = await client.transaction.aggregate({
+    where: { planId, type: 'fee_refund', status: 'Done', ...(since ? { createdAt: { gte: since } } : {}) },
+    _sum: { amount: true },
+  })
+  return Math.max(0, money(sumFees(savings) - (refunds._sum.amount ?? 0)))
+}
+
 async function creditRevenue(tx: LedgerClient, amount: number): Promise<void> {
   await tx.platformWallet.upsert({ where: { type: 'Revenue' }, update: { balance: { increment: amount } }, create: { type: 'Revenue', balance: amount } })
 }
@@ -101,20 +115,20 @@ export async function depositFeeOps(
 ): Promise<number> {
   // Judged by when the deposit is recorded, not the date the agent chose: a catch-up for an earlier day still pays its fee now.
   if (!(await isNewModelLive(tx, new Date()))) return 0
-  const plan = await tx.savingsPlan.findUnique({ where: { id: i.planId }, select: { cadence: true, dailyAmount: true, source: true, feeCollected: true } })
+  const plan = await tx.savingsPlan.findUnique({ where: { id: i.planId }, select: { cadence: true, dailyAmount: true, source: true, feeCollected: true, maturityDate: true, periodDays: true } })
   if (!plan || plan.source === 'self') return 0
   const rates = await getCommissionRates(tx)
   const daily = !plan.cadence || plan.cadence === 'daily'
-  // A daily plan pays one day's amount for every calendar month it has a saving in (this one included), since any
-  // redemption; any month still unpaid is taken from this saving.
-  let monthsSaved = 0
+  // A daily plan pays one day's amount for every 31-day cycle of its term it has a saving in (this one included), since
+  // any redemption; any cycle still unpaid is taken from this saving.
+  let cyclesSaved = 0
   let feePaid = 0
   if (daily) {
     const savings = await dailySavingsSinceRedeemed(tx, i.planId)
-    monthsSaved = monthsSavedIn([...savings.map(s => s.createdAt), i.day])
-    feePaid = sumFees(savings)
+    cyclesSaved = cyclesSavedIn([...savings.map(s => s.createdAt), i.day], termStart(plan))
+    feePaid = await dailyFeeKept(tx, i.planId, savings)
   }
-  const split = depositFee({ cadence: plan.cadence, dailyAmount: plan.dailyAmount, monthsSaved, feePaid, deposit: i.amount }, feeRulesOf(rates))
+  const split = depositFee({ cadence: plan.cadence, dailyAmount: plan.dailyAmount, cyclesSaved, feePaid, deposit: i.amount }, feeRulesOf(rates))
   if (split.fee <= 0) return 0
   const source: LedgerSource = daily ? 'daily_first' : 'periodic_fee'
   const agentPct = daily ? rates.dailyFirstAgentPct : rates.periodicAgentPct
@@ -143,7 +157,7 @@ export async function depositFeeOps(
  */
 export async function collectionFee(
   client: Pick<PrismaClient, 'platformSetting' | 'transaction' | 'ajoPayout' | 'earlyRedemption'>,
-  plan: { id: string; cadence: string | null; dailyAmount: number; source: string | null; maturityDate?: Date },
+  plan: { id: string; cadence: string | null; dailyAmount: number; source: string | null; maturityDate?: Date; periodDays?: number },
   balance: number,
   at: Date,
 ): Promise<{ feeRule: 'v1' } | { feeRule: 'v2'; penalty: number; feeAgent: number }> {
@@ -167,16 +181,17 @@ export async function collectionFee(
   const goLive = await getGoLive(client)
   if (!goLive || at.getTime() < goLive.getTime()) return { feeRule: 'v1' }
   const sum = await client.transaction.aggregate({ where: { planId: plan.id, type: 'saving', feeTaken: 0, createdAt: { lt: goLive } }, _sum: { amount: true } })
-  // Daily plans owe one day for every calendar month they saved in since the last redemption, less what was already paid.
-  let monthsSaved = 0
+  // Daily plans owe one day for every 31-day cycle they saved in since the last redemption, less what was already paid.
+  let cyclesSaved = 0
   let feePaid = 0
   if (!plan.cadence || plan.cadence === 'daily') {
     const savings = await dailySavingsSinceRedeemed(client, plan.id)
-    monthsSaved = monthsSavedIn(savings.map(s => s.createdAt))
-    feePaid = sumFees(savings)
+    if (!plan.maturityDate || !plan.periodDays) throw new Error('collectionFee: daily plan needs maturityDate and periodDays')
+    cyclesSaved = cyclesSavedIn(savings.map(s => s.createdAt), termStart({ maturityDate: plan.maturityDate, periodDays: plan.periodDays }))
+    feePaid = await dailyFeeKept(client, plan.id, savings)
   }
   const rates = await getCommissionRates(client)
-  const out = settleUpFee({ cadence: plan.cadence, dailyAmount: plan.dailyAmount, monthsSaved, feePaid, balance, preGoLiveDeposits: sum._sum.amount ?? 0 }, feeRulesOf(rates))
+  const out = settleUpFee({ cadence: plan.cadence, dailyAmount: plan.dailyAmount, cyclesSaved, feePaid, balance, preGoLiveDeposits: sum._sum.amount ?? 0 }, feeRulesOf(rates))
   // Redeeming before the plan's end adds the cash early redemption fee on top, with the agent's share of it.
   const early = plan.maturityDate
     ? cashEarlyFeeOn({ cadence: plan.cadence, source: plan.source, maturityDate: plan.maturityDate }, balance, await getCashEarlyFee(client), at)
