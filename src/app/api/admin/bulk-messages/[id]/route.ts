@@ -1,0 +1,70 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { requirePermission } from '@/lib/admin-guard'
+import { prisma } from '@/lib/prisma'
+import { logAudit } from '@/lib/audit'
+import { parseBulkRequest, type BulkFilters } from '@/lib/bulk-audience'
+import { buildPreview } from '@/lib/bulk-preview'
+import { bulkSummary, EDIT_CUTOFF_MS } from '@/lib/bulk-message-rules'
+
+const PAGE = 50
+
+/** One send with its recipients, 50 at a time; ?status=Failed to see only failures. */
+export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const guard = await requirePermission('bulk-messages', 'view')
+  if (!guard.ok) return guard.response
+  const { id } = await ctx.params
+  const m = await prisma.bulkMessage.findUnique({ where: { id } })
+  if (!m) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  const page = Math.max(1, Number(req.nextUrl.searchParams.get('page')) || 1)
+  const st = req.nextUrl.searchParams.get('status')
+  const where = { bulkMessageId: id, ...(st && ['Waiting', 'Sending', 'Sent', 'Failed'].includes(st) ? { status: st } : {}) }
+  const [recipients, total, byStatus] = await Promise.all([
+    prisma.bulkMessageRecipient.findMany({
+      where, orderBy: { id: 'asc' }, skip: (page - 1) * PAGE, take: PAGE,
+      select: { id: true, kind: true, displayId: true, name: true, channel: true, to: true, pages: true, status: true, error: true, sentAt: true },
+    }),
+    prisma.bulkMessageRecipient.count({ where }),
+    prisma.bulkMessageRecipient.groupBy({ by: ['status'], where: { bulkMessageId: id }, _count: true }),
+  ])
+  const { filters, idemKey: _k, ...rest } = m
+  void _k
+  return NextResponse.json({
+    send: { ...rest, filters: JSON.parse(filters) as BulkFilters, summary: bulkSummary(JSON.parse(filters) as BulkFilters) },
+    counts: Object.fromEntries(byStatus.map(s => [s.status, s._count])),
+    recipients, total, page, pages: Math.max(1, Math.ceil(total / PAGE)),
+  })
+}
+
+/** Change a scheduled send (who, how, text, time) until a minute before it goes. It stays scheduled. */
+export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const guard = await requirePermission('bulk-messages', 'manage')
+  if (!guard.ok) return guard.response
+  const { id } = await ctx.params
+  const now = new Date()
+  const parsed = parseBulkRequest(await req.json().catch(() => null), now)
+  if (!parsed.ok) return NextResponse.json({ error: 'Check the highlighted fields.', errors: parsed.errors }, { status: 400 })
+  const r = parsed.value
+  if (!r.scheduledAt) return NextResponse.json({ error: 'Choose when it goes. To send it now, cancel this one and send a new message.', errors: { scheduledAt: 'Choose a date and time.' } }, { status: 400 })
+
+  const preview = await buildPreview(prisma, r, now, { assignCodes: false })
+  if (preview.estimate.people === 0) return NextResponse.json({ error: 'Nobody in this group can be reached. Change who it goes to or how it is sent.' }, { status: 400 })
+
+  const done = await prisma.bulkMessage.updateMany({
+    where: { id, status: 'Scheduled', scheduledAt: { gt: new Date(now.getTime() + EDIT_CUTOFF_MS) } },
+    data: {
+      filters: JSON.stringify(r.filters), channelMode: r.channelMode, smsText: r.smsText, emailSubject: r.emailSubject, emailBody: r.emailBody,
+      scheduledAt: r.scheduledAt, estPeople: preview.estimate.people, estSmsPages: preview.estimate.smsPages, estCost: preview.estimate.cost,
+    },
+  })
+  if (done.count !== 1) {
+    const exists = await prisma.bulkMessage.findUnique({ where: { id }, select: { id: true } })
+    return exists
+      ? NextResponse.json({ error: 'It has already started, so it can’t be changed.' }, { status: 409 })
+      : NextResponse.json({ error: 'Not found' }, { status: 404 })
+  }
+  await logAudit({
+    action: 'bulk_message_edited', entity: 'BulkMessage', entityId: id, actorType: 'admin', actorId: guard.actor.id, actorName: guard.actor.name,
+    details: `Scheduled for ${r.scheduledAt.toISOString()}: ${bulkSummary(r.filters)}; est. ${preview.estimate.people} people, ₦${preview.estimate.cost}`,
+  })
+  return NextResponse.json({ id })
+}
