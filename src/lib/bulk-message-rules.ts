@@ -1,7 +1,7 @@
 // Small rules for bulk sends, kept pure so they can be tested without the database.
 import type { BulkFilters } from '@/lib/bulk-audience'
 
-export type BulkStatus = 'Scheduled' | 'Sending' | 'Done' | 'NotSent' | 'Cancelled'
+export type BulkStatus = 'Scheduled' | 'Sending' | 'Stopped' | 'Done' | 'NotSent' | 'Cancelled'
 export const EDIT_CUTOFF_MS = 60_000
 
 /** A scheduled send can be changed or cancelled until a minute before it goes; after that the cron may have it. */

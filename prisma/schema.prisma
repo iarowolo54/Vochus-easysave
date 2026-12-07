@@ -1269,7 +1269,7 @@ model FundsSnapshotAgent {
 }
 
 /// A bulk SMS/email send from the super admin (docs/superpowers/specs/2026-12-07-bulk-messages-design.md).
-/// status: Scheduled | Sending | Done | NotSent | Cancelled. filters is JSON (BulkFilters in src/lib/bulk-audience.ts).
+/// status: Scheduled | Sending | Stopped (5 texts failed in a row; Retry resumes) | Done | NotSent | Cancelled. filters is JSON (BulkFilters in src/lib/bulk-audience.ts).
 /// Recipient rows are written when it starts, so a scheduled send reaches the group as it is on the day.
 model BulkMessage {
   id            String                 @id @default(cuid())
