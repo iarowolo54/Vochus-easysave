@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { bonusDecision } from '../src/lib/referral-bonus'
 import type { ReferralSettings } from '../src/lib/referral-settings'
 
-const on: ReferralSettings = { on: true, onlineAmount: 500, cashAmount: 300, onSince: '2026-12-01T00:00:00.000Z' }
-const base = { settings: on, referredBy: 'c1', alreadyPaid: false, feeOwed: 0, firstSavingAt: new Date('2026-12-05'), referrerType: 'offline' }
+const on: ReferralSettings = { on: true, onlineAmount: 500, cashAmount: 300, minSaving: 0, onSince: '2026-12-01T00:00:00.000Z' }
+const base = { settings: on, referredBy: 'c1', alreadyPaid: false, feeOwed: 0, firstSavingAt: new Date('2026-12-05'), savedTotal: 200, referrerType: 'offline' }
 
 test('pays the cash amount to a cash referrer, the online amount to an online referrer', () => {
   assert.deepEqual(bonusDecision(base), { pay: true, amount: 300 })
@@ -57,7 +57,7 @@ import { catchUpWhere } from '../src/lib/referral-bonus'
 
 test('catch-up only picks customers who can actually be paid', () => {
   const now = new Date('2026-12-06T00:00:00Z')
-  const w = catchUpWhere({ on: true, onlineAmount: 500, cashAmount: 0, onSince: '2026-12-01T00:00:00.000Z' }, now)
+  const w = catchUpWhere({ on: true, onlineAmount: 500, cashAmount: 0, minSaving: 0, onSince: '2026-12-01T00:00:00.000Z' }, now)
   // first saving on/after the later of onSince and 60 days ago: no saving before it at all
   assert.deepEqual(w.NOT, { transactions: { some: { type: 'saving', status: 'Done', createdAt: { lt: new Date('2026-12-01T00:00:00.000Z') } } } })
   // a zero cash amount: only online referrers can be paid; referrer must be active
@@ -67,7 +67,14 @@ test('catch-up only picks customers who can actually be paid', () => {
 
 test('catch-up with both amounts set accepts either referrer type; window is 60 days when on for longer', () => {
   const now = new Date('2026-12-06T00:00:00Z')
-  const w = catchUpWhere({ on: true, onlineAmount: 500, cashAmount: 300, onSince: '2026-01-01T00:00:00.000Z' }, now)
+  const w = catchUpWhere({ on: true, onlineAmount: 500, cashAmount: 300, minSaving: 0, onSince: '2026-01-01T00:00:00.000Z' }, now)
   assert.deepEqual(w.referrer, { status: 'Active' })
   assert.deepEqual(w.NOT.transactions.some.createdAt, { lt: new Date(now.getTime() - 60 * 86_400_000) })
+})
+
+test('the friend must have saved at least the set amount (counting all their savings) before the bonus is paid', () => {
+  const min = { ...on, minSaving: 1000 }
+  assert.deepEqual(bonusDecision({ ...base, settings: min, savedTotal: 999.99 }), { pay: false, reason: 'below_min' })
+  assert.deepEqual(bonusDecision({ ...base, settings: min, savedTotal: 1000 }), { pay: true, amount: 300 })
+  assert.deepEqual(bonusDecision({ ...base, settings: { ...on, minSaving: 0 }, savedTotal: 50 }), { pay: true, amount: 300 })
 })

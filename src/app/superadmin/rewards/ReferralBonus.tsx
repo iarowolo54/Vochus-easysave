@@ -5,11 +5,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { blockMinus } from '@/lib/numeric'
 import { Empty, Field, LoadError, Modal, TableSkeleton, naira, shortDate, useToast } from '../_components/admin-ui'
 
-interface Settings { on: boolean; onlineAmount: number; cashAmount: number }
+interface Settings { on: boolean; onlineAmount: number; cashAmount: number; minSaving: number }
 interface Person { firstName: string; lastName: string; customerId: string }
 interface Bonus { id: string; amount: number; referrerType: string; createdAt: string; referrer: Person; referred: Person }
 interface Data { settings: Settings; totalAmount: number; totalCount: number; recent: Bonus[] }
-type Form = { on: boolean; onlineAmount: string; cashAmount: string }
+type Form = { on: boolean; onlineAmount: string; cashAmount: string; minSaving: string }
 
 const digits = (s: string) => s.replace(/[^\d]/g, '')
 const who = (p: Person) => `${p.firstName} ${p.lastName}`
@@ -36,9 +36,10 @@ export default function ReferralBonus() {
   const openEdit = () => {
     if (!s) return
     setFormErr('')
-    setForm({ on: s.on, onlineAmount: String(s.onlineAmount), cashAmount: String(s.cashAmount) })
+    setForm({ on: s.on, onlineAmount: String(s.onlineAmount), cashAmount: String(s.cashAmount), minSaving: String(s.minSaving) })
   }
   const formBad = form ? (form.onlineAmount === '' || form.cashAmount === '' ? 'Enter both amounts. Use 0 for no bonus.'
+    : form.minSaving === '' ? 'Enter the smallest total saving. Use 0 for no minimum.'
     : form.on && Number(form.onlineAmount) === 0 && Number(form.cashAmount) === 0 ? 'Set at least one bonus amount before turning it on.' : '') : ''
 
   const save = async () => {
@@ -47,7 +48,7 @@ export default function ReferralBonus() {
     try {
       const res = await fetch('/api/admin/referral-settings', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ on: form.on, onlineAmount: Number(form.onlineAmount), cashAmount: Number(form.cashAmount) }),
+        body: JSON.stringify({ on: form.on, onlineAmount: Number(form.onlineAmount), cashAmount: Number(form.cashAmount), minSaving: Number(form.minSaving) }),
       })
       const d = await res.json().catch(() => ({})) as { error?: string }
       if (!res.ok) { setFormErr(d.error ?? 'We couldn’t save the referral bonus. Try again.'); return }
@@ -66,7 +67,7 @@ export default function ReferralBonus() {
         <div className="card-hd">
           <div>
             <h3 id="rb-set-h">Settings</h3>
-            <p className="am-card-sub">Paid to the customer who referred, after the new customer’s first saving. The amount depends on the referring customer’s type.</p>
+            <p className="am-card-sub">Paid to the customer who referred, once the new customer’s savings reach the smallest total saving. The amount depends on the referring customer’s type.</p>
           </div>
           <button type="button" className="btn btn-sm btn-outline" onClick={openEdit} disabled={!s}>Edit</button>
         </div>
@@ -75,6 +76,7 @@ export default function ReferralBonus() {
             <div><dt>Status</dt><dd><span className={`bdg ${s.on ? 'bdg-g' : 'bdg-grey'}`}>{s.on ? 'On' : 'Off'}</span></dd></div>
             <div><dt>Online customer refers</dt><dd>{naira(s.onlineAmount)}</dd></div>
             <div><dt>Cash customer refers</dt><dd>{naira(s.cashAmount)}</dd></div>
+            <div><dt>Smallest total saving</dt><dd>{s.minSaving > 0 ? naira(s.minSaving) : 'No minimum'}</dd></div>
             <div><dt>Paid so far</dt><dd>{naira(data.totalAmount)} · {data.totalCount.toLocaleString('en-NG')} {data.totalCount === 1 ? 'bonus' : 'bonuses'}</dd></div>
           </dl>
         )}
@@ -83,7 +85,7 @@ export default function ReferralBonus() {
       <section className="card" aria-labelledby="rb-paid-h">
         <div className="card-hd"><div><h3 id="rb-paid-h">Bonuses paid</h3><p className="am-card-sub">The latest 100.</p></div></div>
         {!data ? <TableSkeleton rows={3} cols={4} />
-          : data.recent.length === 0 ? <Empty icon="gift" title="No referral bonuses yet" text="They appear here once a referred customer makes their first saving." />
+          : data.recent.length === 0 ? <Empty icon="gift" title="No referral bonuses yet" text="They appear here once a referred customer’s savings reach the smallest total saving." />
           : (
             <div className="tbl-wrap tbl-stack">
               <table>
@@ -123,6 +125,10 @@ export default function ReferralBonus() {
             <Field id="rb-cash" label="Cash customer refers" hint="Whole naira. Use 0 for no bonus.">
               <input id="rb-cash" className="a-input" inputMode="numeric" value={form.cashAmount} onKeyDown={blockMinus}
                 onChange={e => setForm({ ...form, cashAmount: digits(e.target.value).slice(0, 6) })} />
+            </Field>
+            <Field id="rb-min" label="Smallest total saving" hint="The new customer must save at least this much in total before the bonus is paid. Use 0 for no minimum.">
+              <input id="rb-min" className="a-input" inputMode="numeric" value={form.minSaving} onKeyDown={blockMinus}
+                onChange={e => setForm({ ...form, minSaving: digits(e.target.value).slice(0, 6) })} />
             </Field>
             {formBad && <p className="a-hint" role="status">{formBad}</p>}
             <p className="ma-form-sub">Keep each amount below the registration fee, so registering made-up customers never pays.</p>

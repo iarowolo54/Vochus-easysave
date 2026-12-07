@@ -10,11 +10,11 @@ import { notifications, notify } from '@/lib/notifications'
 import { amountFor, getReferralSettings, type ReferralSettings } from '@/lib/referral-settings'
 
 export type BonusFacts = {
-  settings: ReferralSettings; referredBy: string | null; alreadyPaid: boolean; feeOwed: number; firstSavingAt: Date | null; referrerType: string
+  settings: ReferralSettings; referredBy: string | null; alreadyPaid: boolean; feeOwed: number; firstSavingAt: Date | null; savedTotal: number; referrerType: string
 }
 export type BonusDecision =
   | { pay: true; amount: number }
-  | { pay: false; reason: 'off' | 'not_referred' | 'already_paid' | 'fee_owed' | 'no_saving' | 'before_on' | 'zero_amount' }
+  | { pay: false; reason: 'off' | 'not_referred' | 'already_paid' | 'fee_owed' | 'no_saving' | 'before_on' | 'below_min' | 'zero_amount' }
 
 export function bonusDecision(f: BonusFacts): BonusDecision {
   if (!f.settings.on) return { pay: false, reason: 'off' }
@@ -24,6 +24,7 @@ export function bonusDecision(f: BonusFacts): BonusDecision {
   if (!f.firstSavingAt) return { pay: false, reason: 'no_saving' }
   // Only first savings made while the bonus was on: turning it on never pays out for old referrals in one go.
   if (f.settings.onSince && f.firstSavingAt < new Date(f.settings.onSince)) return { pay: false, reason: 'before_on' }
+  if (money(f.savedTotal) < f.settings.minSaving) return { pay: false, reason: 'below_min' }
   const amount = amountFor(f.settings, f.referrerType)
   return amount > 0 ? { pay: true, amount } : { pay: false, reason: 'zero_amount' }
 }
@@ -33,15 +34,16 @@ export async function creditReferralBonus(client: PrismaClient, referredId: stri
   if (!settings.on) return { paid: false, reason: 'off' }
   const referred = await client.customer.findUnique({ where: { id: referredId }, select: { referredBy: true, registrationFeeOwed: true, firstName: true, lastName: true } })
   if (!referred?.referredBy) return { paid: false, reason: 'not_referred' }
-  const [referrer, already, first] = await Promise.all([
+  const [referrer, already, first, saved] = await Promise.all([
     client.customer.findUnique({ where: { id: referred.referredBy }, select: { id: true, type: true, status: true, firstName: true, lastName: true } }),
     client.referralBonus.findUnique({ where: { referredId }, select: { id: true } }),
     client.transaction.findFirst({ where: { customerId: referredId, type: 'saving', status: 'Done' }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
+    client.transaction.aggregate({ where: { customerId: referredId, type: 'saving', status: 'Done' }, _sum: { amount: true } }),
   ])
   // A closed or suspended referrer isn't paid now; the nightly catch-up pays them if they're active again in time.
   if (!referrer || referrer.status !== 'Active') return { paid: false, reason: 'referrer_inactive' }
   const d = bonusDecision({
-    settings, referredBy: referred.referredBy, alreadyPaid: !!already, feeOwed: referred.registrationFeeOwed, firstSavingAt: first?.createdAt ?? null, referrerType: referrer.type,
+    settings, referredBy: referred.referredBy, alreadyPaid: !!already, feeOwed: referred.registrationFeeOwed, firstSavingAt: first?.createdAt ?? null, savedTotal: saved._sum.amount ?? 0, referrerType: referrer.type,
   })
   if (!d.pay) return { paid: false, reason: d.reason }
 

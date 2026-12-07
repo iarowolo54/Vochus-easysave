@@ -22,7 +22,7 @@ export async function GET() {
     }),
   ])
   return NextResponse.json({
-    settings: { on: settings.on, onlineAmount: settings.onlineAmount, cashAmount: settings.cashAmount },
+    settings: { on: settings.on, onlineAmount: settings.onlineAmount, cashAmount: settings.cashAmount, minSaving: settings.minSaving },
     totalAmount: totals._sum.amount ?? 0,
     totalCount: totals._count,
     recent,
@@ -38,5 +38,5 @@ export async function PUT(req: NextRequest) {
   const parsed = parseReferralSettings(body, before, new Date())
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
   const saved = await saveReferralSettings(prisma, parsed.value, before, guard.actor)
-  return NextResponse.json({ settings: { on: saved.on, onlineAmount: saved.onlineAmount, cashAmount: saved.cashAmount } })
+  return NextResponse.json({ settings: { on: saved.on, onlineAmount: saved.onlineAmount, cashAmount: saved.cashAmount, minSaving: saved.minSaving } })
 }

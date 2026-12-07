@@ -126,7 +126,7 @@ export default function ReferralPage() {
           <p className="rf-how">
             {online ? 'Send a friend your link to sign up. For a friend who saves in cash, give your agent this code.' : 'Send a friend to your agent with this code.'}
             {' '}{data.on && data.amount > 0
-              ? <>When they make their first saving, you get {formatNaira(data.amount, { minor: false })}.</>
+              ? <>{data.minSaving > 0 ? `When their savings reach ${formatNaira(data.minSaving, { minor: false })} in total` : 'When they make their first saving'}, you get {formatNaira(data.amount, { minor: false })}.</>
               : 'Referral bonuses are paused right now.'}
           </p>
         </section>
@@ -219,7 +219,7 @@ export default function ReferralPage() {
         <div className="ui-section-head"><h2>History</h2></div>
         <section className="ui-card ui-card--list">
           {data.entries.length === 0
-            ? <EmptyState icon="gift" title="No referral bonus yet" text="When someone you sent to your agent makes their first saving, your bonus shows here." />
+            ? <EmptyState icon="gift" title="No referral bonus yet" text="When someone you referred starts saving, your bonus shows here." />
             : data.entries.map(e => {
               const l = ENTRY_LABEL[e.type] ?? { label: e.type, sign: '' }
               return (

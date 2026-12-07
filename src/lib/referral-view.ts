@@ -25,6 +25,7 @@ export async function referralView(client: PrismaClient, customerId: string) {
   return {
     on: settings.on,
     amount: c.type === 'online' ? settings.onlineAmount : settings.cashAmount,
+    minSaving: settings.minSaving,
     type: c.type === 'online' ? 'online' as const : 'cash' as const,
     code,
     balance: money(c.walletBalance),

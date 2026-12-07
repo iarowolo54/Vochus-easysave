@@ -7,8 +7,10 @@ import { logAudit } from '@/lib/audit'
 export const REFERRAL_SETTINGS_KEY = 'referralBonus'
 export const MAX_BONUS = 100_000
 
-export type ReferralSettings = { on: boolean; onlineAmount: number; cashAmount: number; onSince: string | null }
-export const REFERRAL_DEFAULTS: ReferralSettings = { on: false, onlineAmount: 0, cashAmount: 0, onSince: null }
+// minSaving: the friend's savings must add up to at least this before the bonus is paid (owner, 2026-12-07), so a
+// made-up account with one tiny saving earns nothing. 0 = any saving.
+export type ReferralSettings = { on: boolean; onlineAmount: number; cashAmount: number; minSaving: number; onSince: string | null }
+export const REFERRAL_DEFAULTS: ReferralSettings = { on: false, onlineAmount: 0, cashAmount: 0, minSaving: 0, onSince: null }
 
 const AMOUNT_ERROR = 'Enter an amount from ₦0 to ₦100,000.'
 const wholeNaira = (v: unknown): number | null =>
@@ -19,10 +21,12 @@ export function parseReferralSettings(body: unknown, prev: ReferralSettings, now
   const onlineAmount = wholeNaira(b.onlineAmount)
   const cashAmount = wholeNaira(b.cashAmount)
   if (onlineAmount === null || cashAmount === null) return { ok: false, error: AMOUNT_ERROR }
+  const minSaving = b.minSaving === undefined ? prev.minSaving : wholeNaira(b.minSaving)
+  if (minSaving === null) return { ok: false, error: 'Enter a smallest saving from ₦0 to ₦100,000.' }
   const on = b.on === true
   if (on && onlineAmount === 0 && cashAmount === 0) return { ok: false, error: 'Set at least one bonus amount before turning it on.' }
   const onSince = !on ? null : prev.on && prev.onSince ? prev.onSince : now.toISOString()
-  return { ok: true, value: { on, onlineAmount, cashAmount, onSince } }
+  return { ok: true, value: { on, onlineAmount, cashAmount, minSaving, onSince } }
 }
 
 /** The bonus for a referrer of this Customer.type: online → the online amount, otherwise the cash amount. */
@@ -38,6 +42,7 @@ function fromStored(raw: string | null): ReferralSettings {
       on: v.on === true,
       onlineAmount: wholeNaira(v.onlineAmount) ?? 0,
       cashAmount: wholeNaira(v.cashAmount) ?? 0,
+      minSaving: wholeNaira(v.minSaving) ?? 0,
       onSince: typeof v.onSince === 'string' ? v.onSince : null,
     }
   } catch {
@@ -55,7 +60,7 @@ export async function saveReferralSettings(client: PrismaClient, next: ReferralS
   await client.platformSetting.upsert({ where: { key: REFERRAL_SETTINGS_KEY }, create: { key: REFERRAL_SETTINGS_KEY, value }, update: { value } })
   logAudit({
     action: 'referral_settings_changed', entity: 'PlatformSetting', entityId: REFERRAL_SETTINGS_KEY, actorType: 'admin', actorId: actor.id, actorName: actor.name,
-    details: `Referral bonus ${before.on ? 'on' : 'off'} → ${next.on ? 'on' : 'off'}; online ₦${before.onlineAmount.toLocaleString()} → ₦${next.onlineAmount.toLocaleString()}; cash ₦${before.cashAmount.toLocaleString()} → ₦${next.cashAmount.toLocaleString()}`,
+    details: `Referral bonus ${before.on ? 'on' : 'off'} → ${next.on ? 'on' : 'off'}; online ₦${before.onlineAmount.toLocaleString()} → ₦${next.onlineAmount.toLocaleString()}; cash ₦${before.cashAmount.toLocaleString()} → ₦${next.cashAmount.toLocaleString()}; smallest saving ₦${before.minSaving.toLocaleString()} → ₦${next.minSaving.toLocaleString()}`,
   })
   return next
 }
