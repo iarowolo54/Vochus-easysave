@@ -69,3 +69,11 @@ export function publicPreview(p: BulkPreview & { recipients: Draft[] }): BulkPre
   void _omit
   return { ...rest, skipped: rest.skipped.slice(0, 200) }
 }
+
+/** Why a send can't be stored as it stands, or null. Same checks as the sender makes when it starts. */
+export function refuseReason(p: Pick<BulkPreview, 'estimate' | 'pricePerPage' | 'balanceShort'>): string | null {
+  if (p.estimate.people === 0) return 'Nobody in this group can be reached. Change who it goes to or how it is sent.'
+  if (p.estimate.sms > 0 && p.pricePerPage <= 0) return 'Set the SMS price per page first, so the cost can be shown.'
+  if (p.balanceShort) return 'Your KudiSMS balance can’t cover this send. Top up, then try again.'
+  return null
+}

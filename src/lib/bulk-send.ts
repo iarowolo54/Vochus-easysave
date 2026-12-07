@@ -13,25 +13,32 @@ import { sendMail } from '@/lib/mail'
 import { prisma } from '@/lib/prisma'
 
 export const STOP_AFTER_FAILURES = 5 // texts in a row: KudiSMS is down or out of credit
-export const STUCK_AFTER_MS = 10 * 60_000
+// A row still "Sending" after this long belongs to a process that died; it is given back once. Longer than any single
+// send can take (KudiSMS times out at 9 s; nodemailer's socket timeout is 10 min), so a slow send is never doubled.
+export const STUCK_AFTER_MS = 15 * 60_000
 const SMS_GAP_MS = 300
 const BATCH = 50
+const FINISH_TRIES = 4
 
 export type SendRow = { id: string; filters: BulkFilters; channelMode: ChannelMode; emailSubject: string | null } & BulkTexts
 export type RecipientRow = { id: string; kind: 'customer' | 'agent'; name: string; channel: 'sms' | 'email'; to: string; body: string; pages: number }
+/** Unknown: the gateway timed out, so the text may have gone. Retry leaves these alone so nobody pays twice. */
+export type Outcome = 'Sent' | 'Failed' | 'Unknown'
 
 /** What runDue needs from the database; the Prisma version is below, tests use an in-memory one. */
 export interface BulkStore {
   dueScheduled(now: Date): Promise<string[]>
-  claimStart(id: string, now: Date): Promise<boolean>
+  /** Scheduled → Sending and write its recipients, all or nothing; false if someone else started it first. */
+  startWith(id: string, drafts: Draft[], now: Date): Promise<boolean>
   loadSend(id: string): Promise<SendRow | null>
-  markNotSent(id: string, reason: string, now: Date): Promise<void>
-  addRecipients(id: string, drafts: Draft[]): Promise<void>
+  /** Scheduled → NotSent; false if it was no longer scheduled. */
+  markNotSent(id: string, reason: string, now: Date): Promise<boolean>
   sendingIds(): Promise<string[]>
   releaseStuck(before: Date): Promise<number>
   waiting(id: string, limit: number): Promise<RecipientRow[]>
+  /** Waiting → Sending, only while the send itself is still Sending (so a Stopped send stops every instance). */
   claimRow(rowId: string, now: Date): Promise<boolean>
-  finishRow(sendId: string, rowId: string, r: { ok: boolean; error?: string; pages: number }, now: Date): Promise<void>
+  finishRow(sendId: string, rowId: string, r: { outcome: Outcome; error?: string; pages: number }, now: Date): Promise<void>
   stop(id: string, reason: string): Promise<void>
   finishIfDone(id: string, now: Date): Promise<void>
 }
@@ -44,82 +51,114 @@ export type SendDeps = {
   sendSMS: (to: string, body: string) => Promise<{ success: boolean; error?: string }>
   sendEmail: (to: string, subject: string, html: string) => Promise<void>
   sleep: (ms: number) => Promise<void>
+  /** Wait before retrying a failed bookkeeping write (SQLite "database is locked"). */
+  retryDelay: (attempt: number) => Promise<void>
 }
 
 const firstWord = (name: string) => name.trim().split(/\s+/)[0] ?? ''
+const isTimeout = (error?: string) => !!error && /timeout/i.test(error)
+const errText = (e: unknown) => (e instanceof Error ? e.message : 'unknown error')
+
+/** Start one due send: work out who gets it, check price and balance, then claim it and write its rows together. */
+async function startOne(deps: SendDeps, id: string, now: () => Date): Promise<'started' | 'notSent' | 'skipped'> {
+  const { store } = deps
+  const send = await store.loadSend(id)
+  if (!send) return 'skipped'
+  // Worked out while it is still Scheduled: if this fails it stays Scheduled and the next run tries again.
+  const drafts = await deps.resolve(send.filters, send.channelMode, send)
+  if (!drafts.length) return (await store.markNotSent(id, 'Nobody in this group could be reached on the day', now())) ? 'notSent' : 'skipped'
+  const price = await deps.pricePerPage()
+  const est = estimate(drafts, price)
+  if (est.sms > 0 && price <= 0) return (await store.markNotSent(id, 'SMS price not set', now())) ? 'notSent' : 'skipped'
+  const bal = est.smsPages ? await deps.balance() : null
+  if (bal !== null && est.cost > bal) return (await store.markNotSent(id, 'KudiSMS balance too low', now())) ? 'notSent' : 'skipped'
+  return (await store.startWith(id, drafts, now())) ? 'started' : 'skipped'
+}
+
+async function finishWithRetry(deps: SendDeps, sendId: string, rowId: string, r: { outcome: Outcome; error?: string; pages: number }, now: () => Date) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await deps.store.finishRow(sendId, rowId, r, now())
+    } catch (e) {
+      // The message has gone; giving up here would let the stuck-row recovery send it again later.
+      if (attempt >= FINISH_TRIES) throw e
+      await deps.retryDelay(attempt)
+    }
+  }
+}
 
 /** Start what's due, then send what's waiting. Returns what this run did. */
 export async function runDue(deps: SendDeps = realDeps(), now: () => Date = () => new Date()): Promise<{ started: number; notSent: number; sent: number; failed: number }> {
   const out = { started: 0, notSent: 0, sent: 0, failed: 0 }
   const { store } = deps
 
-  // A row taken by a process that then died stays "Sending"; give it back. This can repeat at most that one message.
   await store.releaseStuck(new Date(now().getTime() - STUCK_AFTER_MS))
 
   for (const id of await store.dueScheduled(now())) {
-    if (!(await store.claimStart(id, now()))) continue // the other instance has it
-    const send = await store.loadSend(id)
-    if (!send) continue
-    const drafts = await deps.resolve(send.filters, send.channelMode, send)
-    const est = estimate(drafts, await deps.pricePerPage())
-    if (!drafts.length) {
-      await store.markNotSent(id, 'Nobody in this group could be reached on the day', now())
-      out.notSent++
-      continue
+    try {
+      const r = await startOne(deps, id, now)
+      if (r === 'started') out.started++
+      if (r === 'notSent') out.notSent++
+    } catch (e) {
+      console.error('[bulk-messages] could not start', id, errText(e)) // stays Scheduled; the next run tries again
     }
-    const bal = est.smsPages ? await deps.balance() : null
-    if (bal !== null && est.cost > bal) {
-      await store.markNotSent(id, 'KudiSMS balance too low', now())
-      out.notSent++
-      continue
-    }
-    await store.addRecipients(id, drafts)
-    out.started++
   }
 
   for (const id of await store.sendingIds()) {
-    const send = await store.loadSend(id)
-    if (!send) continue
-    let failsInARow = 0
-    let stopped = false
-    for (;;) {
-      const rows = await store.waiting(id, BATCH)
-      if (!rows.length) break
-      for (const row of rows) {
-        if (!(await store.claimRow(row.id, now()))) continue
-        let ok = false
-        let error: string | undefined
-        if (row.channel === 'sms') {
-          // sms: bulk message chosen by the super admin
-          const res = await deps.sendSMS(row.to, row.body)
-          ok = res.success
-          error = res.error
-        } else {
-          try {
-            const mail = bulkMessageEmail({ subject: send.emailSubject ?? '', body: row.body, firstName: firstWord(row.name), audience: row.kind })
-            await deps.sendEmail(row.to, mail.subject, mail.html)
-            ok = true
-          } catch (e) {
-            error = e instanceof Error ? e.message.slice(0, 200) : 'Email failed'
+    try {
+      const send = await store.loadSend(id)
+      if (!send) continue
+      let failsInARow = 0
+      let stopped = false
+      for (;;) {
+        const rows = await store.waiting(id, BATCH)
+        if (!rows.length) break
+        let claimedAny = false
+        for (const row of rows) {
+          if (!(await store.claimRow(row.id, now()))) continue
+          claimedAny = true
+          let outcome: Outcome = 'Failed'
+          let error: string | undefined
+          if (row.channel === 'sms') {
+            // sms: bulk message chosen by the super admin
+            const res = await deps.sendSMS(row.to, row.body)
+            outcome = res.success ? 'Sent' : isTimeout(res.error) ? 'Unknown' : 'Failed'
+            error = res.success ? undefined : res.error
+          } else {
+            try {
+              const mail = bulkMessageEmail({ subject: send.emailSubject ?? '', body: row.body, firstName: firstWord(row.name), audience: row.kind })
+              await deps.sendEmail(row.to, mail.subject, mail.html)
+              outcome = 'Sent'
+            } catch (e) {
+              outcome = isTimeout(errText(e)) ? 'Unknown' : 'Failed'
+              error = errText(e).slice(0, 200)
+            }
           }
+          await finishWithRetry(deps, id, row.id, { outcome, error, pages: row.channel === 'sms' ? row.pages : 0 }, now)
+          if (outcome === 'Sent') out.sent++
+          else out.failed++
+          if (row.channel === 'sms') failsInARow = outcome === 'Failed' ? failsInARow + 1 : 0
+          if (failsInARow >= STOP_AFTER_FAILURES) {
+            await store.stop(id, `Stopped after ${STOP_AFTER_FAILURES} texts failed in a row. Check the KudiSMS balance, then press Retry.`)
+            stopped = true
+            break
+          }
+          if (row.channel === 'sms') await deps.sleep(SMS_GAP_MS)
         }
-        await store.finishRow(id, row.id, { ok, error, pages: row.channel === 'sms' ? row.pages : 0 }, now())
-        if (ok) { out.sent++; failsInARow = 0 } else { out.failed++; if (row.channel === 'sms') failsInARow++ }
-        if (failsInARow >= STOP_AFTER_FAILURES) {
-          await store.stop(id, `Stopped after ${STOP_AFTER_FAILURES} texts failed in a row. Check the KudiSMS balance, then press Retry.`)
-          stopped = true
-          break
-        }
-        if (row.channel === 'sms') await deps.sleep(SMS_GAP_MS)
+        // Nothing claimable: the other instance has these rows, or the send was stopped. Leave the rest to it.
+        if (stopped || !claimedAny) break
       }
-      if (stopped) break
+      if (!stopped) await store.finishIfDone(id, now())
+    } catch (e) {
+      console.error('[bulk-messages] send run failed', id, errText(e)) // rows left Sending are given back after STUCK_AFTER_MS
     }
-    if (!stopped) await store.finishIfDone(id, now())
   }
   return out
 }
 
 // ── Prisma store ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+class LostClaim extends Error {}
 
 export function prismaStore(db: PrismaClient): BulkStore {
   return {
@@ -127,9 +166,19 @@ export function prismaStore(db: PrismaClient): BulkStore {
       const rows = await db.bulkMessage.findMany({ where: { status: 'Scheduled', scheduledAt: { lte: now } }, select: { id: true }, orderBy: { scheduledAt: 'asc' } })
       return rows.map(r => r.id)
     },
-    async claimStart(id, now) {
-      const r = await db.bulkMessage.updateMany({ where: { id, status: 'Scheduled' }, data: { status: 'Sending', startedAt: now } })
-      return r.count === 1
+    async startWith(id, drafts, now) {
+      const rows = drafts.map(d => ({ ...d, bulkMessageId: id }))
+      try {
+        await db.$transaction(async tx => {
+          const claimed = await tx.bulkMessage.updateMany({ where: { id, status: 'Scheduled' }, data: { status: 'Sending', startedAt: now } })
+          if (claimed.count !== 1) throw new LostClaim()
+          for (let i = 0; i < rows.length; i += 500) await tx.bulkMessageRecipient.createMany({ data: rows.slice(i, i + 500) })
+        }, { timeout: 60_000, maxWait: 10_000 })
+        return true
+      } catch (e) {
+        if (e instanceof LostClaim) return false
+        throw e
+      }
     },
     async loadSend(id) {
       const m = await db.bulkMessage.findUnique({ where: { id }, select: { id: true, filters: true, channelMode: true, smsText: true, emailSubject: true, emailBody: true } })
@@ -137,12 +186,8 @@ export function prismaStore(db: PrismaClient): BulkStore {
       return { ...m, filters: JSON.parse(m.filters) as BulkFilters, channelMode: m.channelMode as ChannelMode }
     },
     async markNotSent(id, reason, now) {
-      await db.bulkMessage.update({ where: { id }, data: { status: 'NotSent', notSentReason: reason, finishedAt: now } })
-    },
-    async addRecipients(id, drafts) {
-      for (let i = 0; i < drafts.length; i += 200) {
-        await db.bulkMessageRecipient.createMany({ data: drafts.slice(i, i + 200).map(d => ({ ...d, bulkMessageId: id })) })
-      }
+      const r = await db.bulkMessage.updateMany({ where: { id, status: 'Scheduled' }, data: { status: 'NotSent', notSentReason: reason, finishedAt: now } })
+      return r.count === 1
     },
     async sendingIds() {
       const rows = await db.bulkMessage.findMany({ where: { status: 'Sending' }, select: { id: true }, orderBy: { startedAt: 'asc' } })
@@ -160,13 +205,19 @@ export function prismaStore(db: PrismaClient): BulkStore {
       return rows.map(r => ({ ...r, kind: r.kind as RecipientRow['kind'], channel: r.channel as RecipientRow['channel'] }))
     },
     async claimRow(rowId, now) {
-      const r = await db.bulkMessageRecipient.updateMany({ where: { id: rowId, status: 'Waiting' }, data: { status: 'Sending', claimedAt: now } })
+      const r = await db.bulkMessageRecipient.updateMany({ where: { id: rowId, status: 'Waiting', bulkMessage: { status: 'Sending' } }, data: { status: 'Sending', claimedAt: now } })
       return r.count === 1
     },
     async finishRow(sendId, rowId, r, now) {
       await db.$transaction([
-        db.bulkMessageRecipient.update({ where: { id: rowId }, data: r.ok ? { status: 'Sent', sentAt: now, error: null } : { status: 'Failed', error: (r.error ?? 'Failed').slice(0, 200) } }),
-        db.bulkMessage.update({ where: { id: sendId }, data: r.ok ? { sentCount: { increment: 1 }, smsPagesSent: { increment: r.pages } } : { failedCount: { increment: 1 } } }),
+        db.bulkMessageRecipient.update({ where: { id: rowId }, data: r.outcome === 'Sent' ? { status: 'Sent', sentAt: now, error: null } : { status: r.outcome, error: (r.error ?? 'Failed').slice(0, 200) } }),
+        db.bulkMessage.update({
+          where: { id: sendId },
+          // An Unknown text may have gone, so its pages count toward the cost.
+          data: r.outcome === 'Sent' ? { sentCount: { increment: 1 }, smsPagesSent: { increment: r.pages } }
+            : r.outcome === 'Unknown' ? { smsPagesSent: { increment: r.pages } }
+            : { failedCount: { increment: 1 } },
+        }),
       ])
     },
     async stop(id, reason) {
@@ -189,6 +240,7 @@ function realDeps(): SendDeps {
     // sendSMS does nothing outside production; sendMail would really send, so bulk email is held back the same way.
     sendEmail: async (to, subject, html) => { if (process.env.NODE_ENV === 'production') await sendMail({ to, subject, html }) },
     sleep: ms => new Promise(r => setTimeout(r, ms)),
+    retryDelay: attempt => new Promise(r => setTimeout(r, 250 * 2 ** attempt)),
   }
 }
 

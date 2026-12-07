@@ -16,6 +16,7 @@ type Filter = 'all' | 'Failed' | 'Waiting'
 
 const ROW_STATUS: Record<string, { label: string; cls: string }> = {
   Waiting: { label: 'Waiting', cls: 'bdg-grey' }, Sending: { label: 'Sending', cls: 'bdg-a' }, Sent: { label: 'Sent', cls: 'bdg-g' }, Failed: { label: 'Failed', cls: 'bdg-r' },
+  Unknown: { label: 'Not sure', cls: 'bdg-a' },
 }
 
 export default function SendDetail({ id, onClose, onRetry }: { id: string; onClose: () => void; onRetry: () => void }) {
@@ -68,12 +69,14 @@ export default function SendDetail({ id, onClose, onRetry }: { id: string; onClo
               : <>
                 <LedgerRow label="Delivered">{(c.Sent ?? 0).toLocaleString('en-NG')}</LedgerRow>
                 {(c.Failed ?? 0) > 0 && <LedgerRow label="Failed"><span className="am-neg">{c.Failed}</span></LedgerRow>}
+                {(c.Unknown ?? 0) > 0 && <LedgerRow label="Not sure">{c.Unknown}</LedgerRow>}
                 {waiting > 0 && <LedgerRow label="Still to go">{waiting}</LedgerRow>}
                 <LedgerRow label="SMS pages used">{s.smsPagesSent.toLocaleString('en-NG')}</LedgerRow>
                 <LedgerRow label="Estimated cost" strong>{nairaKobo(s.estSmsPages ? (s.estCost / s.estSmsPages) * s.smsPagesSent : 0)}</LedgerRow>
               </>}
             <LedgerRow label="By">{s.createdByName}</LedgerRow>
           </Ledger>
+          {(c.Unknown ?? 0) > 0 && <p className="a-hint">“Not sure” means KudiSMS didn’t answer in time, so the text may have arrived. Retry leaves these out so nobody pays twice.</p>}
           {s.smsText && <div className="bm-sample"><p className="a-label">Text message</p><div className="bm-bubble">{s.smsText}</div></div>}
           {s.emailSubject && <div className="bm-sample"><p className="a-label">Email · {s.emailSubject}</p><div className="bm-bubble bm-bubble-mail">{s.emailBody}</div></div>}
 

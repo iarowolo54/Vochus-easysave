@@ -104,7 +104,7 @@ export type Person = { kind: 'customer' | 'agent'; type?: string; phone: string 
 
 /** The channels one person gets. Usual = the app's existing rule; the admin can override it for the whole send. */
 export function channelsFor(p: Person, mode: ChannelMode): Channel[] {
-  const canSms = !!p.phone?.trim()
+  const canSms = !!p.phone && normalizePhone(p.phone).length >= 10 // a number we can actually text
   const canEmail = !!p.email?.trim() && p.emailConfirmed
   if (mode === 'sms') return canSms ? ['sms'] : []
   if (mode === 'email') return canEmail ? ['email'] : []
@@ -186,6 +186,14 @@ function agentWhere(f: BulkFilters): Prisma.AgentWhereInput | null {
   return or.length ? { OR: or } : null
 }
 
+/** One Nigerian mobile number in one form (0803…), so +234/234/no-zero versions of it count as the same number. */
+export function normalizePhone(raw: string): string {
+  const d = raw.replace(/\D/g, '')
+  if (d.length === 13 && d.startsWith('234')) return `0${d.slice(3)}`
+  if (d.length === 10 && /^[789]/.test(d)) return `0${d}`
+  return d
+}
+
 const firstWord = (name: string) => name.trim().split(/\s+/)[0] ?? ''
 
 /**
@@ -243,7 +251,7 @@ export async function resolveAudience(
     if (p.kind === 'customer' && wantsCode && !code) code = opts.assignCodes ? await ensureReferralCode(client, p.personId) : PLACEHOLDER_CODE
     const fill = (t: string) => fillPlaceholders(t, { firstName: p.firstName, referralCode: p.kind === 'customer' ? code : null })
     for (const channel of chans) {
-      const to = channel === 'sms' ? p.phone!.replace(/\s/g, '') : p.email!.trim().toLowerCase()
+      const to = channel === 'sms' ? normalizePhone(p.phone!) : p.email!.trim().toLowerCase()
       if (seen[channel].has(to)) {
         skipped.push({ reason: channel === 'sms' ? 'duplicate number' : 'duplicate email', name: p.name, displayId: p.displayId })
         continue

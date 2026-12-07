@@ -4,7 +4,7 @@ import { requirePermission } from '@/lib/admin-guard'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
 import { parseBulkRequest, type BulkFilters } from '@/lib/bulk-audience'
-import { buildPreview } from '@/lib/bulk-preview'
+import { buildPreview, refuseReason } from '@/lib/bulk-preview'
 import { bulkSummary } from '@/lib/bulk-message-rules'
 import { runDueOnce } from '@/lib/bulk-send'
 
@@ -46,37 +46,33 @@ export async function POST(req: NextRequest) {
   if (existing) return NextResponse.json({ id: existing.id, repeat: true })
 
   const sendNow = r.scheduledAt === null
-  const preview = await buildPreview(prisma, r, now, { assignCodes: sendNow })
-  if (preview.estimate.people === 0) return NextResponse.json({ error: 'Nobody in this group can be reached. Change who it goes to or how it is sent.' }, { status: 400 })
-  if (preview.balanceShort) return NextResponse.json({ error: 'Your KudiSMS balance can’t cover this send. Top up, then try again.' }, { status: 400 })
+  const preview = await buildPreview(prisma, r, now, { assignCodes: false })
+  const refused = refuseReason(preview)
+  if (refused) return NextResponse.json({ error: refused }, { status: 400 })
 
-  const data = {
-    status: sendNow ? 'Sending' : 'Scheduled',
-    filters: JSON.stringify(r.filters),
-    channelMode: r.channelMode,
-    smsText: r.smsText,
-    emailSubject: r.emailSubject,
-    emailBody: r.emailBody,
-    scheduledAt: r.scheduledAt ?? now,
-    startedAt: sendNow ? now : null,
-    estPeople: preview.estimate.people,
-    estSmsPages: preview.estimate.smsPages,
-    estCost: preview.estimate.cost,
-    idemKey: r.idemKey,
-    createdById: guard.actor.id ?? null,
-    createdByName: guard.actor.name,
-  }
+  // Send now is stored as due now and started by the sender, the same way a scheduled send starts: who gets it is
+  // claimed and written in one step there, so a crash or a second server can never leave it half started.
   let id: string
   try {
-    id = await prisma.$transaction(async tx => {
-      const m = await tx.bulkMessage.create({ data, select: { id: true } })
-      if (sendNow) {
-        for (let i = 0; i < preview.recipients.length; i += 200) {
-          await tx.bulkMessageRecipient.createMany({ data: preview.recipients.slice(i, i + 200).map(d => ({ ...d, bulkMessageId: m.id })) })
-        }
-      }
-      return m.id
+    const m = await prisma.bulkMessage.create({
+      data: {
+        status: 'Scheduled',
+        filters: JSON.stringify(r.filters),
+        channelMode: r.channelMode,
+        smsText: r.smsText,
+        emailSubject: r.emailSubject,
+        emailBody: r.emailBody,
+        scheduledAt: r.scheduledAt ?? now,
+        estPeople: preview.estimate.people,
+        estSmsPages: preview.estimate.smsPages,
+        estCost: preview.estimate.cost,
+        idemKey: r.idemKey,
+        createdById: guard.actor.id ?? null,
+        createdByName: guard.actor.name,
+      },
+      select: { id: true, scheduledAt: true },
     })
+    id = m.id
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
       const again = await prisma.bulkMessage.findUnique({ where: { idemKey: r.idemKey }, select: { id: true } })
@@ -88,7 +84,7 @@ export async function POST(req: NextRequest) {
   const est = preview.estimate
   await logAudit({
     action: 'bulk_message_created', entity: 'BulkMessage', entityId: id, actorType: 'admin', actorId: guard.actor.id, actorName: guard.actor.name,
-    details: `${sendNow ? 'Sent now' : `Scheduled for ${data.scheduledAt.toISOString()}`}: ${bulkSummary(r.filters)}; ${r.channelMode} channels; ${est.people} people, ${est.sms} SMS (${est.smsPages} pages, est. ₦${est.cost}), ${est.email} emails`,
+    details: `${sendNow ? 'Sent now' : `Scheduled for ${r.scheduledAt!.toISOString()}`}: ${bulkSummary(r.filters)}; ${r.channelMode} channels; ${est.people} people, ${est.sms} SMS (${est.smsPages} pages, est. ₦${est.cost}), ${est.email} emails`,
   })
   if (sendNow) after(() => runDueOnce().catch(err => console.error('[bulk-messages] send run failed:', err instanceof Error ? err.message : 'unknown')))
   return NextResponse.json({ id })

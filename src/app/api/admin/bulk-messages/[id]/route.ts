@@ -3,7 +3,7 @@ import { requirePermission } from '@/lib/admin-guard'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
 import { parseBulkRequest, type BulkFilters } from '@/lib/bulk-audience'
-import { buildPreview } from '@/lib/bulk-preview'
+import { buildPreview, refuseReason } from '@/lib/bulk-preview'
 import { bulkSummary, EDIT_CUTOFF_MS } from '@/lib/bulk-message-rules'
 
 const PAGE = 50
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   if (!m) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const page = Math.max(1, Number(req.nextUrl.searchParams.get('page')) || 1)
   const st = req.nextUrl.searchParams.get('status')
-  const where = { bulkMessageId: id, ...(st && ['Waiting', 'Sending', 'Sent', 'Failed'].includes(st) ? { status: st } : {}) }
+  const where = { bulkMessageId: id, ...(st && ['Waiting', 'Sending', 'Sent', 'Failed', 'Unknown'].includes(st) ? { status: st } : {}) }
   const [recipients, total, byStatus] = await Promise.all([
     prisma.bulkMessageRecipient.findMany({
       where, orderBy: { id: 'asc' }, skip: (page - 1) * PAGE, take: PAGE,
@@ -57,7 +57,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   if (!r.scheduledAt) return NextResponse.json({ error: 'Choose when it goes. To send it now, cancel this one and send a new message.', errors: { scheduledAt: 'Choose a date and time.' } }, { status: 400 })
 
   const preview = await buildPreview(prisma, r, now, { assignCodes: false })
-  if (preview.estimate.people === 0) return NextResponse.json({ error: 'Nobody in this group can be reached. Change who it goes to or how it is sent.' }, { status: 400 })
+  const refused = refuseReason(preview)
+  if (refused) return NextResponse.json({ error: refused }, { status: 400 })
 
   const done = await prisma.bulkMessage.updateMany({
     where: { id, status: 'Scheduled', scheduledAt: { gt: new Date(now.getTime() + EDIT_CUTOFF_MS) } },

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { channelsFor, estimate, fillPlaceholders, parseBulkRequest, type Draft } from '../src/lib/bulk-audience'
+import { channelsFor, estimate, fillPlaceholders, normalizePhone, parseBulkRequest, type Draft } from '../src/lib/bulk-audience'
 
 const cust = (type: string, email: string | null, emailConfirmed: boolean) =>
   ({ kind: 'customer' as const, type, phone: '08030000000', email, emailConfirmed })
@@ -9,7 +9,7 @@ test('usual rule: cash SMS, online confirmed email, online unconfirmed SMS, agen
   assert.deepEqual(channelsFor(cust('offline', null, false), 'usual'), ['sms'])
   assert.deepEqual(channelsFor(cust('online', 'a@b.ng', true), 'usual'), ['email'])
   assert.deepEqual(channelsFor(cust('online', 'a@b.ng', false), 'usual'), ['sms'])
-  assert.deepEqual(channelsFor({ kind: 'agent', phone: '0803', email: 'x@y.ng', emailConfirmed: true }, 'usual'), ['sms'])
+  assert.deepEqual(channelsFor({ kind: 'agent', phone: '08030000009', email: 'x@y.ng', emailConfirmed: true }, 'usual'), ['sms'])
 })
 
 test('admin overrides: both, sms, email (only a confirmed email)', () => {
@@ -18,6 +18,7 @@ test('admin overrides: both, sms, email (only a confirmed email)', () => {
   assert.deepEqual(channelsFor(cust('offline', 'a@b.ng', false), 'email'), [])
   assert.deepEqual(channelsFor(cust('offline', 'a@b.ng', true), 'email'), ['email'])
   assert.deepEqual(channelsFor({ ...cust('offline', null, false), phone: null }, 'sms'), [])
+  assert.deepEqual(channelsFor({ ...cust('offline', null, false), phone: 'n/a' }, 'usual'), [], 'not a number')
 })
 
 test('placeholders are filled whatever the case or spacing', () => {
@@ -83,4 +84,10 @@ test('estimate: pages and cost per recipient; empty audience is zero people', ()
 test('the subject cannot hold placeholders', () => {
   const r = parseBulkRequest({ ...base, groups: ['online'], emailSubject: 'Hi {first name}' }, now)
   assert.ok(!r.ok && r.errors.emailSubject)
+})
+
+test('M2: one Nigerian number in any format is the same number', () => {
+  for (const p of ['08031234567', '0803 123 4567', '+2348031234567', '2348031234567', '8031234567', '0803-123-4567']) assert.equal(normalizePhone(p), '08031234567', p)
+  assert.equal(normalizePhone(''), '')
+  assert.equal(normalizePhone('12345'), '12345')
 })

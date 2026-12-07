@@ -70,7 +70,7 @@ export default function ConfirmSend({ draft, preview, editing, onBack, onClose, 
       sub={when === 'later' ? 'Who gets it is worked out again when it goes, so these numbers are today’s estimate.' : undefined}
       footer={<>
         <button type="button" className="btn btn-outline" onClick={onBack} disabled={busy}>Back</button>
-        <button type="button" className="btn btn-green" onClick={submit} disabled={busy || preview.balanceShort}>{label}</button>
+        <button type="button" className="btn btn-green" onClick={submit} disabled={busy || preview.balanceShort || (noPrice && e.sms > 0)}>{label}</button>
       </>}>
       <Ledger>
         {e.sms > 0 && <LedgerRow label={`Texts · ${plural(e.sms, 'person', 'people')}`}>{plural(e.smsPages, 'page')}</LedgerRow>}

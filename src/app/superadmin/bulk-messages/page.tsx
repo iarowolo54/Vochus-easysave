@@ -13,7 +13,7 @@ type Editing = { id: string; scheduledAt: string } | null
 type Settings = { smsPricePerPage: number; emailDailyLimit: number }
 
 function progress(s: SendRow): string {
-  if (s.status === 'Scheduled') return `About ${s.estPeople.toLocaleString('en-NG')} people`
+  if (s.status === 'Scheduled') return new Date(s.scheduledAt).getTime() <= Date.now() ? 'Starting…' : `About ${s.estPeople.toLocaleString('en-NG')} people`
   if (s.status === 'Cancelled' || s.status === 'NotSent') return '—'
   const parts = [`${s.sentCount.toLocaleString('en-NG')} sent`]
   if (s.failedCount) parts.push(`${s.failedCount} failed`)
@@ -65,7 +65,7 @@ export default function BulkMessagesPage() {
     fetch('/api/admin/bulk-messages/settings', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(setSettings).catch(() => {})
   }, [])
   // Keep the list fresh while something is sending.
-  const busySending = sends.some(s => s.status === 'Sending')
+  const busySending = sends.some(s => s.status === 'Sending' || (s.status === 'Scheduled' && new Date(s.scheduledAt).getTime() <= Date.now() + 60_000))
   useEffect(() => {
     if (!busySending) return
     const t = setInterval(load, 5000)
@@ -194,7 +194,7 @@ export default function BulkMessagesPage() {
                         <td>
                           <div className="a-row-actions">
                             <button type="button" className="btn btn-sm btn-outline" onClick={() => setViewing(s.id)}>View</button>
-                            {s.status === 'Scheduled' && (
+                            {s.status === 'Scheduled' && new Date(s.scheduledAt).getTime() > Date.now() + 60_000 && (
                               <RowMenu label="More actions" items={[
                                 { label: 'Edit', onSelect: () => openEdit(s) },
                                 { label: 'Cancel it', danger: true, onSelect: () => { setActionErr(''); setAction({ kind: 'cancel', send: s }) } },
