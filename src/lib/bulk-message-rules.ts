@@ -42,3 +42,11 @@ export function maskContact(to: string): string {
   if (to.length < 8) return '***'
   return `${to.slice(0, 4)}****${to.slice(-3)}`
 }
+
+/** Free text (a gateway or mail-server error) with any email address or long number in it masked the same way. */
+export function maskText(text: string | null): string | null {
+  if (text === null) return null
+  return text
+    .replace(/[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+\.[A-Za-z]{2,}/g, m => maskContact(m))
+    .replace(/\+?\d[\d\s-]{6,}\d/g, m => maskContact(m.replace(/[\s-]/g, '')))
+}

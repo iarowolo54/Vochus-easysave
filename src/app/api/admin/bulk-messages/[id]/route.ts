@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
 import { parseBulkRequest, type BulkFilters } from '@/lib/bulk-audience'
 import { buildPreview, refuseReason } from '@/lib/bulk-preview'
-import { bulkSummary, EDIT_CUTOFF_MS, maskContact } from '@/lib/bulk-message-rules'
+import { bulkSummary, EDIT_CUTOFF_MS, maskContact, maskText } from '@/lib/bulk-message-rules'
 
 const PAGE = 50
 
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   return NextResponse.json({
     send: { ...rest, filters, picked, summary: bulkSummary(filters) },
     counts: Object.fromEntries(byStatus.map(s => [s.status, s._count])),
-    recipients: canManage ? recipients : recipients.map(r => ({ ...r, to: maskContact(r.to) })),
+    recipients: canManage ? recipients : recipients.map(r => ({ ...r, to: maskContact(r.to), error: maskText(r.error) })),
     total, page, pages: Math.max(1, Math.ceil(total / PAGE)),
   })
 }

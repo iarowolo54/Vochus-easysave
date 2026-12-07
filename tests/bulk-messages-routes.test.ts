@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bulkSummary, canEdit, isNight, maskContact } from '../src/lib/bulk-message-rules'
+import { bulkSummary, canEdit, isNight, maskContact, maskText } from '../src/lib/bulk-message-rules'
 import { parseBalance } from '../src/lib/kudisms-balance'
 import type { BulkFilters } from '../src/lib/bulk-audience'
 
@@ -48,4 +48,11 @@ test('M5: view-only staff see contact details masked', () => {
   assert.equal(maskContact('ada.obi@gmail.com'), 'a***@gmail.com')
   assert.equal(maskContact('a@x.ng'), 'a***@x.ng')
   assert.equal(maskContact('123'), '***')
+})
+
+test('M5: contacts inside an error message are masked too', () => {
+  assert.equal(maskText('550 Mailbox ada.obi@gmail.com not found'), '550 Mailbox a***@gmail.com not found')
+  assert.equal(maskText('Invalid number 2348031234567'), 'Invalid number 2348****567')
+  assert.equal(maskText('No package attached to this service'), 'No package attached to this service')
+  assert.equal(maskText(null), null)
 })
