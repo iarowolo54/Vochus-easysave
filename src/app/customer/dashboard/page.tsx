@@ -368,6 +368,9 @@ export default function CustomerDashboard() {
           />}
         </div>}
 
+        {/* Online savers see the referral card right under their actions; cash savers further down. */}
+        {!offline && <ReferralCard hideAmounts={hideBalance} />}
+
         <button type="button" className="ui-card ui-card-link ag-ajo-home" onClick={() => router.push('/customer/ajo')}>
           <span className="ui-row-icon" aria-hidden="true"><Icons.team size={22} /></span>
           <span className="ui-row-main">
@@ -405,8 +408,7 @@ export default function CustomerDashboard() {
           </button>
         )}
 
-
-        <ReferralCard hideAmounts={hideBalance} />
+        {offline && <ReferralCard hideAmounts={hideBalance} />}
 
         <div className="ui-section-head">
           <h2>Recent savings</h2>
