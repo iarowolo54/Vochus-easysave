@@ -171,7 +171,7 @@ function EnrollContent() {
         if (r.status === 410) {
           setInviteClosed(true)
           const d = await r.json().catch(() => null) as { error?: string; reason?: string } | null
-          if (d?.reason && d.error) setClosedText(d.error)
+          if (d?.reason && d.error) setClosedText(d.error.replace(/^This link is no longer active\.\s*/, ''))  // the title already says it
         }
         return r.ok ? r.json() : null
       })
