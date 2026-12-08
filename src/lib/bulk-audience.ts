@@ -4,6 +4,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { ensureReferralCode } from '@/lib/referral-code'
 import { smsPages } from '@/lib/sms-pages'
+import { fillPlaceholders, usesReferralCode } from '@/lib/bulk-text'
 
 export type Group = 'cash' | 'online' | 'agents'
 export type BulkFilters = {
@@ -114,16 +115,7 @@ export function channelsFor(p: Person, mode: ChannelMode): Channel[] {
   return canSms ? ['sms'] : []
 }
 
-const FIRST_NAME = /\{\s*first\s+name\s*\}/gi
-const REFERRAL_CODE = /\{\s*referral\s+code\s*\}/gi
-export const usesReferralCode = (t: string | null): boolean => !!t && new RegExp(REFERRAL_CODE.source, 'i').test(t)
-
-export function fillPlaceholders(t: string, v: { firstName: string; referralCode: string | null }): string {
-  let out = t.replace(FIRST_NAME, v.firstName)
-  if (v.referralCode) return out.replace(REFERRAL_CODE, v.referralCode)
-  out = out.replace(REFERRAL_CODE, '')
-  return out.replace(/[ \t]{2,}/g, ' ').replace(/ ([.,!?;:])/g, '$1')
-}
+export { fillPlaceholders, usesReferralCode }
 
 export type Draft = {
   kind: 'customer' | 'agent'

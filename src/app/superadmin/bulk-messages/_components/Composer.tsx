@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Icons } from '@/components/ui/icons'
 import { EMAIL_BODY_MAX, SMS_MAX, SUBJECT_MAX } from '@/lib/bulk-limits'
-import { makeGsmSafe, smsPages, unicodeCulprits } from '@/lib/sms-pages'
+import { makeGsmSafe, unicodeCulprits } from '@/lib/sms-pages'
+import { typicalSms } from '@/lib/bulk-text'
 import { Field, Segmented, useDebounced } from '../../_components/admin-ui'
 import type { ChannelMode, Draft, Group, Options, Picked } from './types'
 
@@ -120,9 +121,9 @@ export default function Composer({ draft, setDraft, options, errors }: {
   const lgaChoices = (options?.lgas ?? []).filter(l => !draft.states.length || draft.states.includes(l.state)).filter(l => !draft.lgas.includes(l.lga))
   const anyCustomers = draft.groups.includes('cash') || draft.groups.includes('online')
 
-  const meter = smsPages(draft.smsText)
+  const meter = typicalSms(draft.smsText)
   const culprits = unicodeCulprits(draft.smsText)
-  const plainPages = culprits.length ? smsPages(makeGsmSafe(draft.smsText)).pages : meter.pages
+  const plainPages = culprits.length ? typicalSms(makeGsmSafe(draft.smsText)).pages : meter.pages
   const hasPlaceholder = /\{[^}]*\}/.test(draft.smsText)
   const codeOnlyForCustomers = /\{\s*referral\s+code\s*\}/i.test(draft.smsText + draft.emailBody) && draft.groups.includes('agents')
 
@@ -198,7 +199,7 @@ export default function Composer({ draft, setDraft, options, errors }: {
         <fieldset className="bm-section">
           <legend className="bm-legend">Text message</legend>
           <Field id="bm-sms" label="Message" error={errors.smsText}
-            hint={meter.chars ? <>{meter.chars} characters · <strong>{meter.pages} {meter.pages === 1 ? 'page' : 'pages'}</strong>{hasPlaceholder ? ' before names and codes are filled in' : ''}</> : 'Up to 160 plain characters fit on one page.'}>
+            hint={meter.chars ? <>{hasPlaceholder ? 'About ' : ''}{meter.chars} characters · <strong>{meter.pages} {meter.pages === 1 ? 'page' : 'pages'}</strong>{hasPlaceholder ? ' with a name and code filled in. Long names can add a page; the next step counts everyone exactly.' : ''}</> : 'Up to 160 plain characters fit on one page.'}>
             <textarea id="bm-sms" ref={smsRef} className="a-input" rows={4} value={draft.smsText} maxLength={SMS_MAX} aria-invalid={!!errors.smsText}
               onChange={e => set('smsText', e.target.value)} />
           </Field>
