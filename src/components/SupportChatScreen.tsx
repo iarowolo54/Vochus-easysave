@@ -111,7 +111,7 @@ export default function SupportChatScreen({ who, endpoint, onBack, onUnauthorize
     <div className="ui-screen ui-chat">
       <header className="ui-topbar ui-chat-head">
         <button type="button" className="ui-icon-btn" onClick={onBack} aria-label="Back">
-          <Icons.back size={24} aria-hidden="true" />
+          <Icons.back size={22} aria-hidden="true" />
         </button>
         <span className="ui-avatar" aria-hidden="true">V</span>
         <div className="ui-topbar-main">
@@ -132,7 +132,7 @@ export default function SupportChatScreen({ who, endpoint, onBack, onUnauthorize
 
         {loadFailed && (
           <EmptyState icon="error" tone="danger" title="We couldn't load your messages" text="Check your connection and try again."
-            action={<button type="button" className="ui-btn ui-btn--primary" onClick={() => { setLoadFailed(false); load() }}><Icons.retry size={20} aria-hidden="true" /> Try again</button>} />
+            action={<button type="button" className="ui-btn ui-btn--primary" onClick={() => { setLoadFailed(false); load() }}><Icons.retry size={18} aria-hidden="true" /> Try again</button>} />
         )}
 
         {messages && messages.length === 0 && (
@@ -170,7 +170,7 @@ export default function SupportChatScreen({ who, endpoint, onBack, onUnauthorize
           <div className="ui-composer-preview">
             <img src={img} alt="Photo to send" />
             <button type="button" className="ui-icon-btn ui-icon-btn--soft" onClick={() => setImg(null)} aria-label="Remove photo">
-              <Icons.close size={20} aria-hidden="true" />
+              <Icons.close size={18} aria-hidden="true" />
             </button>
           </div>
         )}

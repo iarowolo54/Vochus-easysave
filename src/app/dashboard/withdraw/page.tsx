@@ -134,7 +134,7 @@ export default function WithdrawPage() {
       ) : loadFailed && withdrawals.length === 0 ? (
         <section className="ui-card">
           <EmptyState icon="error" tone="danger" title="Couldn’t load your commission" text="Check your connection and try again."
-            action={<button type="button" className="ui-btn ui-btn--secondary" onClick={load}><Icons.retry size={20} aria-hidden="true" /> Try again</button>} />
+            action={<button type="button" className="ui-btn ui-btn--secondary" onClick={load}><Icons.retry size={18} aria-hidden="true" /> Try again</button>} />
         </section>
       ) : (
         <div className="ag-home-grid ag-wallet-grid">
@@ -155,7 +155,7 @@ export default function WithdrawPage() {
                     const state = i < pendingStep ? 'done' : i === pendingStep ? 'current' : 'todo'
                     return (
                       <li key={step.label} className={`ui-step ui-step--${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-                        <span className="ui-step-dot" aria-hidden="true">{state === 'done' && <Icons.check size={16} />}</span>
+                        <span className="ui-step-dot" aria-hidden="true">{state === 'done' && <Icons.check size={14} />}</span>
                         <span>
                           <span className="ui-step-label">{step.label}</span>
                           {state === 'current' && <span className="ui-step-hint">{step.hint}</span>}
@@ -170,7 +170,7 @@ export default function WithdrawPage() {
             <div className="ui-section-head"><h2 id="wd-title">New request</h2></div>
             <section className="ui-card ag-topup" aria-labelledby="wd-title">
               <div className="ag-topup-balance">
-                <span className="ag-topup-icon" aria-hidden="true"><Icons.commission size={24} /></span>
+                <span className="ag-topup-icon" aria-hidden="true"><Icons.commission size={22} /></span>
                 <span>
                   <span className="ui-row-sub ui-block">Available to withdraw</span>
                   <span className="ag-topup-balance-value">{formatNaira(commissionBalance)}</span>
@@ -179,7 +179,7 @@ export default function WithdrawPage() {
 
               {!hasBank ? (
                 <div className="ui-banner ui-banner--warn">
-                  <Icons.error size={20} aria-hidden="true" />
+                  <Icons.error size={18} aria-hidden="true" />
                   <div>Add the bank account you want to be paid into first. <Link href="/dashboard/settings" className="ag-banner-link">Add it in Settings</Link></div>
                 </div>
               ) : (
@@ -196,7 +196,7 @@ export default function WithdrawPage() {
 
               {hasPending && (
                 <div className="ui-banner ui-banner--info">
-                  <Icons.pending size={20} aria-hidden="true" />
+                  <Icons.pending size={18} aria-hidden="true" />
                   <div>You can ask for another withdrawal once the one in progress has been decided.</div>
                 </div>
               )}

@@ -24,6 +24,12 @@ function nextCredit(p: InterestFields) {
   return { days: Math.max(0, days), amount }
 }
 
+/** Small chip under the balance: "+₦4,500.00 interest earned". */
+export function InterestChip({ plan, hideAmounts }: { plan: InterestFields; hideAmounts: boolean }) {
+  if (!earnsInterest(plan) || typeof plan.interest !== 'number' || plan.interest <= 0) return null
+  return <p className="ui-interest-chip">{hideAmounts ? HIDDEN : `+${formatNaira(plan.interest)}`} interest earned</p>
+}
+
 /** "Interest" card below the actions: earned so far, and when the next credit lands. */
 export function InterestCard({ plan, hideAmounts }: { plan: InterestFields; hideAmounts: boolean }) {
   if (!earnsInterest(plan) || typeof plan.interest !== 'number') return null
@@ -54,6 +60,12 @@ export function InterestCard({ plan, hideAmounts }: { plan: InterestFields; hide
             </div>
           )}
         </dl>
+        {next && (
+          <p className="ui-nudge">
+            <Icons.rate size={16} aria-hidden="true" />
+            <span>Keep saving — interest is added every month you hold.</span>
+          </p>
+        )}
       </section>
     </>
   )

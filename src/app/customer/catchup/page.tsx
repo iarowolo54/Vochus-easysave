@@ -59,7 +59,7 @@ function CatchupScreen() {
   const header = (
     <header className="ui-topbar">
       <button type="button" className="ui-icon-btn" onClick={back} aria-label="Back to home">
-        <Icons.back size={24} aria-hidden="true" />
+        <Icons.back size={22} aria-hidden="true" />
       </button>
       <div className="ui-topbar-main"><h1 className="ui-topbar-title">{BULK_SAVINGS_LABEL}</h1></div>
     </header>
@@ -76,7 +76,7 @@ function CatchupScreen() {
         text="Check your connection and try again."
         action={
           <button type="button" className="ui-btn ui-btn--primary" onClick={reload}>
-            <Icons.retry size={20} aria-hidden="true" /> Try again
+            <Icons.retry size={18} aria-hidden="true" /> Try again
           </button>
         }
       />

@@ -209,11 +209,11 @@ export default function AgentChatPage() {
       <aside className="ag-chat-list" aria-label="Conversations">
         <div className="ag-chat-list-head">
           <h2>Messages{unreadTotal > 0 && <span className="ag-chat-unread" aria-label={`${unreadTotal} unread`}>{unreadTotal}</span>}</h2>
-          <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" onClick={() => setNewOpen(true)}><Icons.add size={20} aria-hidden="true" /> New</button>
+          <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" onClick={() => setNewOpen(true)}><Icons.add size={18} aria-hidden="true" /> New</button>
         </div>
         {threads && threads.length > 0 && (
           <div className="ag-search ag-chat-search">
-            <Icons.search size={20} aria-hidden="true" />
+            <Icons.search size={18} aria-hidden="true" />
             <input className="ui-input" type="search" autoComplete="off" placeholder="Search by name or ID" aria-label="Search conversations" value={query} onChange={e => setQuery(e.target.value)} />
           </div>
         )}
@@ -235,10 +235,10 @@ export default function AgentChatPage() {
             <ListSkeleton count={5} />
           ) : listFailed && threads.length === 0 ? (
             <EmptyState icon="error" tone="danger" title="Couldn’t load messages" text="Check your connection. We’ll keep trying."
-              action={<button type="button" className="ui-btn ui-btn--secondary" onClick={loadList}><Icons.retry size={20} aria-hidden="true" /> Try again</button>} />
+              action={<button type="button" className="ui-btn ui-btn--secondary" onClick={loadList}><Icons.retry size={18} aria-hidden="true" /> Try again</button>} />
           ) : threads.length === 0 ? (
             <EmptyState icon="chat" title="No messages yet" text="When customers message you, their chats show here. You can also start one."
-              action={<button type="button" className="ui-btn ui-btn--primary" onClick={() => setNewOpen(true)}><Icons.add size={20} aria-hidden="true" /> New message</button>} />
+              action={<button type="button" className="ui-btn ui-btn--primary" onClick={() => setNewOpen(true)}><Icons.add size={18} aria-hidden="true" /> New message</button>} />
           ) : shown.length === 0 ? (
             <p className="ag-chat-none">No one matches “{query}”.</p>
           ) : (
@@ -264,7 +264,7 @@ export default function AgentChatPage() {
       <section className="ag-chat-convo" aria-label={open ? `Chat with ${first}` : 'Conversation'}>
         {!open ? (
           <div className="ag-chat-blank">
-            <span className="ag-chat-blank-icon" aria-hidden="true"><Icons.chat size={32} /></span>
+            <span className="ag-chat-blank-icon" aria-hidden="true"><Icons.chat size={28} /></span>
             <p className="ui-row-title">Choose a conversation</p>
             <p className="ui-row-sub">Or start a new one with any of your customers.</p>
           </div>
@@ -365,7 +365,7 @@ function NewMessageSheet({ open, onClose, onPick }: { open: boolean; onClose: ()
   return (
     <BottomSheet open={open} onClose={onClose} title="New message">
       <div className="ag-search ag-chat-search">
-        <Icons.search size={20} aria-hidden="true" />
+        <Icons.search size={18} aria-hidden="true" />
         <input className="ui-input" type="search" autoComplete="off" placeholder="Name, phone or customer ID" aria-label="Find a customer" value={q} onChange={e => setQ(e.target.value)} />
       </div>
       <div className="ag-chat-pick">

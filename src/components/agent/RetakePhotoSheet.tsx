@@ -48,7 +48,7 @@ export default function RetakePhotoSheet({ customer, onClose, onSubmitted, start
       {/* Mounted only while open, so closing the sheet always turns the camera off. */}
       {customer && sent && (
         <div className="ag-center">
-          <p className="ui-row-title"><Icons.check size={20} aria-hidden="true" /> Sent for checking</p>
+          <p className="ui-row-title"><Icons.check size={18} aria-hidden="true" /> Sent for checking</p>
           <p className="ui-row-sub">The office will check the photo. You’ll get a notice when it’s approved or if they need a new one.</p>
           <button type="button" className="ui-btn ui-btn--primary ui-btn--block ui-gap-top" onClick={onClose}>Done</button>
         </div>

@@ -173,7 +173,7 @@ export default function CustomerSettingsPage() {
           text="Check your connection and try again."
           action={
             <button type="button" className="ui-btn ui-btn--primary" onClick={reload}>
-              <Icons.retry size={20} aria-hidden="true" /> Try again
+              <Icons.retry size={18} aria-hidden="true" /> Try again
             </button>
           }
         />
@@ -271,13 +271,13 @@ export default function CustomerSettingsPage() {
           />
           <div className="ui-btn-row ui-btn-row--single">
             <a className="ui-btn ui-btn--secondary" href="/downloads/easysave-customer.apk" download>
-              <Icons.download size={20} aria-hidden="true" /> Download the app
+              <Icons.download size={18} aria-hidden="true" /> Download the app
             </a>
           </div>
         </section>
 
         <button type="button" className="ui-btn ui-btn--danger ui-btn--block" onClick={logout} style={{ marginTop: 'var(--ui-s5)' }}>
-          <Icons.logout size={20} aria-hidden="true" /> Log out
+          <Icons.logout size={18} aria-hidden="true" /> Log out
         </button>
       </main>
 

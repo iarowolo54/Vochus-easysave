@@ -242,7 +242,7 @@ export default function TransferPanel({ details, statusUrl, cancelUrl, reportUrl
       </dl>
 
       <p className="ui-note ui-note--center" role="status" aria-live="polite">
-        <Icons.pending size={16} aria-hidden="true" /> Waiting for your transfer · {mins}:{secs} left
+        <Icons.pending size={14} aria-hidden="true" /> Waiting for your transfer · {mins}:{secs} left
       </p>
       {checkFailed && <p className="ui-note ui-note--center">We couldn’t check just now. We’ll keep trying.</p>}
 

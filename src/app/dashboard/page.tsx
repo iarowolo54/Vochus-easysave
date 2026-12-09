@@ -166,37 +166,37 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <p className="ui-row-sub">{dateStr}</p>
         </div>
         <nav className="ag-hello-actions" aria-label="Main actions">
-          <Link href="/dashboard/savings" className="ui-btn ui-btn--primary"><Icons.add size={20} aria-hidden="true" /> Record saving</Link>
-          <Link href="/dashboard/enrol" className="ui-btn ui-btn--secondary"><Icons.enrol size={20} aria-hidden="true" /> Enrol customer</Link>
-          <Link href="/dashboard/redeem" className="ui-btn ui-btn--secondary"><Icons.collect size={20} aria-hidden="true" /> Redemptions</Link>
+          <Link href="/dashboard/savings" className="ui-btn ui-btn--primary"><Icons.plan size={18} aria-hidden="true" /> Record saving</Link>
+          <Link href="/dashboard/enrol" className="ui-btn ui-btn--secondary"><Icons.enrol size={18} aria-hidden="true" /> Enrol customer</Link>
+          <Link href="/dashboard/redeem" className="ui-btn ui-btn--secondary"><Icons.collect size={18} aria-hidden="true" /> Redemptions</Link>
         </nav>
       </section>
 
       <div className="ag-kpis">
         <section className="ui-card ag-wallet-card" aria-label="Wallet and commission">
           <div className="ag-wallet-col">
-            <p className="ui-eyebrow ag-wallet-label">Wallet balance</p>
+            <p className="ag-wallet-label">Wallet balance</p>
             <Amount value={agent.walletBalance} size="hero" animate />
-            <Link href="/dashboard/wallet" className="ui-btn ui-btn--secondary ag-wallet-btn">
-              <Icons.add size={20} aria-hidden="true" /> Add money
+            <Link href="/dashboard/wallet" className="ui-btn ui-btn--primary ag-wallet-btn">
+              <Icons.add size={18} aria-hidden="true" /> Add money
             </Link>
           </div>
           <div className="ag-wallet-col">
-            <p className="ui-eyebrow ag-wallet-label">Commission</p>
+            <p className="ag-wallet-label">Commission</p>
             <Amount value={Math.round(agent.commissionBalance * 100) / 100} size="hero" animate />
             <Link href="/dashboard/withdraw" className="ui-btn ui-btn--secondary ag-wallet-btn">
-              <Icons.withdraw size={20} aria-hidden="true" /> Withdraw
+              <Icons.withdraw size={18} aria-hidden="true" /> Withdraw
             </Link>
           </div>
         </section>
         <nav className="ui-actions ag-actions" aria-label="Main actions">
           <Link href="/dashboard/savings" className="ui-action">
-            <span className="ui-action-circle" aria-hidden="true"><Icons.add size={24} /></span>Record saving
+            <span className="ui-action-circle" aria-hidden="true"><Icons.plan size={24} /></span>Record saving
           </Link>
-          <Link href="/dashboard/enrol" className="ui-action ui-action--secondary">
+          <Link href="/dashboard/enrol" className="ui-action">
             <span className="ui-action-circle" aria-hidden="true"><Icons.enrol size={24} /></span>Enrol
           </Link>
-          <Link href="/dashboard/redeem" className="ui-action ui-action--secondary">
+          <Link href="/dashboard/redeem" className="ui-action">
             <span className="ui-action-circle" aria-hidden="true"><Icons.collect size={24} /></span>Redemptions
           </Link>
         </nav>
@@ -216,8 +216,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <p className="ui-row-sub">{win.customersCounted} of your customers started saving, the most of any agent. Well done!</p>
             {winPictures ? (
               <div className="ag-aotm-actions">
-                <a href={`/api/agent/agent-of-the-month/${win.period}/flyer.jpg?download=1`} className="ui-btn ui-btn--primary"><Icons.download size={20} aria-hidden="true" /> Picture</a>
-                <a href={`/api/agent/agent-of-the-month/${win.period}/certificate.jpg?download=1`} className="ui-btn ui-btn--secondary"><Icons.download size={20} aria-hidden="true" /> Certificate</a>
+                <a href={`/api/agent/agent-of-the-month/${win.period}/flyer.jpg?download=1`} className="ui-btn ui-btn--primary"><Icons.download size={18} aria-hidden="true" /> Picture</a>
+                <a href={`/api/agent/agent-of-the-month/${win.period}/certificate.jpg?download=1`} className="ui-btn ui-btn--secondary"><Icons.download size={18} aria-hidden="true" /> Certificate</a>
               </div>
             ) : <p className="ui-row-sub">Your picture and certificate are being made. Check back soon.</p>}
           </div>
@@ -243,16 +243,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               return (
                 <Link key={t.id} href={`/dashboard/transactions/${t.id}`} className="ui-row ui-row--button">
                   <span className="ui-row-icon" aria-hidden="true"><Icon size={20} /></span>
-                  <span className="ui-row-main ui-row-split">
-                    <span className="ui-row-line">
-                      <span className="ui-row-title">{who}</span>
-                      <span className="ui-row-value">{t.type === 'enrolment' ? 'New' : `${m.sign}${formatNaira(t.amount)}`}</span>
-                    </span>
-                    <span className="ui-row-line ui-row-sub">
-                      <span>{m.label} · {formatTime(t.createdAt)}</span>
-                      {!done && <span className="ui-status ui-status--warn ui-status--sm">{t.status}</span>}
-                    </span>
+                  <span className="ui-row-main">
+                    <span className="ui-row-title ui-block">{who}</span>
+                    <span className="ui-row-sub ui-block">{m.label} · {formatTime(t.createdAt)}</span>
                   </span>
+                  <span className="ui-value-stack">
+                    <span className={`ui-row-value${m.sign === '+' ? ' ui-amount--positive' : ''}`}>
+                      {t.type === 'enrolment' ? 'New' : `${m.sign}${formatNaira(t.amount)}`}
+                    </span>
+                    {!done && <span className="ui-status ui-status--warn ui-status--sm">{t.status}</span>}
+                  </span>
+                  <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
                 </Link>
               )
             })}
@@ -264,12 +265,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <Link href="/dashboard/customers" className="ui-row ui-row--button ag-overview-row">
               <span className="ui-row-icon" aria-hidden="true"><Icons.customers size={20} /></span>
               <span className="ui-row-main"><span className="ui-row-sub ui-block">Customers</span><span className="ui-row-title ui-block">{customerCount}</span></span>
-              <Icons.next size={20} className="ui-row-chevron" aria-hidden="true" />
+              <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
             </Link>
             <Link href="/dashboard/commission" className="ui-row ui-row--button ag-overview-row">
               <span className="ui-row-icon" aria-hidden="true"><Icons.commission size={20} /></span>
               <span className="ui-row-main"><span className="ui-row-sub ui-block">Commission to withdraw</span><span className="ui-row-title ui-block">{formatNaira(commissionAmount)}</span></span>
-              <Icons.next size={20} className="ui-row-chevron" aria-hidden="true" />
+              <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
             </Link>
             {award.enabled && (
               <Link href="/dashboard/commission" className="ui-row ui-row--button ag-overview-row">
@@ -278,7 +279,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   <span className="ui-row-sub ui-block">{awardPaid > 0 ? `Monthly bonus earned · ${monthLabel(awardPeriod)}` : 'Monthly bonus · new savers this month'}</span>
                   <span className="ui-row-title ui-block">{awardPaid > 0 ? formatNaira(awardPaid, { minor: false }) : ''}{awardPaid > 0 && awardNext ? ' · ' : ''}{awardNext ? `${awardCount} of ${awardNext.customers} for ${formatNaira(awardNext.amount, { minor: false })}` : ''}</span>
                 </span>
-                <Icons.next size={20} className="ui-row-chevron" aria-hidden="true" />
+                <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
               </Link>
             )}
             <Link href="/dashboard/loan-repay" className="ui-row ui-row--button ag-overview-row">
@@ -287,7 +288,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <span className="ui-row-sub ui-block">Active loans</span>
                 <span className="ui-row-title ui-block">{formatNaira(loanPortfolio._sum.principal ?? 0, { minor: false })} lent · {activeLoansCount} {activeLoansCount === 1 ? 'loan' : 'loans'}</span>
               </span>
-              <Icons.next size={20} className="ui-row-chevron" aria-hidden="true" />
+              <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
             </Link>
           </section>
         </div>
@@ -352,7 +353,7 @@ function Collected({ label, cash, online }: { label: string; cash: number; onlin
   const cashPct = total > 0 ? Math.round((cash / total) * 100) : 0
   return (
     <section className="ui-card ag-kpi" aria-label={label}>
-      <span className="ui-eyebrow">{label}</span>
+      <span className="ui-row-sub">{label}</span>
       <p className="ui-amount ag-kpi-value">{formatNaira(total, { minor: false })}</p>
       <span className="ag-split-bar" aria-hidden="true">
         {total > 0 && <span style={{ width: `${cashPct}%` }} />}

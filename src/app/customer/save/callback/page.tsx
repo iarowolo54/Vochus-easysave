@@ -129,7 +129,7 @@ function CallbackContent() {
         action={
           <div className="ui-stack">
             {state.canRetry
-              ? <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={check}><Icons.retry size={20} aria-hidden="true" /> Check again</button>
+              ? <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={check}><Icons.retry size={18} aria-hidden="true" /> Check again</button>
               : home}
             <button type="button" className="ui-btn ui-btn--plain ui-btn--block" onClick={() => router.push('/customer/chat')}>Get help</button>
             {refLine}
@@ -215,7 +215,7 @@ function CallbackContent() {
         action={
           <div className="ui-stack">
             <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={check}>
-              <Icons.retry size={20} aria-hidden="true" /> Check again
+              <Icons.retry size={18} aria-hidden="true" /> Check again
             </button>
             <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={() => router.push('/customer/transactions')}>See my history</button>
             <button type="button" className="ui-btn ui-btn--plain ui-btn--block" onClick={() => router.push('/customer/chat')}>Get help</button>

@@ -342,9 +342,9 @@ export default function CustomersPage() {
         </div>
         <div className="ag-head-actions">
           <button type="button" className="ui-btn ui-btn--secondary" onClick={generateInvite} disabled={inviteLoading}>
-            {inviteLoading ? <span className="ui-spinner ui-spinner--sm ag-spin-dark" aria-hidden="true" /> : <Icons.share size={20} aria-hidden="true" />} Invite
+            {inviteLoading ? <span className="ui-spinner ui-spinner--sm ag-spin-dark" aria-hidden="true" /> : <Icons.share size={18} aria-hidden="true" />} Invite
           </button>
-          <Link href="/dashboard/enrol" className="ui-btn ui-btn--primary"><Icons.add size={20} aria-hidden="true" /> Enrol customer</Link>
+          <Link href="/dashboard/enrol" className="ui-btn ui-btn--primary"><Icons.add size={18} aria-hidden="true" /> Enrol customer</Link>
         </div>
       </section>
 
@@ -356,12 +356,12 @@ export default function CustomersPage() {
               {[requestCounts.waiting > 0 && `${requestCounts.waiting} waiting`, requestCounts.denied > 0 && `${requestCounts.denied} to fix`].filter(Boolean).join(' · ') || 'All decided'}
             </span>
           </span>
-          <Icons.next size={20} aria-hidden="true" />
+          <Icons.next size={18} aria-hidden="true" />
         </Link>
       )}
 
       {inviteError && (
-        <div className="ui-banner ui-banner--danger" role="alert"><Icons.error size={20} aria-hidden="true" /><div>{inviteError}</div></div>
+        <div className="ui-banner ui-banner--danger" role="alert"><Icons.error size={18} aria-hidden="true" /><div>{inviteError}</div></div>
       )}
       {inviteLink && (
         <section className="ui-card ag-invite" aria-label="Invite link">
@@ -371,13 +371,13 @@ export default function CustomersPage() {
               <p className="ui-row-sub">Send it to the customer. It works once.</p>
             </div>
             <button type="button" className="ui-icon-btn ui-icon-btn--soft" onClick={() => setInviteLink('')} aria-label="Close invite link">
-              <Icons.close size={20} aria-hidden="true" />
+              <Icons.close size={18} aria-hidden="true" />
             </button>
           </div>
           <div className="ag-invite-row">
             <input readOnly className="ui-input ag-invite-input" value={inviteLink} aria-label="Invite link" onFocus={e => e.target.select()} />
             <button type="button" className="ui-btn ui-btn--primary" onClick={copyInvite}>
-              {inviteCopied ? <><Icons.check size={20} aria-hidden="true" /> Copied</> : 'Copy'}
+              {inviteCopied ? <><Icons.check size={18} aria-hidden="true" /> Copied</> : 'Copy'}
             </button>
           </div>
         </section>
@@ -445,7 +445,7 @@ export default function CustomersPage() {
           ) : failed && customers.length === 0 ? (
             <section className="ui-card">
               <EmptyState icon="error" tone="danger" title="Couldn’t load customers" text="Check your connection and try again."
-                action={<button type="button" className="ui-btn ui-btn--secondary" onClick={load}><Icons.retry size={20} aria-hidden="true" /> Try again</button>} />
+                action={<button type="button" className="ui-btn ui-btn--secondary" onClick={load}><Icons.retry size={18} aria-hidden="true" /> Try again</button>} />
             </section>
           ) : customers.length === 0 ? (
             <section className="ui-card">
@@ -453,7 +453,7 @@ export default function CustomersPage() {
                 ? <EmptyState icon="search" title="No customers match" text="Try another name, phone number or filter." />
                 : tabs && kind === 'online'
                   ? <EmptyState icon="customers" title="No online customers yet" text="Send someone an invite link. They show here once they sign up."
-                      action={<button type="button" className="ui-btn ui-btn--primary" onClick={generateInvite} disabled={inviteLoading}><Icons.share size={20} aria-hidden="true" /> Invite</button>} />
+                      action={<button type="button" className="ui-btn ui-btn--primary" onClick={generateInvite} disabled={inviteLoading}><Icons.share size={18} aria-hidden="true" /> Invite</button>} />
                   : <EmptyState icon="customers" title={cash ? 'No offline customers yet' : 'No customers yet'}
                       text={cash ? 'Customers you enrol and collect cash from show here.' : 'Customers you enrol will show here.'}
                       action={<Link href="/dashboard/enrol" className="ui-btn ui-btn--primary">Enrol a customer</Link>} />}
@@ -511,11 +511,11 @@ export default function CustomersPage() {
           {totalPages > 1 && (
             <nav className="ag-pager ag-pager--page" aria-label="Pages">
               <button type="button" className="ui-btn ui-btn--secondary" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-                <Icons.back size={20} aria-hidden="true" /> Previous
+                <Icons.back size={18} aria-hidden="true" /> Previous
               </button>
               <span className="ui-row-sub">Page {page} of {totalPages}</span>
               <button type="button" className="ui-btn ui-btn--secondary" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>
-                Next <Icons.next size={20} aria-hidden="true" />
+                Next <Icons.next size={18} aria-hidden="true" />
               </button>
             </nav>
           )}
@@ -647,17 +647,17 @@ function CustomerDetail({ c, txns, txnsLoading, expandedPlan, setExpandedPlan, g
       </dl>
 
       <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={() => go('/dashboard/savings')}>
-        <Icons.add size={20} aria-hidden="true" /> Record saving
+        <Icons.plan size={18} aria-hidden="true" /> Record saving
       </button>
       <div className="ag-profile-actions">
-        {c.type !== 'online' && <button type="button" className="ui-btn ui-btn--secondary" onClick={() => go('/dashboard/add-plan')}><Icons.add size={20} aria-hidden="true" /> New plan</button>}
-        <button type="button" className="ui-btn ui-btn--secondary" onClick={() => go('/dashboard/loan-request')}><Icons.loan size={20} aria-hidden="true" /> New loan</button>
-        <button type="button" className="ui-btn ui-btn--secondary" onClick={() => go('/dashboard/loan-repay')}><Icons.repay size={20} aria-hidden="true" /> Pay loan</button>
+        {c.type !== 'online' && <button type="button" className="ui-btn ui-btn--secondary" onClick={() => go('/dashboard/add-plan')}><Icons.add size={18} aria-hidden="true" /> New plan</button>}
+        <button type="button" className="ui-btn ui-btn--secondary" onClick={() => go('/dashboard/loan-request')}><Icons.loan size={18} aria-hidden="true" /> New loan</button>
+        <button type="button" className="ui-btn ui-btn--secondary" onClick={() => go('/dashboard/loan-repay')}><Icons.repay size={18} aria-hidden="true" /> Pay loan</button>
       </div>
       {c.type === 'online' && c.status === 'Active' && (
         <div className="ag-profile-actions">
           <Link href={`/dashboard/make-agent?id=${encodeURIComponent(c.id)}`} className="ui-btn ui-btn--secondary">
-            <Icons.customers size={20} aria-hidden="true" /> Make agent
+            <Icons.customers size={18} aria-hidden="true" /> Make agent
           </Link>
         </div>
       )}
@@ -712,7 +712,7 @@ function CustomerDetail({ c, txns, txnsLoading, expandedPlan, setExpandedPlan, g
               disabled={txnsLoading}
             >
               <span>{txnsLoading ? 'Loading transactions…' : `${planTxns.length} transaction${planTxns.length === 1 ? '' : 's'}`}</span>
-              {!txnsLoading && <Icons.expand size={20} aria-hidden="true" className={isOpen ? 'is-open' : undefined} />}
+              {!txnsLoading && <Icons.expand size={18} aria-hidden="true" className={isOpen ? 'is-open' : undefined} />}
             </button>
             {isOpen && (
               planTxns.length === 0
@@ -724,10 +724,14 @@ function CustomerDetail({ c, txns, txnsLoading, expandedPlan, setExpandedPlan, g
                         <ListRow
                           key={t.id}
                           icon={m.icon}
-                          title={m.label}
+                          title={<>{m.label}{t.method ? <span className="ui-row-sub"> · {t.method}</span> : null}</>}
                           sub={`${formatDate(t.createdAt)} · ${formatTime(t.createdAt)}`}
-                          value={`${m.sign}${formatNaira(t.amount, { minor: false })}`}
-                          meta={t.status !== 'Done' ? <span className="ui-status ui-status--warn ui-status--sm">{t.status}</span> : (t.method ?? null)}
+                          value={
+                            <span className="ui-value-stack ag-txn-value">
+                              <span className={m.sign === '+' ? 'ui-amount--positive' : undefined}>{m.sign}{formatNaira(t.amount, { minor: false })}</span>
+                              {t.status !== 'Done' && <span className="ui-status ui-status--warn ui-status--sm">{t.status}</span>}
+                            </span>
+                          }
                         />
                       )
                     })}

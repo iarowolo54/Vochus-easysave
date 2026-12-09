@@ -360,7 +360,7 @@ export default function RedeemPage() {
                   <div className="ag-request-actions">
                     <button type="button" className="ui-btn ui-btn--secondary ag-btn-danger" disabled={approving === r.id} onClick={() => approveCustomerRedemption(r.id, 'reject')}>Decline</button>
                     <button type="button" className="ui-btn ui-btn--primary" disabled={approving === r.id} onClick={() => approveCustomerRedemption(r.id, 'approve')}>
-                      {approving === r.id ? <span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> : <Icons.check size={20} aria-hidden="true" />} Approve
+                      {approving === r.id ? <span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> : <Icons.check size={18} aria-hidden="true" />} Approve
                     </button>
                   </div>
                 </article>
@@ -408,7 +408,7 @@ export default function RedeemPage() {
                             <span className="ui-row-sub ui-block">{c.customerId} · {c.phone}</span>
                           </span>
                           <span className="ag-pick-amount">{formatNaira(c.savingsBalance, { minor: false })}</span>
-                          <Icons.next size={20} aria-hidden="true" className="ui-row-chevron" />
+                          <Icons.next size={18} aria-hidden="true" className="ui-row-chevron" />
                         </button>
                       ))}
                     </div>
@@ -421,7 +421,7 @@ export default function RedeemPage() {
                       <span className="ui-row-title ui-block">Customer already has a code?</span>
                       <span className="ui-row-sub ui-block">Enter it to finish their redemption</span>
                     </span>
-                    <Icons.next size={20} aria-hidden="true" />
+                    <Icons.next size={18} aria-hidden="true" />
                   </button>
                 </>
               )}
@@ -572,10 +572,10 @@ export default function RedeemPage() {
               {/* Code sent */}
               {step === 'token-issued' && (
                 <>
-                  <span className="ag-big-icon" aria-hidden="true"><Icons.send size={32} /></span>
+                  <span className="ag-big-icon" aria-hidden="true"><Icons.send size={26} /></span>
                   <h2 className="ag-q">We sent {displayName(issuedCustomerName)} a code</h2>
                   <p className="ag-q-lead">Ask them to check their messages and read the 6-digit code back to you.</p>
-                  {nameCheckNote && <div className="ui-banner ui-banner--warn" role="status"><Icons.error size={20} aria-hidden="true" /><div>{nameCheckNote}</div></div>}
+                  {nameCheckNote && <div className="ui-banner ui-banner--warn" role="status"><Icons.error size={18} aria-hidden="true" /><div>{nameCheckNote}</div></div>}
                   <dl className="ag-breakdown">
                     {sentToPhone && <div><dt>Text message</dt><dd>{formattedPhone}</dd></div>}
                     {sentToEmail && <div><dt>Email</dt><dd>{sentToEmail}</dd></div>}
@@ -614,7 +614,7 @@ export default function RedeemPage() {
               {/* Done */}
               {step === 'submitted' && verifiedRecord && (
                 <div className="ag-sent">
-                  <span className="ag-sent-icon" aria-hidden="true"><Icons.check size={32} /></span>
+                  <span className="ag-sent-icon" aria-hidden="true"><Icons.check size={30} /></span>
                   <h2 className="ag-q">Sent for approval</h2>
                   <p className="ag-q-lead">The admin approves every payout. The customer’s savings are cleared once it’s approved.</p>
                   <dl className="ag-breakdown">
@@ -681,7 +681,7 @@ function OpenRequestNotice({ info, customerName, confirming, cancelling, onHaveC
       : 'It’s with the office for approval, so only the office can change it now.'
   return (
     <div className="ui-banner ui-banner--warn ag-open-request" role="status">
-      <Icons.pending size={20} aria-hidden="true" />
+      <Icons.pending size={18} aria-hidden="true" />
       <div>
         <p><strong>{who} already has a request for {formatNaira(info.netPayout)}</strong> ({info.payoutMethod}, {info.ref}).</p>
         <p>{where}</p>

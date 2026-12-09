@@ -110,7 +110,7 @@ export default function FeesSettingsPage() {
                 {COMM_GROUPS.map(group => (
                   <div key={group.key} className="am-rate-group">
                     <div className="am-rate-group-hd">
-                      <span className="row-ic" aria-hidden="true">{group.icon === 'customers' ? <Icons.customers size={20} /> : group.icon === 'treasury' ? <Icons.treasury size={20} /> : <Icons.rate size={20} />}</span>
+                      <span className="row-ic" aria-hidden="true">{group.icon === 'customers' ? <Icons.customers size={18} /> : group.icon === 'treasury' ? <Icons.treasury size={18} /> : <Icons.rate size={18} />}</span>
                       <div>
                         <h4>{group.title}</h4>
                         <p>{group.sub}</p>

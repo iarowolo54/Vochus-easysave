@@ -154,7 +154,7 @@ export default function MessagesPage() {
   }
 
   const now = Date.now()
-  const newButton = canManage && <button type="button" className="btn btn-green" onClick={openNew}><Icons.add size={20} aria-hidden="true" /> New message</button>
+  const newButton = canManage && <button type="button" className="btn btn-green" onClick={openNew}><Icons.add size={18} aria-hidden="true" /> New message</button>
 
   return (
     <>
@@ -239,9 +239,9 @@ export default function MessagesPage() {
                         {/* eslint-disable-next-line @next/next/no-img-element -- signed-in link */}
                         <img src={`/api/admin/announcements/images/${id}`} alt={`Picture ${i + 1}`} />
                         <div className="am-pic-row">
-                          <button type="button" onClick={() => movePicture(i, i - 1)} disabled={i === 0} aria-label={`Move picture ${i + 1} earlier`}><Icons.back size={20} aria-hidden="true" /></button>
+                          <button type="button" onClick={() => movePicture(i, i - 1)} disabled={i === 0} aria-label={`Move picture ${i + 1} earlier`}><Icons.back size={18} aria-hidden="true" /></button>
                           <button type="button" onClick={() => setForm(f => ({ ...f, imageIds: f.imageIds.filter(x => x !== id) }))} aria-label={`Remove picture ${i + 1}`}><Icons.close size={16} aria-hidden="true" /></button>
-                          <button type="button" onClick={() => movePicture(i, i + 1)} disabled={i === form.imageIds.length - 1} aria-label={`Move picture ${i + 1} later`}><Icons.next size={20} aria-hidden="true" /></button>
+                          <button type="button" onClick={() => movePicture(i, i + 1)} disabled={i === form.imageIds.length - 1} aria-label={`Move picture ${i + 1} later`}><Icons.next size={18} aria-hidden="true" /></button>
                         </div>
                       </div>
                     ))}

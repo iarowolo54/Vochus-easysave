@@ -135,7 +135,7 @@ export function AgentDocumentsTab({ agentId, onCount }: { agentId: string; onCou
           const older = earlier.filter(e => e.docType === docType)
           return (
             <div key={docType} className="row ag-review-row">
-              <span className="row-ic" aria-hidden="true"><Icons.enrol size={20} /></span>
+              <span className="row-ic" aria-hidden="true"><Icons.enrol size={18} /></span>
               <div className="row-main">
                 <div className="row-title">{label}</div>
                 {doc && <div className="row-sub">{doc.fileName} · {shortDate(doc.uploadedAt)}</div>}
@@ -174,7 +174,7 @@ export function AgentDocumentsTab({ agentId, onCount }: { agentId: string; onCou
       {picked && (
         <ConfirmModal icon="enrol" title={`${picked.current ? 'Replace' : 'Add'} ${agentDocLabel(picked.docType).toLowerCase()}?`}
           confirmLabel={picked.current ? 'Replace file' : 'Add file'} busy={saving} error={saveError}
-          footnote={<><Icons.audit size={16} aria-hidden="true" /> Recorded in the audit log</>}
+          footnote={<><Icons.audit size={14} aria-hidden="true" /> Recorded in the audit log</>}
           body={<>
             <dl className="dlg-ledger">
               {picked.current && <div><dt>Current file</dt><dd>{picked.current.fileName}</dd></div>}

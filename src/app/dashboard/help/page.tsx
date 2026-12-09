@@ -132,7 +132,7 @@ export default function AgentHelpPage() {
                       <span className="ag-guide-hit-chapter ui-block">Chapter {h.chapter.n} · {h.chapter.title}</span>
                       <span className="ui-row-sub ui-block">{snippet(h.text, query)}</span>
                     </span>
-                    <Icons.next size={20} className="ui-row-chevron" aria-hidden="true" />
+                    <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
                   </a>
                 </li>
               ))}
@@ -141,7 +141,7 @@ export default function AgentHelpPage() {
         )
       ) : chapter ? (
         <article className="ag-guide-chapter" aria-labelledby="guide-chapter-title">
-          <a href="#" className="ag-guide-back"><Icons.back size={20} aria-hidden="true" /> All chapters</a>
+          <a href="#" className="ag-guide-back"><Icons.back size={18} aria-hidden="true" /> All chapters</a>
           <p className="ag-guide-num">Chapter {chapter.n}</p>
           <h2 id="guide-chapter-title" className="ag-guide-title">{chapter.title}</h2>
           {chapter.intro && <p className="ag-guide-intro" dangerouslySetInnerHTML={{ __html: chapter.intro }} />}
@@ -176,7 +176,7 @@ export default function AgentHelpPage() {
                 <a className="ui-row ui-row--button" href={`#c${c.n}`}>
                   <span className="ag-guide-toc-n" aria-hidden="true">{c.n}</span>
                   <span className="ui-row-main"><span className="ui-row-title ui-block">{c.title}</span></span>
-                  <Icons.next size={20} className="ui-row-chevron" aria-hidden="true" />
+                  <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
                 </a>
               </li>
             ))}

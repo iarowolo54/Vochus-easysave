@@ -85,7 +85,7 @@ export default function GroupAjoPage() {
     <div className="ui-screen">
       <header className="ui-topbar">
         <button type="button" className="ui-icon-btn" onClick={() => router.push('/customer/dashboard')} aria-label="Back to Home">
-          <Icons.back size={24} aria-hidden="true" />
+          <Icons.back size={22} aria-hidden="true" />
         </button>
         <div className="ui-topbar-main"><h1 className="ui-topbar-title">Group Ajo</h1></div>
       </header>

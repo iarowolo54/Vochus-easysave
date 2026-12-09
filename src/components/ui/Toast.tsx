@@ -10,7 +10,7 @@ export default function Toast({ message, onDone, ms = 5000 }: { message: string;
   }, [onDone, ms])
   return (
     <div className="ui-toast" role="status">
-      <Icons.check size={20} aria-hidden="true" />
+      <Icons.check size={18} aria-hidden="true" />
       <span>{message}</span>
       <button type="button" className="ui-toast-close" onClick={onDone} aria-label="Dismiss">
         <Icons.close size={16} aria-hidden="true" />

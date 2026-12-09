@@ -132,7 +132,7 @@ export default function AuditPage() {
                   const Icon = Icons[iconFor(log.action)]
                   return (
                     <li key={log.id} className="row">
-                      <span className="row-ic" aria-hidden="true"><Icon size={20} /></span>
+                      <span className="row-ic" aria-hidden="true"><Icon size={18} /></span>
                       <div className="row-main">
                         <div className="row-title">{humanise(log.action)}</div>
                         <div className="row-sub">

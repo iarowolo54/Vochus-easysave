@@ -111,7 +111,7 @@ export default function AjoGroupPage() {
             <p className="ag-ajo-code" aria-label={`Join code ${g.code.split('').join(' ')}`}>{g.code}</p>
             <div className="ag-ajo-actions">
               <button type="button" className="ui-btn ui-btn--secondary" onClick={copyCode}>{copied ? 'Copied' : 'Copy code'}</button>
-              <button type="button" className="ui-btn ui-btn--primary" onClick={shareCode}><Icons.share size={20} aria-hidden="true" /> Share</button>
+              <button type="button" className="ui-btn ui-btn--primary" onClick={shareCode}><Icons.share size={18} aria-hidden="true" /> Share</button>
             </div>
             <p className="ui-note">Online customers enter this under Group Ajo in their app.</p>
           </section>
@@ -126,7 +126,7 @@ export default function AjoGroupPage() {
             ))}
           </div>
           <div className="ui-stack ui-gap-top">
-            {!full && <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={() => openSheet('add')}><Icons.add size={20} aria-hidden="true" /> Add a cash customer</button>}
+            {!full && <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={() => openSheet('add')}><Icons.add size={18} aria-hidden="true" /> Add a cash customer</button>}
             {g.members.length >= 2 && <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={() => openSheet('arrange')}>Arrange turns</button>}
             <button type="button" className="ui-btn ui-btn--primary ui-btn--block" disabled={!full} onClick={() => openSheet('start')}>Start the group</button>
             {!full && <p className="ui-note ui-note--center">You need {g.size - g.members.length} more member{g.size - g.members.length === 1 ? '' : 's'} to start.</p>}

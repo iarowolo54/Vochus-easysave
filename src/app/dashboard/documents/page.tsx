@@ -151,7 +151,7 @@ export default function DocumentsPage() {
     return (
       <div className="ag-page ag-docs">
         <section className="ui-card"><EmptyState icon="error" tone="danger" title="Couldn’t load your documents" text="Check your connection and try again."
-          action={<button type="button" className="ui-btn ui-btn--secondary" onClick={() => { setDocs(null); load() }}><Icons.retry size={20} aria-hidden="true" /> Try again</button>} /></section>
+          action={<button type="button" className="ui-btn ui-btn--secondary" onClick={() => { setDocs(null); load() }}><Icons.retry size={18} aria-hidden="true" /> Try again</button>} /></section>
       </div>
     )
   }
@@ -166,8 +166,6 @@ export default function DocumentsPage() {
   }
 
   const required = docs.filter(d => d.required)
-  // One solid button on the screen: the first document still needing a file; the rest are secondary.
-  const nextDoc = docs.find(d => { const k = stateOf(d).key; return k === 'rejected' || k === 'todo' })?.id
   const sent = required.filter(d => d.uploaded && d.approvalStatus !== 'rejected')
   const approved = required.filter(d => d.approvalStatus === 'approved')
   const rejected = docs.filter(d => d.approvalStatus === 'rejected')
@@ -198,7 +196,7 @@ export default function DocumentsPage() {
         </div>
         {allSent && !rejected.length && (
           <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" disabled={checking} onClick={checkAgain}>
-            {checking ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Checking…</> : <><Icons.retry size={20} aria-hidden="true" /> Check again</>}
+            {checking ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Checking…</> : <><Icons.retry size={18} aria-hidden="true" /> Check again</>}
           </button>
         )}
       </section>
@@ -211,13 +209,13 @@ export default function DocumentsPage() {
           const Icon = Icons[DOC_ICON[doc.id] ?? 'history']
           const isBusy = busy === doc.id
           const action = doc.id === 'agree'
-            ? <button type="button" className={`ui-btn ui-btn--sm ${doc.id === nextDoc ? 'ui-btn--primary' : 'ui-btn--secondary'}`} onClick={() => { setError(''); setSheet('agree') }}>{doc.uploaded && st.key !== 'rejected' ? 'Sign again' : 'Read & sign'}</button>
+            ? <button type="button" className={`ui-btn ui-btn--sm ${doc.uploaded && st.key !== 'rejected' ? 'ui-btn--secondary' : 'ui-btn--primary'}`} onClick={() => { setError(''); setSheet('agree') }}>{doc.uploaded && st.key !== 'rejected' ? 'Sign again' : 'Read & sign'}</button>
             : doc.id === 'guar'
-              ? <button type="button" className={`ui-btn ui-btn--sm ${doc.id === nextDoc ? 'ui-btn--primary' : 'ui-btn--secondary'}`} onClick={() => { setError(''); setGuarStep(doc.uploaded ? 'upload' : 'download'); setSheet('guar') }}>{doc.uploaded && st.key !== 'rejected' ? 'Replace' : 'Start'}</button>
+              ? <button type="button" className={`ui-btn ui-btn--sm ${doc.uploaded && st.key !== 'rejected' ? 'ui-btn--secondary' : 'ui-btn--primary'}`} onClick={() => { setError(''); setGuarStep(doc.uploaded ? 'upload' : 'download'); setSheet('guar') }}>{doc.uploaded && st.key !== 'rejected' ? 'Replace' : 'Start'}</button>
               : <>
                   <input ref={el => { fileRefs.current[doc.id] = el }} type="file" accept="image/*,application/pdf" hidden
                     onChange={e => { onFile(doc.id, e.target.files?.[0], `${doc.label} sent`); e.target.value = '' }} />
-                  <button type="button" className={`ui-btn ui-btn--sm ${doc.id === nextDoc ? 'ui-btn--primary' : 'ui-btn--secondary'}`} disabled={isBusy} onClick={() => fileRefs.current[doc.id]?.click()}>
+                  <button type="button" className={`ui-btn ui-btn--sm ${doc.uploaded && st.key !== 'rejected' ? 'ui-btn--secondary' : 'ui-btn--primary'}`} disabled={isBusy} onClick={() => fileRefs.current[doc.id]?.click()}>
                     {isBusy ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Sending…</> : doc.uploaded && st.key !== 'rejected' ? 'Replace' : 'Upload'}
                   </button>
                 </>
@@ -256,7 +254,7 @@ export default function DocumentsPage() {
             const state = guarStep === 'download' ? (i === 0 ? 'current' : 'todo') : (i === 0 ? 'done' : i === 2 ? 'current' : 'todo')
             return (
               <li key={i} className={`is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-                <span className="ag-steplist-dot" aria-hidden="true">{state === 'done' ? <Icons.check size={16} /> : i + 1}</span>
+                <span className="ag-steplist-dot" aria-hidden="true">{state === 'done' ? <Icons.check size={14} /> : i + 1}</span>
                 <span className="ag-steplist-text"><span className="ag-steplist-title">{t}</span></span>
               </li>
             )
@@ -267,7 +265,7 @@ export default function DocumentsPage() {
           {guarStep === 'download' ? (
             <>
               <button type="button" className="ui-btn ui-btn--primary ui-btn--block" disabled={busy === 'guar-form'} onClick={downloadGuarantorForm}>
-                {busy === 'guar-form' ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Preparing…</> : <><Icons.download size={20} aria-hidden="true" /> Download the form</>}
+                {busy === 'guar-form' ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Preparing…</> : <><Icons.download size={18} aria-hidden="true" /> Download the form</>}
               </button>
               <button type="button" className="ui-btn ui-btn--plain ui-btn--block" onClick={() => setGuarStep('upload')}>I already have a signed form</button>
             </>
@@ -276,7 +274,7 @@ export default function DocumentsPage() {
               <input ref={el => { fileRefs.current.guar = el }} type="file" accept="image/*,application/pdf" hidden
                 onChange={e => { onFile('guar', e.target.files?.[0], 'Guarantor form sent'); e.target.value = '' }} />
               <button type="button" className="ui-btn ui-btn--primary ui-btn--block" disabled={busy === 'guar'} onClick={() => fileRefs.current.guar?.click()}>
-                {busy === 'guar' ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Sending…</> : <><Icons.image size={20} aria-hidden="true" /> Send the signed form</>}
+                {busy === 'guar' ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Sending…</> : <><Icons.image size={18} aria-hidden="true" /> Send the signed form</>}
               </button>
               <button type="button" className="ui-btn ui-btn--plain ui-btn--block" onClick={() => setGuarStep('download')}>Download the form again</button>
             </>

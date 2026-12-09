@@ -100,7 +100,7 @@ export default function CustomerReferral({ customerId, name }: { customerId: str
 
         {data.type === 'cash' && data.balance > 0 && !step && (
           <div className="ag-profile-actions">
-            <button type="button" className="ui-btn ui-btn--secondary" onClick={start}><Icons.cash size={20} aria-hidden="true" /> Pay out bonus</button>
+            <button type="button" className="ui-btn ui-btn--secondary" onClick={start}><Icons.cash size={18} aria-hidden="true" /> Pay out bonus</button>
           </div>
         )}
 

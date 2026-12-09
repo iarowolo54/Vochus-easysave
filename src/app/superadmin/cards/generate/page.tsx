@@ -396,7 +396,7 @@ export default function GenerateCardsPage() {
       <PageHeader
         title="Generate cards"
         sub="Create a batch of member cards with QR codes, ready to print."
-        actions={<Link href="/superadmin/cards" className="btn btn-outline"><Icons.back size={20} aria-hidden="true" /> All cards</Link>}
+        actions={<Link href="/superadmin/cards" className="btn btn-outline"><Icons.back size={18} aria-hidden="true" /> All cards</Link>}
       />
 
       <div className="cs-gen">
@@ -419,7 +419,7 @@ export default function GenerateCardsPage() {
                     {COLOR_SCHEMES.map((s, i) => (
                       <button key={s.label} type="button" className="cs-swatch" aria-pressed={schemeIdx === i} onClick={() => setSchemeIdx(i)}>
                         <span className="cs-swatch-chip" style={{ background: `linear-gradient(135deg, ${s.bg} 60%, ${s.accent})` }} aria-hidden="true">
-                          {schemeIdx === i && <Icons.check size={16} style={{ color: s.accent }} />}
+                          {schemeIdx === i && <Icons.check size={14} style={{ color: s.accent }} />}
                         </span>
                         <span className="cs-swatch-name">{s.label}</span>
                       </button>
@@ -492,7 +492,7 @@ export default function GenerateCardsPage() {
 
               <div className="cs-actions">
                 <button type="button" className="btn btn-green" onClick={downloadPDF} disabled={qrLoading || pdfLoading || qrFailed}>
-                  <Icons.download size={20} aria-hidden="true" /> {pdfLabel}
+                  <Icons.download size={18} aria-hidden="true" /> {pdfLabel}
                 </button>
                 <button type="button" className="btn btn-outline" onClick={startAgain} disabled={pdfLoading}>Start a new batch</button>
                 <Link href="/superadmin/cards" className="btn btn-outline">See all cards</Link>

@@ -77,7 +77,7 @@ export default function DepartmentsTab({ data, toast, reload, onViewPeople }: {
   return (
     <>
       <div className="toolbar">
-        <button type="button" className="btn btn-green" onClick={() => open('new')}><Icons.add size={20} aria-hidden="true" /> Add department</button>
+        <button type="button" className="btn btn-green" onClick={() => open('new')}><Icons.add size={18} aria-hidden="true" /> Add department</button>
       </div>
 
       <section className="card" aria-label="Departments">
@@ -161,7 +161,7 @@ export default function DepartmentsTab({ data, toast, reload, onViewPeople }: {
                     <button type="button" className="btn btn-sm btn-outline" onClick={() => setDrafts(ds => ds.filter(x => x.key !== d.key))}>Remove this role</button>
                   </details>
                 ))}
-                <button type="button" className="btn btn-outline" onClick={addDraft}><Icons.add size={20} aria-hidden="true" /> Add a role</button>
+                <button type="button" className="btn btn-outline" onClick={addDraft}><Icons.add size={18} aria-hidden="true" /> Add a role</button>
               </>
             )}
           </form>

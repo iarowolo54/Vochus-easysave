@@ -61,7 +61,7 @@ export default function PermissionMatrix({ value, onChange, ceiling, idPrefix, d
             {collapsible ? (
               <div className="um-group-hd">
                 <button type="button" className="um-group-btn" aria-expanded={open} onClick={() => onToggleGroup?.(g)}>
-                  <Icons.back size={20} aria-hidden="true" className={open ? 'um-chev is-open' : 'um-chev'} />
+                  <Icons.back size={18} aria-hidden="true" className={open ? 'um-chev is-open' : 'um-chev'} />
                   <span className="td-name">{g}</span>
                   <span className="cs-muted">{onCount} of {screens.length}</span>
                 </button>

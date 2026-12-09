@@ -544,9 +544,8 @@ html[data-vochus-shell] .ui-browser-only { display: none; }
 .ui-topbar-title { font-family: var(--ui-font-display); font-size: var(--ui-fs-md); font-weight: 700; }
 .ui-topbar-sub { font-size: var(--ui-fs-sm); color: var(--ui-ink-2); margin-top: 2px; }
 .ui-avatar {
-  width: 40px; height: 40px; box-sizing: border-box; border-radius: 50%; flex-shrink: 0; object-fit: cover;
-  /* Neutral initials: a person's picture is their photo, never a colour that means nothing. */
-  background: var(--ui-surface); border: 1px solid var(--ui-line); color: var(--ui-ink-2);
+  width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; object-fit: cover;
+  background: var(--ui-brand-tint); color: var(--ui-brand-ink);
   display: flex; align-items: center; justify-content: center;
   font-family: var(--ui-font-display); font-size: var(--ui-fs-md); font-weight: 700; text-transform: uppercase;
 }
@@ -586,7 +585,6 @@ html[data-vochus-shell] .ui-browser-only { display: none; }
   background: var(--ui-brand); color: var(--ui-brand-on);
   display: flex; align-items: center; justify-content: center;
 }
-.ui-action--secondary .ui-action-circle { box-sizing: border-box; background: var(--ui-surface); border: 1px solid var(--ui-line); color: var(--ui-ink); }
 .ui-action:disabled { color: var(--ui-ink-2); cursor: not-allowed; }
 .ui-action:disabled .ui-action-circle { background: var(--ui-line); color: var(--ui-ink-3); }
 
@@ -598,13 +596,13 @@ html[data-vochus-shell] .ui-browser-only { display: none; }
   border: 1px solid var(--ui-line); background: var(--ui-surface); color: var(--ui-ink-2);
   font-family: inherit; font-size: var(--ui-fs-md); font-weight: 600; cursor: pointer; white-space: nowrap;
 }
-.ui-chip[aria-pressed="true"] { background: var(--ui-brand-tint); border-color: var(--ui-brand); color: var(--ui-brand-ink); }
+.ui-chip[aria-pressed="true"] { background: var(--ui-brand); border-color: var(--ui-brand); color: var(--ui-brand-on); }
 
 /* Cards & sections */
 .ui-card { background: var(--ui-surface); border-radius: var(--ui-r-md); padding: var(--ui-s4); margin-bottom: var(--ui-s3); }
 .ui-card--list { padding: 0 var(--ui-s4); }
 .ui-section-head { display: flex; align-items: center; justify-content: space-between; margin: var(--ui-s5) 0 var(--ui-s3); }
-.ui-section-head h2 { font-family: var(--ui-font-display); font-size: var(--ui-fs-lg); font-weight: 600; }
+.ui-section-head h2 { font-family: var(--ui-font-display); font-size: var(--ui-fs-lg); font-weight: 700; }
 .ui-link {
   display: inline-flex; align-items: center; gap: var(--ui-s1); min-height: var(--ui-tap);
   border: none; background: none; padding: 0; cursor: pointer;
@@ -615,12 +613,12 @@ html[data-vochus-shell] .ui-browser-only { display: none; }
 .ui-row { display: flex; align-items: center; gap: var(--ui-s3); min-height: 64px; padding: var(--ui-s3) 0; }
 .ui-row + .ui-row { border-top: 1px solid var(--ui-line); }
 .ui-row-icon {
-  width: 40px; height: 40px; box-sizing: border-box; border-radius: 12px; flex-shrink: 0;
-  /* Neutral: an icon here tells you something (e.g. cash vs card); it isn't decoration. A hairline tile, muted. */
-  background: var(--ui-surface); border: 1px solid var(--ui-line); color: var(--ui-ink-2);
+  width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+  /* Neutral: an icon here tells you something (e.g. cash vs card); it isn't decoration. */
+  background: var(--ui-canvas); color: var(--ui-ink);
   display: flex; align-items: center; justify-content: center;
 }
-.ui-row-icon--action { background: var(--ui-brand-tint); border-color: var(--ui-brand-tint); color: var(--ui-brand-ink); }
+.ui-row-icon--action { background: var(--ui-brand-tint); color: var(--ui-brand-ink); }
 .ui-row-main { flex: 1; min-width: 0; }
 .ui-row-title { font-size: var(--ui-fs-md); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-row-sub { font-size: var(--ui-fs-sm); color: var(--ui-ink-2); margin-top: 2px; }
@@ -729,7 +727,7 @@ html[data-text-size="large"] {
   padding: 0; border: 0; background: transparent; font-family: inherit; color: inherit;
   font-size: var(--ui-fs-sm); font-weight: 600; font-variant-numeric: tabular-nums;
 }
-.ui-cal-day--saved { background: var(--ui-brand-tint); color: var(--ui-brand-ink); }
+.ui-cal-day--saved { background: var(--ui-brand); color: var(--ui-brand-on); }
 .ui-cal-day--missed { border: 2px dashed var(--ui-warn); background: var(--ui-warn-tint); color: var(--ui-warn); }
 .ui-cal-day--today { border: 2px solid var(--ui-brand-ink); color: var(--ui-brand-ink); }
 .ui-cal-day--upcoming { border: 1px solid var(--ui-line); color: var(--ui-ink-2); }
@@ -815,11 +813,7 @@ button.ui-cal-day:active { transform: scale(.9); }
 /* Customer home: the balance card. Plan switch and hide-balance share its header row; the goal bar
    and the two plan facts sit under the amount; today's status closes the card. */
 .ui-topbar-sub--above { margin: 0 0 2px; }
-.ui-balance {
-  padding: var(--ui-s4); margin-bottom: var(--ui-s5); border: 1px solid var(--ui-line);
-  /* The one textured surface on the screen: a faint dot grid behind the money. */
-  background-color: var(--ui-surface); background-image: radial-gradient(var(--ui-line) 1px, transparent 1px); background-size: 16px 16px;
-}
+.ui-balance { padding: var(--ui-s3) var(--ui-s4) var(--ui-s4); margin-bottom: var(--ui-s5); }
 .ui-balance-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-s2); margin: 0 calc(-1 * var(--ui-s2)) var(--ui-s3) calc(-1 * var(--ui-s1)); }
 .ui-balance .ui-plan-picker { background: var(--ui-canvas); min-width: 0; }
 .ui-balance .ui-plan-name { padding-left: var(--ui-s1); }
@@ -1187,7 +1181,8 @@ body:has(.ui-auth) { background: var(--ui-canvas) !important; }
 /* Phones: a long title (Withdraw commission, Sign-ups & upgrades) has ~160px beside the menu, bell and avatar, so it
    wraps to two tidy lines rather than being cut off. */
 @media (max-width: 400px) { .ag-title { min-width: 0; font-size: 17px; line-height: 1.2; } }
-.ag-menu-btn { display: none; box-sizing: border-box; border-radius: 12px; background: var(--ui-surface); border: 1px solid var(--ui-line); color: var(--ui-ink); }
+.ag-menu-btn { display: none; background: var(--ui-canvas); }
+.ag-topbar-av { width: 36px; height: 36px; font-size: var(--ui-fs-sm); text-decoration: none; overflow: hidden; }
 /* Anchored to the sidebar (not centred), so wide screens don't open a gap between menu and content. */
 .ag-content.content-area { flex: 1; overflow: visible; width: 100%; max-width: 1280px; margin: 0; padding: var(--ui-s5) var(--ui-s6) var(--ui-s6); }
 .ag-content a:focus-visible, .ag-sidebar a:focus-visible, .ag-sidebar button:focus-visible, .ag-topbar :is(a, button):focus-visible {
@@ -1215,17 +1210,16 @@ body:has(.ui-auth) { background: var(--ui-canvas) !important; }
 /* Agent home */
 .ag-home { color: var(--ui-ink); font-size: var(--ui-fs-md); }
 .ag-hello { margin-bottom: var(--ui-s5); }
-.ag-hello p { margin-top: var(--ui-s1); }
+.ag-hello p { margin-top: 2px; }
 .ag-home-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--ui-s5); align-items: start; }
 .ag-col { min-width: 0; }
 .ag-col > .ui-section-head:first-child { margin-top: 0; }
 /* Wallet and commission side by side: label and balance on top, one wide button underneath each. */
 .ag-wallet-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ui-s4); padding: var(--ui-s4); margin: 0; }
-.ag-wallet-card { border: 1px solid var(--ui-line); background-color: var(--ui-surface); background-image: radial-gradient(var(--ui-line) 1px, transparent 1px); background-size: 16px 16px; }
 .ag-wallet-col { display: flex; flex-direction: column; align-items: stretch; gap: var(--ui-s1); min-width: 0; }
 .ag-wallet-col .ag-wallet-btn { margin-top: var(--ui-s2); }
 .ag-wallet-card .ui-amount--hero { font-size: var(--ui-fs-lg); letter-spacing: -0.5px; white-space: nowrap; }
-.ag-wallet-label { margin: 0 0 var(--ui-s2); }
+.ag-wallet-label { margin: 0 0 2px; font-size: var(--ui-fs-sm); font-weight: 600; color: var(--ui-ink-2); }
 .ag-wallet-btn { width: 100%; min-height: 44px; padding-inline: var(--ui-s3); justify-content: center; font-size: var(--ui-fs-sm); text-decoration: none; white-space: nowrap; }
 .ag-actions { justify-content: flex-start; gap: var(--ui-s5); margin: var(--ui-s5) 0; }
 .ag-actions .ui-action { text-decoration: none; font-size: var(--ui-fs-sm); }
@@ -1353,7 +1347,7 @@ html.ves-splash-out .ves-splash-screen { opacity: 0; }
 .ag-hello-actions { display: flex; gap: var(--ui-s2); flex-wrap: wrap; }
 .ag-hello-actions .ui-btn { min-height: 44px; font-size: var(--ui-fs-sm); text-decoration: none; }
 .ag-kpis { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--ui-s4); margin-bottom: var(--ui-s5); }
-.ag-kpi { display: flex; flex-direction: column; gap: var(--ui-s2); padding: var(--ui-s5); margin: 0; }
+.ag-kpi { display: flex; flex-direction: column; gap: 2px; padding: var(--ui-s5); margin: 0; }
 .ag-kpi-value { font-size: var(--ui-fs-xl); font-weight: 800; line-height: 1.2; }
 .ag-split-bar { display: block; height: 6px; margin: var(--ui-s3) 0 var(--ui-s2); border-radius: var(--ui-r-pill); background: var(--ui-line); overflow: hidden; }
 .ag-split-bar > span { display: block; height: 100%; background: var(--ui-brand); }
@@ -1464,9 +1458,9 @@ html.ves-splash-out .ves-splash-screen { opacity: 0; }
   border: 1.5px solid var(--ui-line); border-radius: var(--ui-r-pill); background: var(--ui-surface); cursor: pointer;
   font-family: inherit; font-size: var(--ui-fs-sm); font-weight: 600; color: var(--ui-ink-2);
 }
-.ag-chip[aria-pressed="true"] { border-color: var(--ui-brand); background: var(--ui-brand-tint); color: var(--ui-brand-ink); }
+.ag-chip[aria-pressed="true"] { border-color: var(--ui-ink); background: var(--ui-ink); color: #fff; }
 .ag-chip-count { min-width: 22px; padding: 1px 7px; border-radius: var(--ui-r-pill); background: var(--ui-canvas); color: var(--ui-ink-2); font-size: var(--ui-fs-xs); text-align: center; font-variant-numeric: tabular-nums; }
-.ag-chip[aria-pressed="true"] .ag-chip-count { background: var(--ui-surface); color: var(--ui-brand-ink); }
+.ag-chip[aria-pressed="true"] .ag-chip-count { background: rgba(255,255,255,.18); color: #fff; }
 
 /* Customer row */
 .ag-crow {
@@ -1483,7 +1477,7 @@ html.ves-splash-out .ves-splash-screen { opacity: 0; }
 .ag-crow.is-selected + .ag-crow::before, .ag-crow.is-selected::before { border-color: transparent; }
 .ag-crow:focus-visible { outline: 2px solid var(--ui-brand-ink); outline-offset: -2px; }
 .ag-crow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.ag-crow-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--ui-s2); font-weight: 600; min-width: 0; }
+.ag-crow-name { display: flex; align-items: center; gap: var(--ui-s2); font-weight: 600; min-width: 0; }
 .ag-crow-sub { font-size: var(--ui-fs-sm); color: var(--ui-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-crow-plan { display: flex; align-items: center; gap: var(--ui-s2); margin-top: 4px; font-size: var(--ui-fs-xs); font-weight: 600; color: var(--ui-ink-2); min-width: 0; }
 .ag-crow-plan-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1499,8 +1493,11 @@ html.ves-splash-out .ves-splash-screen { opacity: 0; }
 
 /* Avatar tints (stable per customer); 1 is the logo blue */
 .ag-av { overflow: hidden; }
-/* .ag-av--0…4 used to give initials one of five tints. They meant nothing and clashed with green (money in)
-   and amber (warning), so every avatar is the neutral .ui-avatar now; the classes are kept as harmless hooks. */
+.ag-av--0 { background: #e7f3ea; color: #146c34; }
+.ag-av--1 { background: #e8edf7; color: #24407c; }
+.ag-av--2 { background: #fbf0dc; color: #8a5a00; }
+.ag-av--3 { background: #e0f2ef; color: #17675d; }
+.ag-av--4 { background: #f1e9f4; color: #6b3a7a; }
 .ag-av--lg { width: 64px; height: 64px; font-size: var(--ui-fs-lg); }
 
 /* Plan cards in the details */
@@ -1521,7 +1518,7 @@ html.ves-splash-out .ves-splash-screen { opacity: 0; }
 .ag-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ag-topup { padding: var(--ui-s5); margin: 0; }
 .ag-topup-balance { display: flex; align-items: center; gap: var(--ui-s3); padding: var(--ui-s3) var(--ui-s4); margin-bottom: var(--ui-s5); border-radius: var(--ui-r-sm); background: var(--ui-canvas); }
-.ag-topup-icon { width: 44px; height: 44px; flex-shrink: 0; box-sizing: border-box; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--ui-surface); border: 1px solid var(--ui-line); color: var(--ui-ink-2); }
+.ag-topup-icon { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--ui-brand); color: var(--ui-brand-on); }
 .ag-topup-balance-value { font-family: var(--ui-font-display); font-size: var(--ui-fs-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
 .ag-topup-title { margin-bottom: 2px; }
 .ag-topup .ui-banner { margin: var(--ui-s4) 0 0; }
@@ -1653,7 +1650,7 @@ button.ui-bottom-nav-item { border: 0; background: none; cursor: pointer; font-f
 .ui-bottom-nav-item--prominent { justify-content: flex-end; padding-bottom: 6px; color: var(--ui-ink); font-weight: 600; }
 .ui-bottom-nav-fab {
   width: 56px; height: 56px; margin-top: -26px; border-radius: 50%;
-  background: var(--ui-brand); color: var(--ui-brand-on); box-shadow: 0 0 0 4px var(--ui-surface);
+  background: var(--ui-brand); color: var(--ui-brand-on); box-shadow: 0 0 0 4px var(--ui-surface), 0 6px 16px rgba(23,120,58,.32);
   transition: transform .1s;
 }
 .ui-bottom-nav-item--prominent:active .ui-bottom-nav-fab { transform: scale(.94); }
@@ -2017,7 +2014,7 @@ button.ui-bottom-nav-item { border: 0; background: none; cursor: pointer; font-f
   border: 1.5px solid var(--ui-line); border-radius: var(--ui-r-pill); background: var(--ui-surface); cursor: pointer;
   font-size: var(--ui-fs-sm); font-weight: 600; color: var(--ui-ink-2);
 }
-.ag-date-chip.is-set { border-color: var(--ui-brand); background: var(--ui-brand-tint); color: var(--ui-brand-ink); }
+.ag-date-chip.is-set { border-color: var(--ui-ink); background: var(--ui-ink); color: #fff; }
 .ag-date-chip input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .ag-date-chip input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .ag-date-clear { width: 36px; height: 36px; flex-shrink: 0; }
@@ -2027,12 +2024,10 @@ button.ui-bottom-nav-item { border: 0; background: none; cursor: pointer; font-f
 .ag-tx-icon--out { background: var(--ui-danger-tint); color: var(--ui-danger); }
 @media (max-width: 768px) {
   .ag-tx-today { grid-template-columns: minmax(0, 1fr); padding: var(--ui-s4); }
-  /* Phones: three columns squeeze "Redemptions out" onto two lines, so stack them — label left, amount right. */
-  .ag-tx-today-split { grid-template-columns: minmax(0, 1fr); }
-  .ag-tx-today-split > div { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-s3); padding: var(--ui-s3) 0; border-left: 0; border-top: 1px solid var(--ui-line); }
-  .ag-tx-today-split > div:last-child { padding-bottom: 0; }
-  .ag-tx-today-split dt { white-space: nowrap; }
-  .ag-tx-today-split dd { margin: 0; font-size: var(--ui-fs-md); white-space: nowrap; }
+  .ag-tx-today-split > div { padding: 0 var(--ui-s2); }
+  .ag-tx-today-split > div:first-child { padding-left: 0; border-left: 0; }
+  .ag-tx-today-split dd { font-size: var(--ui-fs-md); }
+  .ag-tx-today-split dd span { display: none; }
   .ag-tx-filters { flex-wrap: wrap; }
   .ag-tx-chips { flex-basis: 100%; margin: 0 calc(-1 * var(--ui-s4)); padding: 2px var(--ui-s4); }
 }
@@ -2551,7 +2546,7 @@ a.ag-chat-thread, a.ag-chat-thread * { text-decoration: none; }
 .ag-addplan .ag-agree { margin-top: var(--ui-s4); }
 .ag-addplan-actions { margin-top: var(--ui-s4); }
 .ag-gender { margin-bottom: 0; }
-.ag-chip[role="radio"][aria-checked="true"] { border-color: var(--ui-brand); background: var(--ui-brand-tint); color: var(--ui-brand-ink); }
+.ag-chip[role="radio"][aria-checked="true"] { border-color: var(--ui-ink); background: var(--ui-ink); color: #fff; }
 .cu-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--ui-s3); }
 @media (max-width: 380px) { .cu-grid-2 { grid-template-columns: minmax(0, 1fr); } }
 .cu-tf .ag-tf-select:disabled { opacity: .6; cursor: not-allowed; }
@@ -2586,6 +2581,7 @@ a.ag-chat-thread, a.ag-chat-thread * { text-decoration: none; }
 .ui-nudge > svg { flex-shrink: 0; margin-top: 2px; color: var(--ui-brand-ink); }
 .ui-nudge strong { font-weight: 700; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
 .ui-hero .ui-nudge { max-width: 360px; margin-top: var(--ui-s2); }
+.ui-interest-chip { display: inline-flex; align-items: center; margin: var(--ui-s2) 0 0; padding: 3px 10px; border-radius: var(--ui-r-pill); background: var(--ui-brand-tint); color: var(--ui-brand-ink); font-size: var(--ui-fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ui-interest .ui-summary { margin: 0; }
 .ui-interest .ui-row-main { display: flex; flex-direction: column; gap: 2px; margin: 0; }
 .ui-interest .ui-nudge { margin: 0; padding: var(--ui-s3) 0 var(--ui-s1); border-top: 1px solid var(--ui-line); }
@@ -2691,9 +2687,9 @@ button.ui-cal-day:disabled:active { transform: none; }
 .ag-crow-end { align-items: flex-end; gap: 6px; }
 .ag-crow-view {
   display: inline-flex; align-items: center; justify-content: center; min-width: 72px; min-height: 36px; padding: 0 var(--ui-s4);
-  box-sizing: border-box; border-radius: var(--ui-r-pill); background: var(--ui-surface); border: 1px solid var(--ui-line); color: var(--ui-ink); font-size: var(--ui-fs-sm); font-weight: 600;
+  border-radius: var(--ui-r-pill); background: var(--ui-brand-tint); color: var(--ui-brand-ink); font-size: var(--ui-fs-sm); font-weight: 700;
 }
-.ag-crow:active .ag-crow-view { background: var(--ui-canvas); }
+.ag-crow:active .ag-crow-view { background: var(--ui-brand); color: var(--ui-brand-on); }
 @media (min-width: 1024px) { .ag-crow-view { display: none; } }
 
 /* The reminder to tap "I've sent the money" must not be missed, so it reads as a notice and not as small print. */
@@ -2715,7 +2711,7 @@ button.ui-cal-day:disabled:active { transform: none; }
 .tp-callout--pre { margin: var(--ui-s3) 0 0; }
 
 /* ── In-app notifications (agent + customer): bell, badge, list. Big text and taps for the phone apps. ── */
-.nt-bell { position: relative; margin-left: auto; box-sizing: border-box; border-radius: 12px; background: var(--ui-surface); border: 1px solid var(--ui-line); color: var(--ui-ink); }
+.nt-bell { position: relative; margin-left: auto; background: none; }
 .ag-topbar .nt-bell { margin-left: auto; margin-right: var(--ui-s2); }
 .nt-badge { position: absolute; top: 4px; right: 2px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--ui-r-pill); background: var(--ui-danger); color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; box-shadow: 0 0 0 2px var(--ui-surface); }
 .nt-wrap { display: flex; flex-direction: column; gap: var(--ui-s5); padding-bottom: var(--ui-s6); }
@@ -2749,8 +2745,11 @@ button.ui-cal-day:disabled:active { transform: none; }
 .ag-ajo-review .ui-row { gap: var(--ui-s3); }
 .ag-ajo-review dt { flex: none; }
 .ag-ajo-review dd { margin-left: auto; }
-.ag-ajo-home .ui-row-sub { margin-top: var(--ui-s1); }
-.ag-ajo-home-go { flex-shrink: 0; color: var(--ui-ink-2); display: flex; }
+:is(.ui-screen, .ag-shell) .ag-ajo-home { background: var(--ui-brand); color: #fff; padding: var(--ui-s3) var(--ui-s4); box-shadow: 0 6px 16px rgba(20, 90, 50, 0.28); }
+.ag-ajo-home .ui-row-icon { width: 44px; height: 44px; background: rgba(255, 255, 255, 0.18); color: #fff; }
+.ag-ajo-home .ui-row-title { color: #fff; font-size: 18px; font-weight: 700; line-height: 1.25; }
+.ag-ajo-home .ui-row-sub { color: #fff; font-size: 14px; line-height: 1.3; margin-top: 2px; }
+.ag-ajo-home-go { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; background: #fff; color: var(--ui-brand); display: flex; align-items: center; justify-content: center; }
 .ui-row:has(.ag-ajo-turn) .ui-row-title { white-space: normal; overflow-wrap: anywhere; }
 :is(.ui-screen, .ag-shell) .ag-ajo-turn { width: 116px; min-height: 44px; padding-left: var(--ui-s3); padding-right: 32px; background-position: right 12px center; }
 
@@ -2881,34 +2880,5 @@ button.ui-cal-day:disabled:active { transform: none; }
 .rf-done { display: flex; gap: var(--ui-s2); align-items: center; margin: var(--ui-s3) 0; padding: var(--ui-s3) var(--ui-s4); border-radius: 12px; background: #eaf6ee; color: var(--ui-brand-ink); font-weight: 600; }
 .rf-form-h { margin: 0 0 var(--ui-s3); font-size: var(--ui-fs-lg); }
 .rf-form .ag-radio-group { margin-bottom: var(--ui-s3); }
-.rf-card { display: block; width: 100%; text-align: left; text-decoration: none; }
-.rf-card-top { display: flex; align-items: center; gap: var(--ui-s3); }
-.rf-card-amount { display: block; font-family: var(--ui-font-display); font-size: 24px; font-weight: 800; letter-spacing: -.5px; line-height: 1.2; color: var(--ui-ink); font-variant-numeric: tabular-nums; }
-.rf-card-minor { font-size: var(--ui-fs-md); }
-.rf-card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ui-s1) var(--ui-s3); margin-top: var(--ui-s3); padding-top: var(--ui-s3); border-top: 1px solid var(--ui-line); font-size: var(--ui-fs-sm); color: var(--ui-ink-2); }
-.rf-card-code { font-weight: 700; letter-spacing: .12em; color: var(--ui-ink); }
-
-/* ---- Icon and surface system (Dec 2026). One stroke for every icon; colour only where it means something. ---- */
-svg.lucide[stroke-width="2"] { stroke-width: 1.5; } /* Lucide's default only: a deliberate weight (ticks, the active tab) is kept. */
-.ui-eyebrow { font-size: var(--ui-fs-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ui-ink-2); }
-/* Two balanced lines for transaction rows: title · amount over date · how it was paid. */
-.ui-row-split { display: flex; flex-direction: column; gap: var(--ui-s1); }
-.ui-row-line { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ui-s2); min-width: 0; }
-.ui-row-line > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ui-row-line > :last-child { flex-shrink: 0; white-space: nowrap; }
-.ui-row-split .ui-row-sub { margin-top: 0; }
-.ui-row-split .ui-row-value { font-family: inherit; font-weight: 600; max-width: none; }
-/* Money in a list is ink; the + already says it came in. Green stays for the main action and progress. */
-.ui-row-value .ui-amount--positive { color: var(--ui-ink); }
-.ui-home-greet { margin: 0; font-family: var(--ui-font-display); font-size: 24px; font-weight: 800; letter-spacing: -.4px; line-height: 1.2; color: var(--ui-ink); }
-.ui-home-date { margin-top: var(--ui-s1); font-size: var(--ui-fs-sm); color: var(--ui-ink-2); }
-.ui-topbar:has(.ui-home-greet) { align-items: flex-start; padding-top: var(--ui-s4); padding-bottom: var(--ui-s5); }
-
-/* Decorative icon tiles follow the home rule: neutral, bordered, 12px corners. Green stays only where it
-   means something (a success tick, a status, the one main action). Sizes are kept per tile. */
-.ui-empty-icon, .cu-plan-icon, .cu-goal-icon, .ag-added-icon, .ag-docs-badge, .ag-chat-blank-icon,
-.nt-state-icon, .ag-big-icon, .ag-rate-pct {
-  border-radius: 12px; background: var(--ui-surface); border: 1px solid var(--ui-line); color: var(--ui-ink-2); box-sizing: border-box;
-}
-.ag-rate-pct { color: var(--ui-ink); }
-.ui-empty-icon--danger { background: var(--ui-danger-tint); border-color: var(--ui-danger-tint); color: var(--ui-danger); }
+.rf-card { display: flex; align-items: center; gap: var(--ui-s3); width: 100%; text-align: left; text-decoration: none; }
+.rf-card-code { font-weight: 700; letter-spacing: .12em; }

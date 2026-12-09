@@ -268,7 +268,7 @@ export default function SettingsPage() {
           <div className="ui-section-head"><h2>Security</h2></div>
           <section className="ui-card ui-card--list">
             <button type="button" className="ag-crow" onClick={openPin}>
-              <span className={`ag-report-icon ${agent.hasPin ? 'ag-report-icon--ok' : 'ag-report-icon--open'}`} aria-hidden="true"><Icons.locked size={20} /></span>
+              <span className={`ag-report-icon ${agent.hasPin ? 'ag-report-icon--ok' : 'ag-report-icon--open'}`} aria-hidden="true"><Icons.locked size={18} /></span>
               <span className="ag-crow-main">
                 <span className="ag-crow-name">Transaction PIN</span>
                 <span className="ag-crow-sub">{agent.hasPin ? 'You enter it to confirm each saving you record' : 'Needed before you can record savings'}</span>
@@ -276,12 +276,12 @@ export default function SettingsPage() {
               <span className="ag-crow-end"><span className={`ag-crow-tag ${agent.hasPin ? 'ag-crow-tag--ok' : 'ag-crow-tag--due'}`}>{agent.hasPin ? 'Set' : 'Not set'}</span></span>
             </button>
             <button type="button" className="ag-crow" onClick={openPassword}>
-              <span className="ag-report-icon ag-set-icon" aria-hidden="true"><Icons.fingerprint size={20} /></span>
+              <span className="ag-report-icon ag-set-icon" aria-hidden="true"><Icons.fingerprint size={18} /></span>
               <span className="ag-crow-main">
                 <span className="ag-crow-name">Password</span>
                 <span className="ag-crow-sub">Change the password you sign in with</span>
               </span>
-              <span className="ag-crow-end"><Icons.next size={20} aria-hidden="true" /></span>
+              <span className="ag-crow-end"><Icons.next size={18} aria-hidden="true" /></span>
             </button>
           </section>
 
@@ -327,13 +327,13 @@ export default function SettingsPage() {
           <div className="ui-section-head"><h2>How to use the app</h2></div>
           <section className="ui-card ag-set-card">
             <p className="ui-row-sub">A step-by-step guide with pictures of each screen: recording savings, enrolling customers, payouts and more.</p>
-            <Link href="/dashboard/help" className="ui-btn ui-btn--secondary ui-btn--block"><Icons.guide size={20} aria-hidden="true" /> Open the guide</Link>
+            <Link href="/dashboard/help" className="ui-btn ui-btn--secondary ui-btn--block"><Icons.guide size={18} aria-hidden="true" /> Open the guide</Link>
           </section>
 
           <div className="ui-section-head"><h2>Android app</h2></div>
           <section className="ui-card ag-set-card">
             <p className="ui-row-sub">The Vochus Easy Save Agent app for Android, with receipt printing on a Bluetooth printer.</p>
-            <a href="/downloads/easysave-agent.apk" download className="ui-btn ui-btn--primary ui-btn--block"><Icons.download size={20} aria-hidden="true" /> Download for Android</a>
+            <a href="/downloads/easysave-agent.apk" download className="ui-btn ui-btn--primary ui-btn--block"><Icons.download size={18} aria-hidden="true" /> Download for Android</a>
           </section>
         </div>
       </div>

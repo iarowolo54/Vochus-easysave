@@ -92,7 +92,7 @@ export default function CommissionPage() {
             <p className="ag-earn-amount">{formatNaira(current.amount)}</p>
             {breakdown && <p className="ui-row-sub">From {txCount} transaction{txCount === 1 ? '' : 's'} · {formatNaira(volume, { minor: false })} handled</p>}
             <p className="ui-row-sub">{formatNaira(available)} to withdraw</p>
-            <Link href="/dashboard/withdraw" className="ui-btn ui-btn--primary ag-earn-btn"><Icons.withdraw size={20} aria-hidden="true" /> Withdraw commission</Link>
+            <Link href="/dashboard/withdraw" className="ui-btn ui-btn--primary ag-earn-btn"><Icons.withdraw size={18} aria-hidden="true" /> Withdraw commission</Link>
           </section>
 
           {breakdown && (

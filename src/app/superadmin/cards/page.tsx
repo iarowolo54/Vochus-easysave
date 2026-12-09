@@ -252,7 +252,7 @@ export default function CardManagementPage() {
       <PageHeader
         title="Cards"
         sub={loading && !cards.length ? 'Loading…' : failed && !cards.length ? 'Member cards and the batches they were printed in.' : `${counts.All.toLocaleString('en-NG')} member card${counts.All === 1 ? '' : 's'} in ${batches.length} batch${batches.length === 1 ? '' : 'es'}`}
-        actions={<Link href="/superadmin/cards/generate" className="btn btn-green"><Icons.add size={20} aria-hidden="true" /> Generate cards</Link>}
+        actions={<Link href="/superadmin/cards/generate" className="btn btn-green"><Icons.add size={18} aria-hidden="true" /> Generate cards</Link>}
       />
 
       <div className="stats-grid">
@@ -465,7 +465,7 @@ export default function CardManagementPage() {
                         </span>
                         <span className="row-end">
                           {current ? <span className="bdg bdg-grey">Has this card</span>
-                            : picked?.id === h.id ? <span className="cs-pick-tick"><Icons.check size={20} aria-hidden="true" /></span> : null}
+                            : picked?.id === h.id ? <span className="cs-pick-tick"><Icons.check size={18} aria-hidden="true" /></span> : null}
                         </span>
                       </button>
                     )

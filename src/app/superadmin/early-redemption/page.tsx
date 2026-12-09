@@ -600,7 +600,7 @@ export default function RedemptionsPage() {
         sub={manual ? 'Approve early and matured savings payouts, and see every payout made. Bank transfers are paid by you, then marked as paid.' : 'Approve early and matured savings payouts, and see every payout made.'}
         actions={<>
           <button type="button" className="btn btn-outline" onClick={exportCurrent}><Icons.download size={16} aria-hidden="true" /> Export</button>
-          <button type="button" className="btn btn-green" onClick={openNewRequest}><Icons.add size={20} aria-hidden="true" /> New request</button>
+          <button type="button" className="btn btn-green" onClick={openNewRequest}><Icons.add size={18} aria-hidden="true" /> New request</button>
         </>}
       />
       {payoutModeError && <PayoutModeError onRetry={reloadPayoutMode} />}

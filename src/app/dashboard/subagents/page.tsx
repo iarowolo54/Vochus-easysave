@@ -134,16 +134,16 @@ export default function SubAgentsPage() {
         <div className="ag-col">
           <div className="ui-section-head">
             <h2>Your sub-agents</h2>
-            <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" onClick={() => setAdding(true)}><Icons.add size={20} aria-hidden="true" /> Add sub-agent</button>
+            <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" onClick={() => setAdding(true)}><Icons.add size={18} aria-hidden="true" /> Add sub-agent</button>
           </div>
           {subAgents === null ? (
             <ListSkeleton count={3} />
           ) : failed && subAgents.length === 0 ? (
             <section className="ui-card"><EmptyState icon="error" tone="danger" title="Couldn’t load your sub-agents" text="Check your connection and try again."
-              action={<button type="button" className="ui-btn ui-btn--secondary" onClick={() => { setSubAgents(null); load() }}><Icons.retry size={20} aria-hidden="true" /> Try again</button>} /></section>
+              action={<button type="button" className="ui-btn ui-btn--secondary" onClick={() => { setSubAgents(null); load() }}><Icons.retry size={18} aria-hidden="true" /> Try again</button>} /></section>
           ) : subAgents.length === 0 ? (
             <section className="ui-card"><EmptyState icon="team" title="No sub-agents yet" text="Add people who collect savings for you, then give them money from your wallet."
-              action={<button type="button" className="ui-btn ui-btn--primary" onClick={() => setAdding(true)}><Icons.add size={20} aria-hidden="true" /> Add sub-agent</button>} /></section>
+              action={<button type="button" className="ui-btn ui-btn--primary" onClick={() => setAdding(true)}><Icons.add size={18} aria-hidden="true" /> Add sub-agent</button>} /></section>
           ) : (
             <section className="ui-card ui-card--list" aria-label="Sub-agents">
               {subAgents.map(a => (

@@ -182,7 +182,7 @@ export default function SuperAdminDashboard() {
     return (
       <div className="card">
         <div className="a-empty">
-          <span className="a-empty-ic is-danger"><Icons.error size={24} aria-hidden="true" /></span>
+          <span className="a-empty-ic is-danger"><Icons.error size={22} aria-hidden="true" /></span>
           <h4>We couldn’t load the overview</h4>
           <p>Check your connection and try again.</p>
           <button type="button" className="btn btn-outline" onClick={() => { setLoading(true); loadData() }}><Icons.retry size={16} aria-hidden="true" /> Try again</button>
@@ -218,7 +218,7 @@ export default function SuperAdminDashboard() {
             const Icon = Icons[a.icon]
             return (
               <Link key={a.href} href={a.href} className="ov-attention-item" role="listitem">
-                <span className="ov-attention-ic" aria-hidden="true"><Icon size={20} /></span>
+                <span className="ov-attention-ic" aria-hidden="true"><Icon size={18} /></span>
                 <span className="ov-attention-text">{a.text}</span>
                 <span className="ov-attention-cta">Review <Icons.next size={16} aria-hidden="true" /></span>
               </Link>
@@ -283,7 +283,7 @@ export default function SuperAdminDashboard() {
           </div>
           {transactions.length === 0 ? (
             <div className="a-empty">
-              <span className="a-empty-ic"><Icons.history size={24} aria-hidden="true" /></span>
+              <span className="a-empty-ic"><Icons.history size={22} aria-hidden="true" /></span>
               <h4>No activity yet</h4>
               <p>Savings, loans and redemptions show here as they happen.</p>
             </div>
@@ -295,7 +295,7 @@ export default function SuperAdminDashboard() {
                 const inflow = t.type === 'saving' || t.type === 'repayment'
                 return (
                   <div key={t.id} className="row">
-                    <span className="row-ic" aria-hidden="true"><Icon size={20} /></span>
+                    <span className="row-ic" aria-hidden="true"><Icon size={18} /></span>
                     <div className="row-main">
                       <div className="row-title">{t.customerName ?? meta.label}</div>
                       <div className="row-sub">{meta.label} · {t.agentName} · {when(t.createdAt)}</div>
@@ -320,7 +320,7 @@ export default function SuperAdminDashboard() {
           </div>
           {pendingLoans.length === 0 ? (
             <div className="a-empty">
-              <span className="a-empty-ic"><Icons.check size={24} aria-hidden="true" /></span>
+              <span className="a-empty-ic"><Icons.check size={22} aria-hidden="true" /></span>
               <h4>You’re all caught up</h4>
               <p>New loan requests from agents will show here.</p>
             </div>
@@ -367,7 +367,7 @@ export default function SuperAdminDashboard() {
         </div>
         {agents.length === 0 ? (
           <div className="a-empty">
-            <span className="a-empty-ic"><Icons.customers size={24} aria-hidden="true" /></span>
+            <span className="a-empty-ic"><Icons.customers size={22} aria-hidden="true" /></span>
             <h4>No agents yet</h4>
             <p>Approved agents show here.</p>
           </div>

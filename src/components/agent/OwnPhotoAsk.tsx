@@ -65,7 +65,7 @@ export function OwnPhotoSheet({ open, onClose, onSent }: { open: boolean; onClos
       {/* Mounted only while open, so closing the sheet always turns the camera off. */}
       {open && sent && (
         <div className="ag-center">
-          <p className="ui-row-title"><Icons.check size={20} aria-hidden="true" /> Sent for checking</p>
+          <p className="ui-row-title"><Icons.check size={18} aria-hidden="true" /> Sent for checking</p>
           <p className="ui-row-sub">The office will check it. Your photo changes once it’s approved.</p>
           <button type="button" className="ui-btn ui-btn--primary ui-btn--block ui-gap-top" onClick={onClose}>Done</button>
         </div>

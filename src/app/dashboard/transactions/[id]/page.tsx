@@ -164,7 +164,7 @@ export default function TransactionDetailPage() {
     <div className="ag-page">
       <div className="ag-receipt-wrap">
         <div className="ag-receipt-top no-print">
-          <Link href="/dashboard/transactions" className="ui-link"><Icons.back size={20} aria-hidden="true" /> All transactions</Link>
+          <Link href="/dashboard/transactions" className="ui-link"><Icons.back size={18} aria-hidden="true" /> All transactions</Link>
         </div>
 
         <article className="ui-card ag-receipt" aria-label={`${m.label} receipt`}>
@@ -181,7 +181,7 @@ export default function TransactionDetailPage() {
             <span className="ui-row-sub">{m.label}</span>
             {showAmt && <span className={`ui-amount ag-receipt-amount${m.sign === '+' ? '' : ' ui-receipt-amount--plain'}`}>{amount}</span>}
             {customer && <span className="ag-receipt-for">{m.sign === '−' ? 'to' : 'from'} <strong>{customer}</strong></span>}
-            <span className={`ui-status ui-status--${status.tone}`}><StatusIcon size={16} aria-hidden="true" /> {status.label}</span>
+            <span className={`ui-status ui-status--${status.tone}`}><StatusIcon size={14} aria-hidden="true" /> {status.label}</span>
           </div>
 
           <dl className="ui-receipt-rows">
@@ -205,16 +205,16 @@ export default function TransactionDetailPage() {
             {txn.customer && txn.canSendReceipt && <SendReceiptButton send={send} onSend={() => sender.send([txn.id])} />}
             {txn.customer?.phone && txn.canSendReceipt && (
               <a className={`ui-btn ${send.state === 'sent' && !send.canOpenChat ? 'ui-btn--primary' : 'ui-btn--secondary'}`} style={{ gridColumn: '1 / -1' }} href={waLink(txn.customer.phone, shareText)} target="_blank" rel="noopener noreferrer">
-                <Icons.share size={20} aria-hidden="true" /> Send on WhatsApp
+                <Icons.share size={18} aria-hidden="true" /> Send on WhatsApp
               </a>
             )}
             {showSave && (
               <button type="button" className="ui-btn ui-btn--secondary" style={soloAction} onClick={saveImage} disabled={saving}>
-                {saving ? <span className="ui-spinner ui-spinner--sm ag-spin-dark" aria-hidden="true" /> : <Icons.image size={20} aria-hidden="true" />} Save image
+                {saving ? <span className="ui-spinner ui-spinner--sm ag-spin-dark" aria-hidden="true" /> : <Icons.image size={18} aria-hidden="true" />} Save image
               </button>
             )}
-            {showBluetoothPrint && <button type="button" className="ui-btn ui-btn--secondary" style={soloAction} onClick={printReceipt}><Icons.print size={20} aria-hidden="true" /> Print</button>}
-            {showBrowserPrint && <button type="button" className="ui-btn ui-btn--secondary" style={soloAction} onClick={() => window.print()}><Icons.download size={20} aria-hidden="true" /> Print or PDF</button>}
+            {showBluetoothPrint && <button type="button" className="ui-btn ui-btn--secondary" style={soloAction} onClick={printReceipt}><Icons.print size={18} aria-hidden="true" /> Print</button>}
+            {showBrowserPrint && <button type="button" className="ui-btn ui-btn--secondary" style={soloAction} onClick={() => window.print()}><Icons.download size={18} aria-hidden="true" /> Print or PDF</button>}
           </div>
         </article>
       </div>

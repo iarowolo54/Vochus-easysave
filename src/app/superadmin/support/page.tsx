@@ -134,7 +134,7 @@ function SupportInner() {
       <PageHeader
         title="Support chat"
         sub="Private chats with agents and customers. They see every reply as Vochus Support."
-        actions={<button type="button" className="btn btn-green" onClick={() => setNewOpen(true)}><Icons.add size={20} aria-hidden="true" /> New message</button>}
+        actions={<button type="button" className="btn btn-green" onClick={() => setNewOpen(true)}><Icons.add size={18} aria-hidden="true" /> New message</button>}
       />
 
       <div className={`sc-wrap${selected ? ' has-selection' : ''}`}>
@@ -386,7 +386,7 @@ function ThreadPane({ threadId, onBack, onChanged, toast }: {
           )}
         </div>
         <div className="sc-thread-actions">
-          {party?.phone && <a className="sc-icon-btn" href={`tel:${party.phone}`} aria-label={`Call ${name}`}><Icons.phone size={20} aria-hidden="true" /></a>}
+          {party?.phone && <a className="sc-icon-btn" href={`tel:${party.phone}`} aria-label={`Call ${name}`}><Icons.phone size={18} aria-hidden="true" /></a>}
           {party?.type === 'agent' && <Link className="btn btn-outline btn-sm" href={`/superadmin/agents/${party.id}`}>Profile</Link>}
           {messages !== null && (
             <button type="button" className="btn btn-outline btn-sm" onClick={toggleStatus} disabled={busy}>

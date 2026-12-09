@@ -4,6 +4,7 @@ import Link from 'next/link'
 import EmptyState from '@/components/ui/EmptyState'
 import { Bone } from '@/components/ui/Skeleton'
 import { Icons } from '@/components/ui/icons'
+import { avatarTint } from '@/lib/avatar'
 import { displayName, formatNaira, formatTime } from '@/lib/format'
 
 type Plan = { status: string; cadence?: string; dailyAmount: number; startDate?: string; maturityDate: string }
@@ -80,7 +81,7 @@ export default function TodayRound() {
     return (
       <section className="ui-card ag-round" aria-label="Today’s round">
         <EmptyState icon="error" tone="danger" title="Couldn’t load today’s round" text="Check your connection and try again."
-          action={<button type="button" className="ui-btn ui-btn--secondary" onClick={load}><Icons.retry size={20} aria-hidden="true" /> Try again</button>} />
+          action={<button type="button" className="ui-btn ui-btn--secondary" onClick={load}><Icons.retry size={18} aria-hidden="true" /> Try again</button>} />
       </section>
     )
   }
@@ -127,17 +128,19 @@ export default function TodayRound() {
         <ul className="ag-round-grid">
           {shown.map(d => (
             <li key={d.code} className={`ag-round-item${d.paidAt ? ' is-paid' : ''}`}>
-              {d.photoUrl && <img src={d.photoUrl} className="ui-avatar" alt="" />}
+              {d.photoUrl
+                ? <img src={d.photoUrl} className={`ui-avatar ag-av ag-av--${avatarTint(d.code)}`} alt="" />
+                : <span className={`ui-avatar ag-av ag-av--${avatarTint(d.code)}`} aria-hidden="true">{d.name.split(' ').map(w => w[0]).join('').slice(0, 2)}</span>}
               <span className="ag-round-main">
                 <span className="ag-round-name">{d.name}</span>
                 <span className="ag-round-sub">{d.paidAt ? `Paid at ${formatTime(d.paidAt)}` : `${formatNaira(d.amount, { minor: false })} a day`}</span>
               </span>
               {d.paidAt ? (
-                <span className="ag-round-tick" aria-label="Paid"><Icons.check size={20} aria-hidden="true" /></span>
+                <span className="ag-round-tick" aria-label="Paid"><Icons.check size={18} aria-hidden="true" /></span>
               ) : (
                 <span className="ag-round-actions">
-                  <a href={`tel:${d.phone}`} className="ui-icon-btn ui-icon-btn--soft ag-round-call" aria-label={`Call ${d.name}`}><Icons.phone size={20} aria-hidden="true" /></a>
-                  <Link href={`/dashboard/savings?cid=${encodeURIComponent(d.code)}`} className="ui-btn ui-btn--secondary ag-round-record" aria-label={`Record saving for ${d.name}`}>Record</Link>
+                  <a href={`tel:${d.phone}`} className="ui-icon-btn ui-icon-btn--soft ag-round-call" aria-label={`Call ${d.name}`}><Icons.phone size={18} aria-hidden="true" /></a>
+                  <Link href={`/dashboard/savings?cid=${encodeURIComponent(d.code)}`} className="ui-btn ui-btn--primary ag-round-record" aria-label={`Record saving for ${d.name}`}>Record</Link>
                 </span>
               )}
             </li>

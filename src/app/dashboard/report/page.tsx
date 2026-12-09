@@ -134,7 +134,7 @@ export default function ReportPage() {
 
             <FormError message={error} />
             <button type="button" className="ui-btn ui-btn--primary ui-btn--block" disabled={submitting} onClick={submit}>
-              {submitting ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Sending…</> : <><Icons.send size={20} aria-hidden="true" /> Send report</>}
+              {submitting ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Sending…</> : <><Icons.send size={18} aria-hidden="true" /> Send report</>}
             </button>
             <p className="ui-note ui-note--center">Support reviews every report. Its status updates here as they work on it.</p>
           </section>
@@ -155,7 +155,7 @@ export default function ReportPage() {
             <ListSkeleton count={4} />
           ) : failed && reports.length === 0 ? (
             <section className="ui-card"><EmptyState icon="error" tone="danger" title="Couldn’t load your reports" text="Check your connection and try again."
-              action={<button type="button" className="ui-btn ui-btn--secondary" onClick={() => { setReports(null); load() }}><Icons.retry size={20} aria-hidden="true" /> Try again</button>} /></section>
+              action={<button type="button" className="ui-btn ui-btn--secondary" onClick={() => { setReports(null); load() }}><Icons.retry size={18} aria-hidden="true" /> Try again</button>} /></section>
           ) : shown.length === 0 ? (
             <section className="ui-card"><EmptyState icon="report" title={reports.length === 0 ? 'No reports yet' : `Nothing ${filter === 'In Review' ? 'in review' : filter.toLowerCase()}`}
               text={reports.length === 0 ? 'Problems you report show here, with their status.' : 'Try another filter.'} /></section>
@@ -166,7 +166,7 @@ export default function ReportPage() {
                 const Icon = statusIcon(r.status)
                 return (
                   <button key={r.id} type="button" className="ag-crow" onClick={() => setOpen(r)}>
-                    <span className={`ag-report-icon ag-report-icon--${r.status === 'Resolved' ? 'ok' : r.status === 'In Review' ? 'review' : 'open'}`} aria-hidden="true"><Icon size={20} /></span>
+                    <span className={`ag-report-icon ag-report-icon--${r.status === 'Resolved' ? 'ok' : r.status === 'In Review' ? 'review' : 'open'}`} aria-hidden="true"><Icon size={18} /></span>
                     <span className="ag-crow-main">
                       <span className="ag-crow-name">{r.title || r.category}</span>
                       <span className="ag-crow-sub">{r.category} · {formatDate(r.createdAt)}</span>

@@ -27,7 +27,7 @@ const navItems: { section: string; items: { label: string; icon: IconName; href:
     { label: 'Transactions', icon: 'history', href: '/dashboard/transactions' },
   ]},
   { section: 'Daily work', items: [
-    { label: 'Record saving', icon: 'add', href: '/dashboard/savings' },
+    { label: 'Record saving', icon: 'plan', href: '/dashboard/savings' },
     { label: 'Enrol customer', icon: 'enrol', href: '/dashboard/enrol' },
     { label: 'Redemptions', icon: 'collect', href: '/dashboard/redeem' },
     { label: 'Savings calendar', icon: 'calendar', href: '/dashboard/calendar' },
@@ -320,10 +320,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className="ag-main">
         <header className="ag-topbar">
           <button type="button" className="ui-icon-btn ag-menu-btn" onClick={() => setSidebarOpen(true)} aria-label="Open menu" aria-expanded={sidebarOpen}>
-            <Icons.menu size={24} aria-hidden="true" />
+            <Icons.menu size={22} aria-hidden="true" />
           </button>
           <h1 className="ag-title">{pageTitle}</h1>
           <NotificationBell countUrl="/api/agent/notifications?count=1" href="/dashboard/notifications" />
+          <Link href="/dashboard/settings" className="ui-avatar ag-topbar-av" aria-label="Your settings">{avatarNode}</Link>
         </header>
 
         <div className="content-area ag-content">

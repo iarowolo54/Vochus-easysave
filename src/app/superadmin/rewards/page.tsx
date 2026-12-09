@@ -180,7 +180,7 @@ export default function RewardsPage() {
           : tab === 'monthly'
             ? 'A bonus for agents who reach a number of new savers in a month, and an Agent of the Month.'
             : 'A bonus for customers who bring in a friend.'}
-        actions={tab === 'customer' ? <button type="button" className="btn btn-green" onClick={openNew}><Icons.add size={20} aria-hidden="true" /> New promo</button> : undefined}
+        actions={tab === 'customer' ? <button type="button" className="btn btn-green" onClick={openNew}><Icons.add size={18} aria-hidden="true" /> New promo</button> : undefined}
       />
       <div className="ma-tabs">
         <Segmented<'customer' | 'monthly' | 'referral'> label="Reward type" value={tab} onChange={setTab} options={[

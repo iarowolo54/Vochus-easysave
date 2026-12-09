@@ -79,7 +79,7 @@ export default function CameraCapture({ value, onChange, facing = 'environment',
 
   const uploadButton = allowUpload && (
     <button type="button" className="ui-btn ui-btn--secondary" onClick={() => fileRef.current?.click()}>
-      <Icons.image size={20} aria-hidden="true" /> {value ? 'Upload another' : 'Upload photo'}
+      <Icons.image size={18} aria-hidden="true" /> {value ? 'Upload another' : 'Upload photo'}
     </button>
   )
 
@@ -88,7 +88,7 @@ export default function CameraCapture({ value, onChange, facing = 'environment',
       <div className={`ag-oval${cameraActive ? ' is-live' : ''}${value ? ' has-photo' : ''}`}>
         <video ref={videoRef} autoPlay playsInline muted style={{ display: cameraActive && !value ? 'block' : 'none' }} />
         {value && <img src={value} alt="The photo just taken" />}
-        {!cameraActive && !value && <Icons.customers size={48} aria-hidden="true" />}
+        {!cameraActive && !value && <Icons.customers size={56} aria-hidden="true" />}
       </div>
       <p className="ag-oval-caption">
         {value ? `Is ${subject} face clear?` : cameraActive ? `Fit ${subject} face inside the oval` : 'Face the camera, good light, no sunglasses'}
@@ -100,7 +100,7 @@ export default function CameraCapture({ value, onChange, facing = 'environment',
       <div className={`ag-cam-actions${allowUpload && !cameraActive ? ' ag-cam-pair' : ''}`}>
         {value ? (
           <>
-            <button type="button" className="ui-btn ui-btn--secondary" onClick={startCamera}><Icons.retry size={20} aria-hidden="true" /> Take it again</button>
+            <button type="button" className="ui-btn ui-btn--secondary" onClick={startCamera}><Icons.retry size={18} aria-hidden="true" /> Take it again</button>
             {uploadButton}
           </>
         ) : cameraActive ? (
@@ -111,7 +111,7 @@ export default function CameraCapture({ value, onChange, facing = 'environment',
         ) : (
           <>
             <button type="button" className="ui-btn ui-btn--primary" onClick={startCamera}>
-              <Icons.camera size={20} aria-hidden="true" /> {cameraError ? 'Try again' : allowUpload ? 'Take photo' : 'Open camera'}
+              <Icons.camera size={18} aria-hidden="true" /> {cameraError ? 'Try again' : allowUpload ? 'Take photo' : 'Open camera'}
             </button>
             {uploadButton}
           </>

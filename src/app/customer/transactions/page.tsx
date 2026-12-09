@@ -159,7 +159,7 @@ export default function TransactionsPage() {
         tone="danger"
         title="We couldn't load your history"
         text="Check your connection and try again."
-        action={<button type="button" className="ui-btn ui-btn--primary" onClick={load}><Icons.retry size={20} aria-hidden="true" /> Try again</button>}
+        action={<button type="button" className="ui-btn ui-btn--primary" onClick={load}><Icons.retry size={18} aria-hidden="true" /> Try again</button>}
       />
       <CustomerBottomNav />
     </div>
@@ -185,7 +185,7 @@ export default function TransactionsPage() {
         ) : (
           <>
             <section className="ui-card ui-month-summary" aria-label={`Saved in ${monthName}`}>
-              <span className="ui-eyebrow">Saved in {monthName}{plan !== 'all' ? ` · ${plan}` : ''}</span>
+              <span className="ui-row-sub">Saved in {monthName}{plan !== 'all' ? ` · ${plan}` : ''}</span>
               <span className="ui-amount ui-month-amount">{hide ? '₦ ••••' : formatNaira(savedThisMonth)}</span>
             </section>
 
@@ -199,7 +199,7 @@ export default function TransactionsPage() {
               {plansPresent.length > 1 && (
                 <button type="button" className="ui-plan-picker ui-filter-plan" onClick={() => setPlanSheet(true)} aria-haspopup="dialog">
                   <span className="ui-plan-picker-label">{plan === 'all' ? 'All plans' : plan}</span>
-                  <Icons.expand size={20} aria-hidden="true" />
+                  <Icons.expand size={18} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -230,8 +230,12 @@ export default function TransactionsPage() {
                             methodShort(tx.method, tx.paidByAgent),
                             plansPresent.length > 1 && plan === 'all' ? tx.planGoal : null,
                           ].filter(Boolean).join(' · ')}
-                          value={amountText}
-                          meta={status.tone !== 'success' ? <span className={`ui-status ui-status--${status.tone} ui-status--sm`}>{status.label}</span> : null}
+                          value={
+                            <span className="ui-value-stack">
+                              <span className={meta.direction === 'in' && !hide ? 'ui-amount--positive' : undefined}>{amountText}</span>
+                              {status.tone !== 'success' && <span className={`ui-status ui-status--${status.tone} ui-status--sm`}>{status.label}</span>}
+                            </span>
+                          }
                           onClick={() => setSelected(tx)}
                         />
                       )

@@ -114,7 +114,7 @@ export default function TransactionsPage() {
     <div className="ag-page">
       <section className="ag-tx-today" aria-label="Today">
         <div className="ag-tx-today-main">
-          <span className="ui-eyebrow">Today’s activity</span>
+          <span className="ui-row-sub">Today’s activity</span>
           <span className="ag-funded-value">{formatNaira(stats?.totalVolume ?? 0, { minor: false })}</span>
           <span className="ui-row-sub">{stats?.totalCount ?? 0} transaction{stats?.totalCount === 1 ? '' : 's'}</span>
         </div>
@@ -144,7 +144,7 @@ export default function TransactionsPage() {
           value={date} onChange={iso => { setDate(iso); setPage(1) }}
           renderTrigger={({ id, open, expanded, hasValue }) => (
             <button type="button" id={id} className={`ag-date-chip${hasValue ? ' is-set' : ''}`} aria-haspopup="dialog" aria-expanded={expanded} aria-label="Show one day" onClick={open}>
-              <Icons.calendar size={20} aria-hidden="true" />
+              <Icons.calendar size={18} aria-hidden="true" />
               <span>{date ? new Date(date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'Any date'}</span>
             </button>
           )} />
@@ -160,7 +160,7 @@ export default function TransactionsPage() {
       ) : failed && transactions.length === 0 ? (
         <section className="ui-card">
           <EmptyState icon="error" tone="danger" title="Couldn’t load transactions" text="Check your connection and try again."
-            action={<button type="button" className="ui-btn ui-btn--secondary" onClick={load}><Icons.retry size={20} aria-hidden="true" /> Try again</button>} />
+            action={<button type="button" className="ui-btn ui-btn--secondary" onClick={load}><Icons.retry size={18} aria-hidden="true" /> Try again</button>} />
         </section>
       ) : transactions.length === 0 ? (
         <section className="ui-card">
@@ -182,17 +182,18 @@ export default function TransactionsPage() {
                   const who = t.customer ? displayName(t.customer.name) : m.label
                   return (
                     <Link key={t.id} href={`/dashboard/transactions/${t.id}`} className="ui-row ui-row--button">
-                      <span className="ui-row-icon" aria-hidden="true"><Icon size={20} /></span>
-                      <span className="ui-row-main ui-row-split">
-                        <span className="ui-row-line">
-                          <span className="ui-row-title">{who}</span>
-                          <span className="ui-row-value">{t.type === 'enrolment' ? 'New' : `${m.sign}${formatNaira(t.amount, { minor: false })}`}</span>
-                        </span>
-                        <span className="ui-row-line ui-row-sub">
-                          <span>{t.customer ? `${m.label} · ` : ''}{formatTime(t.createdAt)}{t.method ? ` · ${t.method}` : ''}</span>
-                          {!done && <span className={`ui-status ui-status--sm ${t.status === 'Failed' || t.status === 'Rejected' ? 'ui-status--danger' : 'ui-status--warn'}`}>{t.status}</span>}
-                        </span>
+                      <span className={`ui-row-icon ag-tx-icon ag-tx-icon--${m.sign === '+' ? 'in' : m.sign === '−' ? 'out' : 'neutral'}`} aria-hidden="true"><Icon size={20} /></span>
+                      <span className="ui-row-main">
+                        <span className="ui-row-title ui-block">{who}</span>
+                        <span className="ui-row-sub ui-block">{t.customer ? `${m.label} · ` : ''}{formatTime(t.createdAt)}{t.method ? ` · ${t.method}` : ''}</span>
                       </span>
+                      <span className="ui-value-stack ag-txn-value">
+                        <span className={m.sign === '+' ? 'ui-amount--positive' : undefined}>
+                          {t.type === 'enrolment' ? 'New' : `${m.sign}${formatNaira(t.amount, { minor: false })}`}
+                        </span>
+                        {!done && <span className={`ui-status ui-status--sm ${t.status === 'Failed' || t.status === 'Rejected' ? 'ui-status--danger' : 'ui-status--warn'}`}>{t.status}</span>}
+                      </span>
+                      <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
                     </Link>
                   )
                 })}
@@ -205,11 +206,11 @@ export default function TransactionsPage() {
       {totalPages > 1 && (
         <nav className="ag-pager ag-pager--page" aria-label="Pages">
           <button type="button" className="ui-btn ui-btn--secondary" disabled={page <= 1 || loading} onClick={() => setPage(p => p - 1)}>
-            <Icons.back size={20} aria-hidden="true" /> Newer
+            <Icons.back size={18} aria-hidden="true" /> Newer
           </button>
           <span className="ui-row-sub">{(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}</span>
           <button type="button" className="ui-btn ui-btn--secondary" disabled={page >= totalPages || loading} onClick={() => setPage(p => p + 1)}>
-            Older <Icons.next size={20} aria-hidden="true" />
+            Older <Icons.next size={18} aria-hidden="true" />
           </button>
         </nav>
       )}

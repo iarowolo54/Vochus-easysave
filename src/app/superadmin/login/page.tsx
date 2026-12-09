@@ -41,7 +41,7 @@ export default function SuperAdminLogin() {
       title="Admin sign in"
       lead="For Vochus staff only."
       audience="Admin"
-      footer={<><Icons.locked size={16} aria-hidden="true" /> Sign-ins are recorded.</>}
+      footer={<><Icons.locked size={14} aria-hidden="true" /> Sign-ins are recorded.</>}
     >
       <form onSubmit={handleSubmit} noValidate>
         <div className="ui-field">

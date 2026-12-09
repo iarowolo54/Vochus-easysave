@@ -133,7 +133,7 @@ export default function ReportDownloads({ initialReport, initialAgent }: { initi
           <div className="rd-options">
             {REPORTS.map((r) => (
               <button key={r.kind} type="button" className={`rd-option${kind === r.kind ? ' is-on' : ''}`} aria-pressed={kind === r.kind} onClick={() => pickKind(r.kind)}>
-                <span className="rd-radio" aria-hidden="true">{kind === r.kind && <Icons.check size={16} />}</span>
+                <span className="rd-radio" aria-hidden="true">{kind === r.kind && <Icons.check size={14} />}</span>
                 <span>
                   <span className="rd-option-title">{r.title}</span>
                   <span className="rd-option-text">{r.text}</span>
@@ -168,7 +168,7 @@ export default function ReportDownloads({ initialReport, initialAgent }: { initi
               )}
             </div>
           )}
-          {rangeError && <p className="a-field-error" role="alert"><Icons.error size={16} aria-hidden="true" /> {rangeError}</p>}
+          {rangeError && <p className="a-field-error" role="alert"><Icons.error size={14} aria-hidden="true" /> {rangeError}</p>}
         </fieldset>
 
         {(canScope || needsAgent) && (
@@ -200,7 +200,7 @@ export default function ReportDownloads({ initialReport, initialAgent }: { initi
           <p className="rd-covers"><Icons.calendar size={16} aria-hidden="true" /> {covers}</p>
           <div className="rd-actions">
             <button type="button" className="btn btn-green" disabled={busy !== null} aria-busy={busy === 'pdf'} onClick={() => download('pdf')}>
-              <Icons.download size={20} aria-hidden="true" /> {busy === 'pdf' ? 'Preparing…' : 'Download PDF'}
+              <Icons.download size={18} aria-hidden="true" /> {busy === 'pdf' ? 'Preparing…' : 'Download PDF'}
             </button>
             <button type="button" className="btn btn-outline" disabled={busy !== null} aria-busy={busy === 'xlsx'} onClick={() => download('xlsx')}>
               {busy === 'xlsx' ? 'Preparing…' : 'Download Excel'}
