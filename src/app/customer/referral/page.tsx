@@ -118,7 +118,7 @@ export default function ReferralPage() {
       {header}
       <main className="ui-container">
         <section className="ui-card rf-code-card">
-          <p className="ui-row-sub">Your referral code</p>
+          <p className="ui-eyebrow">Your referral code</p>
           <p className="rf-code" aria-label={`Your referral code is ${data.code.split('').join(' ')}`}>{data.code}</p>
           <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={copy}>
             <Icons.share size={20} aria-hidden="true" /> {copied ? 'Copied' : online ? 'Share link' : 'Share code'}

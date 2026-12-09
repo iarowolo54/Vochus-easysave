@@ -170,7 +170,7 @@ function WalletContent() {
             <div className="ag-topup-balance">
               <span className="ag-topup-icon" aria-hidden="true"><Icons.wallet size={24} /></span>
               <span>
-                <span className="ui-row-sub ui-block">Wallet balance</span>
+                <span className="ui-eyebrow ui-block">Wallet balance</span>
                 <span className="ag-topup-balance-value">{formatNaira(balance)}</span>
               </span>
             </div>
@@ -233,8 +233,9 @@ function WalletContent() {
                   key={f.id}
                   icon={f.method === 'Paystack' ? 'card' : 'wallet'}
                   title={f.method === 'Paystack' ? 'Card top-up' : f.method === 'Transfer' ? 'Bank transfer top-up' : 'Wallet funding'}
-                  sub={`${formatDate(f.createdAt)} · ${formatTime(f.createdAt)}`}
-                  value={<span className="ui-value-stack ui-amount--positive">+{formatNaira(f.amount, { minor: false })}</span>}
+                  sub={formatDate(f.createdAt)}
+                  value={`+${formatNaira(f.amount, { minor: false })}`}
+                  meta={formatTime(f.createdAt)}
                 />
               ))}
             </section>

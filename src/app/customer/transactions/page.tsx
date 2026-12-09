@@ -185,7 +185,7 @@ export default function TransactionsPage() {
         ) : (
           <>
             <section className="ui-card ui-month-summary" aria-label={`Saved in ${monthName}`}>
-              <span className="ui-row-sub">Saved in {monthName}{plan !== 'all' ? ` · ${plan}` : ''}</span>
+              <span className="ui-eyebrow">Saved in {monthName}{plan !== 'all' ? ` · ${plan}` : ''}</span>
               <span className="ui-amount ui-month-amount">{hide ? '₦ ••••' : formatNaira(savedThisMonth)}</span>
             </section>
 
@@ -230,12 +230,8 @@ export default function TransactionsPage() {
                             methodShort(tx.method, tx.paidByAgent),
                             plansPresent.length > 1 && plan === 'all' ? tx.planGoal : null,
                           ].filter(Boolean).join(' · ')}
-                          value={
-                            <span className="ui-value-stack">
-                              <span className={meta.direction === 'in' && !hide ? 'ui-amount--positive' : undefined}>{amountText}</span>
-                              {status.tone !== 'success' && <span className={`ui-status ui-status--${status.tone} ui-status--sm`}>{status.label}</span>}
-                            </span>
-                          }
+                          value={amountText}
+                          meta={status.tone !== 'success' ? <span className={`ui-status ui-status--${status.tone} ui-status--sm`}>{status.label}</span> : null}
                           onClick={() => setSelected(tx)}
                         />
                       )

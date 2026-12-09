@@ -724,14 +724,10 @@ function CustomerDetail({ c, txns, txnsLoading, expandedPlan, setExpandedPlan, g
                         <ListRow
                           key={t.id}
                           icon={m.icon}
-                          title={<>{m.label}{t.method ? <span className="ui-row-sub"> · {t.method}</span> : null}</>}
+                          title={m.label}
                           sub={`${formatDate(t.createdAt)} · ${formatTime(t.createdAt)}`}
-                          value={
-                            <span className="ui-value-stack ag-txn-value">
-                              <span className={m.sign === '+' ? 'ui-amount--positive' : undefined}>{m.sign}{formatNaira(t.amount, { minor: false })}</span>
-                              {t.status !== 'Done' && <span className="ui-status ui-status--warn ui-status--sm">{t.status}</span>}
-                            </span>
-                          }
+                          value={`${m.sign}${formatNaira(t.amount, { minor: false })}`}
+                          meta={t.status !== 'Done' ? <span className="ui-status ui-status--warn ui-status--sm">{t.status}</span> : (t.method ?? null)}
                         />
                       )
                     })}

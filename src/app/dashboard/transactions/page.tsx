@@ -114,7 +114,7 @@ export default function TransactionsPage() {
     <div className="ag-page">
       <section className="ag-tx-today" aria-label="Today">
         <div className="ag-tx-today-main">
-          <span className="ui-row-sub">Today’s activity</span>
+          <span className="ui-eyebrow">Today’s activity</span>
           <span className="ag-funded-value">{formatNaira(stats?.totalVolume ?? 0, { minor: false })}</span>
           <span className="ui-row-sub">{stats?.totalCount ?? 0} transaction{stats?.totalCount === 1 ? '' : 's'}</span>
         </div>
@@ -182,18 +182,17 @@ export default function TransactionsPage() {
                   const who = t.customer ? displayName(t.customer.name) : m.label
                   return (
                     <Link key={t.id} href={`/dashboard/transactions/${t.id}`} className="ui-row ui-row--button">
-                      <span className={`ui-row-icon ag-tx-icon ag-tx-icon--${m.sign === '+' ? 'in' : m.sign === '−' ? 'out' : 'neutral'}`} aria-hidden="true"><Icon size={20} /></span>
-                      <span className="ui-row-main">
-                        <span className="ui-row-title ui-block">{who}</span>
-                        <span className="ui-row-sub ui-block">{t.customer ? `${m.label} · ` : ''}{formatTime(t.createdAt)}{t.method ? ` · ${t.method}` : ''}</span>
-                      </span>
-                      <span className="ui-value-stack ag-txn-value">
-                        <span className={m.sign === '+' ? 'ui-amount--positive' : undefined}>
-                          {t.type === 'enrolment' ? 'New' : `${m.sign}${formatNaira(t.amount, { minor: false })}`}
+                      <span className="ui-row-icon" aria-hidden="true"><Icon size={20} /></span>
+                      <span className="ui-row-main ui-row-split">
+                        <span className="ui-row-line">
+                          <span className="ui-row-title">{who}</span>
+                          <span className="ui-row-value">{t.type === 'enrolment' ? 'New' : `${m.sign}${formatNaira(t.amount, { minor: false })}`}</span>
                         </span>
-                        {!done && <span className={`ui-status ui-status--sm ${t.status === 'Failed' || t.status === 'Rejected' ? 'ui-status--danger' : 'ui-status--warn'}`}>{t.status}</span>}
+                        <span className="ui-row-line ui-row-sub">
+                          <span>{t.customer ? `${m.label} · ` : ''}{formatTime(t.createdAt)}{t.method ? ` · ${t.method}` : ''}</span>
+                          {!done && <span className={`ui-status ui-status--sm ${t.status === 'Failed' || t.status === 'Rejected' ? 'ui-status--danger' : 'ui-status--warn'}`}>{t.status}</span>}
+                        </span>
                       </span>
-                      <Icons.next size={20} className="ui-row-chevron" aria-hidden="true" />
                     </Link>
                   )
                 })}

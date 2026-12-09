@@ -166,6 +166,8 @@ export default function DocumentsPage() {
   }
 
   const required = docs.filter(d => d.required)
+  // One solid button on the screen: the first document still needing a file; the rest are secondary.
+  const nextDoc = docs.find(d => { const k = stateOf(d).key; return k === 'rejected' || k === 'todo' })?.id
   const sent = required.filter(d => d.uploaded && d.approvalStatus !== 'rejected')
   const approved = required.filter(d => d.approvalStatus === 'approved')
   const rejected = docs.filter(d => d.approvalStatus === 'rejected')
@@ -209,13 +211,13 @@ export default function DocumentsPage() {
           const Icon = Icons[DOC_ICON[doc.id] ?? 'history']
           const isBusy = busy === doc.id
           const action = doc.id === 'agree'
-            ? <button type="button" className={`ui-btn ui-btn--sm ${doc.uploaded && st.key !== 'rejected' ? 'ui-btn--secondary' : 'ui-btn--primary'}`} onClick={() => { setError(''); setSheet('agree') }}>{doc.uploaded && st.key !== 'rejected' ? 'Sign again' : 'Read & sign'}</button>
+            ? <button type="button" className={`ui-btn ui-btn--sm ${doc.id === nextDoc ? 'ui-btn--primary' : 'ui-btn--secondary'}`} onClick={() => { setError(''); setSheet('agree') }}>{doc.uploaded && st.key !== 'rejected' ? 'Sign again' : 'Read & sign'}</button>
             : doc.id === 'guar'
-              ? <button type="button" className={`ui-btn ui-btn--sm ${doc.uploaded && st.key !== 'rejected' ? 'ui-btn--secondary' : 'ui-btn--primary'}`} onClick={() => { setError(''); setGuarStep(doc.uploaded ? 'upload' : 'download'); setSheet('guar') }}>{doc.uploaded && st.key !== 'rejected' ? 'Replace' : 'Start'}</button>
+              ? <button type="button" className={`ui-btn ui-btn--sm ${doc.id === nextDoc ? 'ui-btn--primary' : 'ui-btn--secondary'}`} onClick={() => { setError(''); setGuarStep(doc.uploaded ? 'upload' : 'download'); setSheet('guar') }}>{doc.uploaded && st.key !== 'rejected' ? 'Replace' : 'Start'}</button>
               : <>
                   <input ref={el => { fileRefs.current[doc.id] = el }} type="file" accept="image/*,application/pdf" hidden
                     onChange={e => { onFile(doc.id, e.target.files?.[0], `${doc.label} sent`); e.target.value = '' }} />
-                  <button type="button" className={`ui-btn ui-btn--sm ${doc.uploaded && st.key !== 'rejected' ? 'ui-btn--secondary' : 'ui-btn--primary'}`} disabled={isBusy} onClick={() => fileRefs.current[doc.id]?.click()}>
+                  <button type="button" className={`ui-btn ui-btn--sm ${doc.id === nextDoc ? 'ui-btn--primary' : 'ui-btn--secondary'}`} disabled={isBusy} onClick={() => fileRefs.current[doc.id]?.click()}>
                     {isBusy ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Sending…</> : doc.uploaded && st.key !== 'rejected' ? 'Replace' : 'Upload'}
                   </button>
                 </>

@@ -472,7 +472,7 @@ export default function CustomerRedeemPage() {
               </section>
             ) : plan ? (
               <section className="ui-card ag-collect-hero">
-                <span className="ui-row-sub">{plan.goal ? `${plan.goal} · ` : ''}Available to redeem</span>
+                <span className="ui-eyebrow">{plan.goal ? `${plan.goal} · ` : ''}Available to redeem</span>
                 <p className="ag-status-amount">{formatNaira(plan.balance)}</p>
                 {plan.balance > 0
                   ? <p className="ui-row-sub">You receive <strong className="ag-strong">{formatNaira(netPayout)}</strong> {savingsFee > 0 ? ` after ${flexDeduct ? (flexDeduct.penalty > 0 ? 'the early-stop charge' : 'the commission') : 'the platform fee'}${interest > 0 ? ' and interest' : ''}` : interest > 0 ? ' including interest' : ''}</p>

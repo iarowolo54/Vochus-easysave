@@ -1,13 +1,13 @@
 // Grey placeholders shaped like the page that's loading. They fade in after a short delay, so fast
 // loads (<~0.3s) show nothing at all instead of a flash (NN/g response-time guidance).
 
-type BoxProps = { w?: number | string; h?: number | string; round?: boolean; center?: boolean }
+type BoxProps = { w?: number | string; h?: number | string; round?: boolean; tile?: boolean; center?: boolean }
 
-export function Bone({ w = '100%', h = 16, round = false, center = false }: BoxProps) {
+export function Bone({ w = '100%', h = 16, round = false, tile = false, center = false }: BoxProps) {
   return (
     <span
       className="ui-bone"
-      style={{ width: w, height: h, borderRadius: round ? '50%' : undefined, margin: center ? '0 auto' : undefined }}
+      style={{ width: w, height: h, borderRadius: round ? '50%' : tile ? 12 : undefined, margin: center ? '0 auto' : undefined }}
     />
   )
 }
@@ -17,7 +17,7 @@ function Rows({ count }: { count: number }) {
     <div className="ui-card ui-card--list">
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="ui-row">
-          <Bone w={40} h={40} round />
+          <Bone w={40} h={40} tile />
           <span className="ui-row-main ui-bone-lines"><Bone w="55%" /><Bone w="35%" h={12} /></span>
           <Bone w={64} />
         </div>

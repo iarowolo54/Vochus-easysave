@@ -598,7 +598,7 @@ html[data-vochus-shell] .ui-browser-only { display: none; }
   border: 1px solid var(--ui-line); background: var(--ui-surface); color: var(--ui-ink-2);
   font-family: inherit; font-size: var(--ui-fs-md); font-weight: 600; cursor: pointer; white-space: nowrap;
 }
-.ui-chip[aria-pressed="true"] { background: var(--ui-brand); border-color: var(--ui-brand); color: var(--ui-brand-on); }
+.ui-chip[aria-pressed="true"] { background: var(--ui-brand-tint); border-color: var(--ui-brand); color: var(--ui-brand-ink); }
 
 /* Cards & sections */
 .ui-card { background: var(--ui-surface); border-radius: var(--ui-r-md); padding: var(--ui-s4); margin-bottom: var(--ui-s3); }
@@ -1464,9 +1464,9 @@ html.ves-splash-out .ves-splash-screen { opacity: 0; }
   border: 1.5px solid var(--ui-line); border-radius: var(--ui-r-pill); background: var(--ui-surface); cursor: pointer;
   font-family: inherit; font-size: var(--ui-fs-sm); font-weight: 600; color: var(--ui-ink-2);
 }
-.ag-chip[aria-pressed="true"] { border-color: var(--ui-ink); background: var(--ui-ink); color: #fff; }
+.ag-chip[aria-pressed="true"] { border-color: var(--ui-brand); background: var(--ui-brand-tint); color: var(--ui-brand-ink); }
 .ag-chip-count { min-width: 22px; padding: 1px 7px; border-radius: var(--ui-r-pill); background: var(--ui-canvas); color: var(--ui-ink-2); font-size: var(--ui-fs-xs); text-align: center; font-variant-numeric: tabular-nums; }
-.ag-chip[aria-pressed="true"] .ag-chip-count { background: rgba(255,255,255,.18); color: #fff; }
+.ag-chip[aria-pressed="true"] .ag-chip-count { background: var(--ui-surface); color: var(--ui-brand-ink); }
 
 /* Customer row */
 .ag-crow {
@@ -1483,7 +1483,7 @@ html.ves-splash-out .ves-splash-screen { opacity: 0; }
 .ag-crow.is-selected + .ag-crow::before, .ag-crow.is-selected::before { border-color: transparent; }
 .ag-crow:focus-visible { outline: 2px solid var(--ui-brand-ink); outline-offset: -2px; }
 .ag-crow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.ag-crow-name { display: flex; align-items: center; gap: var(--ui-s2); font-weight: 600; min-width: 0; }
+.ag-crow-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--ui-s2); font-weight: 600; min-width: 0; }
 .ag-crow-sub { font-size: var(--ui-fs-sm); color: var(--ui-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-crow-plan { display: flex; align-items: center; gap: var(--ui-s2); margin-top: 4px; font-size: var(--ui-fs-xs); font-weight: 600; color: var(--ui-ink-2); min-width: 0; }
 .ag-crow-plan-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1521,7 +1521,7 @@ html.ves-splash-out .ves-splash-screen { opacity: 0; }
 .ag-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ag-topup { padding: var(--ui-s5); margin: 0; }
 .ag-topup-balance { display: flex; align-items: center; gap: var(--ui-s3); padding: var(--ui-s3) var(--ui-s4); margin-bottom: var(--ui-s5); border-radius: var(--ui-r-sm); background: var(--ui-canvas); }
-.ag-topup-icon { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--ui-brand); color: var(--ui-brand-on); }
+.ag-topup-icon { width: 44px; height: 44px; flex-shrink: 0; box-sizing: border-box; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--ui-surface); border: 1px solid var(--ui-line); color: var(--ui-ink-2); }
 .ag-topup-balance-value { font-family: var(--ui-font-display); font-size: var(--ui-fs-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
 .ag-topup-title { margin-bottom: 2px; }
 .ag-topup .ui-banner { margin: var(--ui-s4) 0 0; }
@@ -2017,7 +2017,7 @@ button.ui-bottom-nav-item { border: 0; background: none; cursor: pointer; font-f
   border: 1.5px solid var(--ui-line); border-radius: var(--ui-r-pill); background: var(--ui-surface); cursor: pointer;
   font-size: var(--ui-fs-sm); font-weight: 600; color: var(--ui-ink-2);
 }
-.ag-date-chip.is-set { border-color: var(--ui-ink); background: var(--ui-ink); color: #fff; }
+.ag-date-chip.is-set { border-color: var(--ui-brand); background: var(--ui-brand-tint); color: var(--ui-brand-ink); }
 .ag-date-chip input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .ag-date-chip input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .ag-date-clear { width: 36px; height: 36px; flex-shrink: 0; }
@@ -2027,10 +2027,12 @@ button.ui-bottom-nav-item { border: 0; background: none; cursor: pointer; font-f
 .ag-tx-icon--out { background: var(--ui-danger-tint); color: var(--ui-danger); }
 @media (max-width: 768px) {
   .ag-tx-today { grid-template-columns: minmax(0, 1fr); padding: var(--ui-s4); }
-  .ag-tx-today-split > div { padding: 0 var(--ui-s2); }
-  .ag-tx-today-split > div:first-child { padding-left: 0; border-left: 0; }
-  .ag-tx-today-split dd { font-size: var(--ui-fs-md); }
-  .ag-tx-today-split dd span { display: none; }
+  /* Phones: three columns squeeze "Redemptions out" onto two lines, so stack them — label left, amount right. */
+  .ag-tx-today-split { grid-template-columns: minmax(0, 1fr); }
+  .ag-tx-today-split > div { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-s3); padding: var(--ui-s3) 0; border-left: 0; border-top: 1px solid var(--ui-line); }
+  .ag-tx-today-split > div:last-child { padding-bottom: 0; }
+  .ag-tx-today-split dt { white-space: nowrap; }
+  .ag-tx-today-split dd { margin: 0; font-size: var(--ui-fs-md); white-space: nowrap; }
   .ag-tx-filters { flex-wrap: wrap; }
   .ag-tx-chips { flex-basis: 100%; margin: 0 calc(-1 * var(--ui-s4)); padding: 2px var(--ui-s4); }
 }
@@ -2549,7 +2551,7 @@ a.ag-chat-thread, a.ag-chat-thread * { text-decoration: none; }
 .ag-addplan .ag-agree { margin-top: var(--ui-s4); }
 .ag-addplan-actions { margin-top: var(--ui-s4); }
 .ag-gender { margin-bottom: 0; }
-.ag-chip[role="radio"][aria-checked="true"] { border-color: var(--ui-ink); background: var(--ui-ink); color: #fff; }
+.ag-chip[role="radio"][aria-checked="true"] { border-color: var(--ui-brand); background: var(--ui-brand-tint); color: var(--ui-brand-ink); }
 .cu-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--ui-s3); }
 @media (max-width: 380px) { .cu-grid-2 { grid-template-columns: minmax(0, 1fr); } }
 .cu-tf .ag-tf-select:disabled { opacity: .6; cursor: not-allowed; }
@@ -2689,9 +2691,9 @@ button.ui-cal-day:disabled:active { transform: none; }
 .ag-crow-end { align-items: flex-end; gap: 6px; }
 .ag-crow-view {
   display: inline-flex; align-items: center; justify-content: center; min-width: 72px; min-height: 36px; padding: 0 var(--ui-s4);
-  border-radius: var(--ui-r-pill); background: var(--ui-brand-tint); color: var(--ui-brand-ink); font-size: var(--ui-fs-sm); font-weight: 700;
+  box-sizing: border-box; border-radius: var(--ui-r-pill); background: var(--ui-surface); border: 1px solid var(--ui-line); color: var(--ui-ink); font-size: var(--ui-fs-sm); font-weight: 600;
 }
-.ag-crow:active .ag-crow-view { background: var(--ui-brand); color: var(--ui-brand-on); }
+.ag-crow:active .ag-crow-view { background: var(--ui-canvas); }
 @media (min-width: 1024px) { .ag-crow-view { display: none; } }
 
 /* The reminder to tap "I've sent the money" must not be missed, so it reads as a notice and not as small print. */
@@ -2901,3 +2903,12 @@ svg.lucide[stroke-width="2"] { stroke-width: 1.5; } /* Lucide's default only: a 
 .ui-home-greet { margin: 0; font-family: var(--ui-font-display); font-size: 24px; font-weight: 800; letter-spacing: -.4px; line-height: 1.2; color: var(--ui-ink); }
 .ui-home-date { margin-top: var(--ui-s1); font-size: var(--ui-fs-sm); color: var(--ui-ink-2); }
 .ui-topbar:has(.ui-home-greet) { align-items: flex-start; padding-top: var(--ui-s4); padding-bottom: var(--ui-s5); }
+
+/* Decorative icon tiles follow the home rule: neutral, bordered, 12px corners. Green stays only where it
+   means something (a success tick, a status, the one main action). Sizes are kept per tile. */
+.ui-empty-icon, .cu-plan-icon, .cu-goal-icon, .ag-added-icon, .ag-docs-badge, .ag-chat-blank-icon,
+.nt-state-icon, .ag-big-icon, .ag-rate-pct {
+  border-radius: 12px; background: var(--ui-surface); border: 1px solid var(--ui-line); color: var(--ui-ink-2); box-sizing: border-box;
+}
+.ag-rate-pct { color: var(--ui-ink); }
+.ui-empty-icon--danger { background: var(--ui-danger-tint); border-color: var(--ui-danger-tint); color: var(--ui-danger); }
