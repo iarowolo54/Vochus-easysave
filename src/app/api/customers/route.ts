@@ -1,5 +1,7 @@
 import { matchesCustomer } from '@/lib/fuzzy-search'
 import { ajoPlanFees } from '@/lib/ajo-fee'
+import { collectionFee } from '@/lib/commission-ledger'
+import { isFlexible } from '@/lib/flexible-savings'
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
@@ -101,6 +103,17 @@ export async function GET(req: NextRequest) {
   const eligiblePlanIds = customers.flatMap(c => c.savingsPlans.filter(p => p.status !== 'Redeemed' && p.balance > 0).map(p => p.id))
   // What collecting each Ajo pot will cost, from the server's own rule, so the screen never estimates it.
   const ajoFees = await ajoPlanFees(prisma, customers.flatMap(c => c.savingsPlans.filter(p => p.cadence === 'ajo')))
+  // The Redeem screen asks for each plan's real redemption fee, worked out by the same rule the request uses (fees the
+  // savings already paid, refunds, the early fee), so its preview never guesses. Flexible plans keep their on-screen rule.
+  const redeemFees = new Map<string, number>()
+  if (req.nextUrl.searchParams.get('withRedeemFee') === '1') {
+    const now = new Date()
+    for (const p of customers.flatMap(c => c.savingsPlans)) {
+      if (p.status === 'Redeemed' || !(p.balance > 0) || p.cadence === 'ajo' || isFlexible(p.cadence)) continue
+      const fee = await collectionFee(prisma, { id: p.id, cadence: p.cadence, dailyAmount: p.dailyAmount, source: p.source, maturityDate: p.maturityDate, periodDays: p.periodDays }, p.balance, now)
+      if (fee.feeRule === 'v2') redeemFees.set(p.id, fee.penalty)
+    }
+  }
   const cashDepositPlanIds = new Set(
     eligiblePlanIds.length
       ? (await prisma.transaction.findMany({
@@ -140,7 +153,7 @@ export async function GET(req: NextRequest) {
       activeLoan: activeLoan
         ? { ref: activeLoan.ref, totalAmount: activeLoan.totalAmount, status: activeLoan.status }
         : null,
-      savingsPlans: c.savingsPlans.map(p => ({ ...p, hasCashDeposit: cashDepositPlanIds.has(p.id), ajoFee: ajoFees.get(p.id)?.fee })),
+      savingsPlans: c.savingsPlans.map(p => ({ ...p, hasCashDeposit: cashDepositPlanIds.has(p.id), ajoFee: ajoFees.get(p.id)?.fee, redeemFee: redeemFees.get(p.id) })),
       nokName: c.nokName,
       nokRelation: c.nokRelation,
       nokPhone: c.nokPhone,

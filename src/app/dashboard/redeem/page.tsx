@@ -17,7 +17,7 @@ import type { OpenRequestInfo } from '@/lib/redemption-open-request'
 
 interface Plan {
   id: string; goal: string; status: string; balance: number; dailyAmount: number
-  periodDays: number; cadence?: string; maturityDate: string; source?: string; ajoFee?: number
+  periodDays: number; cadence?: string; maturityDate: string; source?: string; ajoFee?: number; redeemFee?: number
 }
 
 interface Customer {
@@ -40,10 +40,12 @@ interface Bank { code: string; name: string }
 
 type Step = 'select' | 'review' | 'token-issued' | 'verify' | 'direct-verify' | 'submitted'
 
-/** Same fee rule the payout preview has always used: a day's saving per 31 days on daily plans, 20% otherwise. */
+/** The payout preview: the server's own figure when it sent one, otherwise the old estimate (a day per 31 days, or 20%). */
 function payoutFor(p: Plan) {
   // An Ajo pot: the server's figure at the group's locked rate.
   if (p.cadence === 'ajo') { const deduction = p.ajoFee ?? 0; return { deduction, net: Math.round((p.balance - deduction) * 100) / 100 } }
+  // Every other plan: what the redemption request will really take (fees already paid, refunds and the early fee counted).
+  if (typeof p.redeemFee === 'number') { const deduction = Math.min(p.redeemFee, p.balance); return { deduction, net: Math.round((p.balance - deduction) * 100) / 100 } }
   const isDaily = !p.cadence || p.cadence === 'daily'
   const deduction = isDaily
     ? Math.min(Math.round(p.dailyAmount * ((p.periodDays || 31) / 31) * 100) / 100, p.balance)
@@ -102,7 +104,7 @@ export default function RedeemPage() {
     if (!query.trim()) { setResults([]); return }
     setSearching(true)
     try {
-      const res = await fetch(`/api/customers?search=${encodeURIComponent(query)}&limit=5`)
+      const res = await fetch(`/api/customers?search=${encodeURIComponent(query)}&limit=5&withRedeemFee=1`)
       const data = await res.json()
       setResults(data.customers ?? [])
     } catch {
@@ -119,7 +121,7 @@ export default function RedeemPage() {
 
   useEffect(() => {
     fetch('/api/cron/maturity-check', { method: 'POST' }).catch(() => {})
-    fetch('/api/customers?limit=50')
+    fetch('/api/customers?limit=50&withRedeemFee=1')
       .then(r => r.json())
       .then(data => {
         const now = new Date()
@@ -479,7 +481,7 @@ export default function RedeemPage() {
                           {flexDeduct ? <>
                             {flexDeduct.commission > 0 && <div><dt>Commission ({flexTerms.cashCommissionPct}%)</dt><dd className="ag-neg">−{formatNaira(flexDeduct.commission)}</dd></div>}
                             {flexDeduct.penalty > 0 && <div><dt>Stopping early ({flexTerms.penaltyPct}%)</dt><dd className="ag-neg">−{formatNaira(flexDeduct.penalty)}</dd></div>}
-                          </> : <div><dt>Platform fee</dt><dd className="ag-neg">−{formatNaira(preview.deduction)}</dd></div>}
+                          </> : preview.deduction > 0 && <div><dt>Platform fee</dt><dd className="ag-neg">−{formatNaira(preview.deduction)}</dd></div>}
                           <div className="ag-breakdown-total"><dt>Customer receives</dt><dd>{formatNaira(preview.net)}</dd></div>
                         </dl>
                       )}
