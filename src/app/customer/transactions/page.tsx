@@ -159,7 +159,7 @@ export default function TransactionsPage() {
         tone="danger"
         title="We couldn't load your history"
         text="Check your connection and try again."
-        action={<button type="button" className="ui-btn ui-btn--primary" onClick={load}><Icons.retry size={18} aria-hidden="true" /> Try again</button>}
+        action={<button type="button" className="ui-btn ui-btn--primary" onClick={load}><Icons.retry size={20} aria-hidden="true" /> Try again</button>}
       />
       <CustomerBottomNav />
     </div>
@@ -199,7 +199,7 @@ export default function TransactionsPage() {
               {plansPresent.length > 1 && (
                 <button type="button" className="ui-plan-picker ui-filter-plan" onClick={() => setPlanSheet(true)} aria-haspopup="dialog">
                   <span className="ui-plan-picker-label">{plan === 'all' ? 'All plans' : plan}</span>
-                  <Icons.expand size={18} aria-hidden="true" />
+                  <Icons.expand size={20} aria-hidden="true" />
                 </button>
               )}
             </div>

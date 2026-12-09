@@ -243,7 +243,7 @@ export default function MonthlyAward() {
       <section className="card" aria-labelledby="ma-paid-h">
         <div className="card-hd"><div><h3 id="ma-paid-h">Bonuses paid</h3><p className="am-card-sub">The latest 100.</p></div></div>
         {loading && !data ? <TableSkeleton rows={3} cols={4} />
-          : !data?.awards.length ? <Empty icon="history" title="No bonuses paid yet" />
+          : !data?.awards.length ? <Empty icon="commission" title="No bonuses paid yet" />
           : (
             <div className="tbl-wrap tbl-stack">
               <table>

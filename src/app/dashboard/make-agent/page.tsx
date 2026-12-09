@@ -141,7 +141,7 @@ function MakeAgent() {
   if (step === 'done') return (
     <div className="ag-page">
       <section className="ui-card ag-done ag-flow-done">
-        <span className="ui-status ui-status--success ui-status--lg"><Icons.check size={28} aria-hidden="true" /></span>
+        <span className="ui-status ui-status--success ui-status--lg"><Icons.check size={32} aria-hidden="true" /></span>
         <h1 className="ag-q">{requestId ? 'Sent again' : 'Request sent'}</h1>
         <p className="ui-row-sub ui-block">The office will review it. If they approve, {name} uploads their own documents before they can start.</p>
         <Link href="/dashboard/customers/requests?tab=agents" className="ui-btn ui-btn--primary ui-btn--block">See upgrades</Link>

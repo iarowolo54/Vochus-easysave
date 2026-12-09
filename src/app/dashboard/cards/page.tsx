@@ -123,9 +123,9 @@ export default function CardsPage() {
         <div className="ag-col">
           <div className="ui-section-head"><h2>Link a card</h2></div>
           <section className="ui-card ag-card-link">
-            <span className="ag-topup-icon" aria-hidden="true"><Icons.card size={22} /></span>
+            <span className="ag-topup-icon" aria-hidden="true"><Icons.card size={24} /></span>
             <p className="ui-row-sub">Scan the QR code on the front of a membership card, or type its serial, then choose the customer it belongs to.</p>
-            <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={startScan}><Icons.image size={18} aria-hidden="true" /> Scan the QR code</button>
+            <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={startScan}><Icons.image size={20} aria-hidden="true" /> Scan the QR code</button>
             {scanError && <p className="ui-field-error" role="alert"><Icons.error size={16} aria-hidden="true" /> {scanError}</p>}
             <p className="ag-or"><span>or type it</span></p>
             <div className="ag-card-row">

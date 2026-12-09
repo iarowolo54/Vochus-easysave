@@ -64,7 +64,7 @@ export default function PinPad({ value, onChange, onSubmit, min = 4, max = 6, bu
             return (
               <button key={k} type="button" className="ui-pin-key ui-pin-key--ok" aria-label="Confirm PIN" disabled={busy || value.length < min}
                 onClick={onSubmit}>
-                {busy ? <span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> : <Icons.check size={26} aria-hidden="true" />}
+                {busy ? <span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> : <Icons.check size={32} aria-hidden="true" />}
               </button>
             )
           }

@@ -45,7 +45,7 @@ function ChipList({ items, onRemove, label }: { items: { id: string; text: strin
       {items.map(i => (
         <li key={i.id} className="bm-chip">
           <span>{i.text}</span>
-          <button type="button" onClick={() => onRemove(i.id)} aria-label={`Remove ${i.text}`}><Icons.close size={14} aria-hidden="true" /></button>
+          <button type="button" onClick={() => onRemove(i.id)} aria-label={`Remove ${i.text}`}><Icons.close size={16} aria-hidden="true" /></button>
         </li>
       ))}
     </ul>
@@ -95,7 +95,7 @@ function PeoplePicker({ picked, onPick }: { picked: Picked[]; onPick: (p: Picked
               <button type="button" onClick={() => onPick(p)}>
                 <span className="am-strong">{p.name}</span>
                 <span className="am-muted">{p.displayId} · {p.note}</span>
-                <Icons.add size={18} aria-hidden="true" />
+                <Icons.add size={20} aria-hidden="true" />
               </button>
             </li>
           ))}
@@ -139,7 +139,7 @@ export default function Composer({ draft, setDraft, options, errors }: {
             </label>
           ))}
         </div>
-        {errors.groups && <p className="a-field-error" role="alert"><Icons.error size={14} aria-hidden="true" /> {errors.groups}</p>}
+        {errors.groups && <p className="a-field-error" role="alert"><Icons.error size={16} aria-hidden="true" /> {errors.groups}</p>}
 
         {draft.groups.length > 0 && (
           <button type="button" className="bm-expand" aria-expanded={narrow} onClick={() => setNarrow(n => !n)}>

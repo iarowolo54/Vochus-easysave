@@ -230,7 +230,7 @@ function SavePageInner() {
           tone="danger"
           title="We couldn't load your plans"
           text="Check your connection and try again."
-          action={<button type="button" className="ui-btn ui-btn--primary" onClick={reload}><Icons.retry size={18} aria-hidden="true" /> Try again</button>}
+          action={<button type="button" className="ui-btn ui-btn--primary" onClick={reload}><Icons.retry size={20} aria-hidden="true" /> Try again</button>}
         />
       )}
     </div>
@@ -260,7 +260,7 @@ function SavePageInner() {
       <header className="ui-topbar">
         {mode === 'new' && (plans.length > 0 || endedOnly) && (
           <button type="button" className="ui-icon-btn" onClick={goBack} aria-label="Back to saving">
-            <Icons.back size={22} aria-hidden="true" />
+            <Icons.back size={24} aria-hidden="true" />
           </button>
         )}
         <div className="ui-topbar-main">
@@ -383,7 +383,7 @@ function SavePageInner() {
               {byCard ? (paying ? 'Opening Paystack…' : 'Pay by card') : (paying ? 'Getting account details…' : 'Get account and exact amount')}
             </button>}
             {byCard ? (
-              <p className="ui-note ui-note--center"><Icons.locked size={14} aria-hidden="true" /> You’ll finish on Paystack’s secure page, then come back here.</p>
+              <p className="ui-note ui-note--center"><Icons.locked size={16} aria-hidden="true" /> You’ll finish on Paystack’s secure page, then come back here.</p>
             ) : (
             <div className="tp-callout tp-callout--pre">
               <p className="tp-callout-title">Next you’ll see the exact amount</p>
@@ -393,7 +393,7 @@ function SavePageInner() {
 
             {!offline && (
               <button type="button" className="ui-btn ui-btn--secondary ui-btn--block ui-gap-top" onClick={() => { setMode('new'); setError('') }}>
-                <Icons.add size={18} aria-hidden="true" /> Start a new plan
+                <Icons.add size={20} aria-hidden="true" /> Start a new plan
               </button>
             )}
           </>

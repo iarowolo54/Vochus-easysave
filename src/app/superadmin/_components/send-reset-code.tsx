@@ -47,7 +47,7 @@ function PinActionModal({ title, sub, action, busyLabel, url, body, failure, onC
     <Modal
       icon="locked" title={title} sub={sub}
       error={error || undefined} busy={busy} onClose={onClose}
-      footnote={<><Icons.audit size={14} aria-hidden="true" /> Recorded in the audit log</>}
+      footnote={<><Icons.audit size={16} aria-hidden="true" /> Recorded in the audit log</>}
       footer={<>
         <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>Cancel</button>
         <button type="button" className="btn btn-green" onClick={submit} disabled={busy || !pin}>{busy ? busyLabel : action}</button>

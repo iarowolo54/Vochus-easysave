@@ -27,7 +27,7 @@ export default function BankSelect({ banks, value, onChange, loading, placeholde
       <button type="button" className="ag-tf ag-tf-button" onClick={() => setOpen(true)} aria-haspopup="dialog">
         <span className="ag-tf-label">Bank</span>
         <span className={`ag-tf-value${value ? '' : ' is-empty'}`}>{value ? value.name : placeholder}</span>
-        <Icons.expand size={18} aria-hidden="true" className="ag-tf-chevron" />
+        <Icons.expand size={20} aria-hidden="true" className="ag-tf-chevron" />
       </button>
 
       <BottomSheet open={open} onClose={() => { setOpen(false); setQ('') }} title="Choose bank">
@@ -43,7 +43,7 @@ export default function BankSelect({ banks, value, onChange, loading, placeholde
               onClick={() => { onChange(b); setOpen(false); setQ('') }}>
               <span className="ag-bank-mark" aria-hidden="true">{b.name.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase()}</span>
               <span className="ag-bank-name">{b.name}</span>
-              {value?.code === b.code && <Icons.check size={18} aria-hidden="true" />}
+              {value?.code === b.code && <Icons.check size={20} aria-hidden="true" />}
             </button>
           ))}
         </div>

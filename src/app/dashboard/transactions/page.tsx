@@ -144,7 +144,7 @@ export default function TransactionsPage() {
           value={date} onChange={iso => { setDate(iso); setPage(1) }}
           renderTrigger={({ id, open, expanded, hasValue }) => (
             <button type="button" id={id} className={`ag-date-chip${hasValue ? ' is-set' : ''}`} aria-haspopup="dialog" aria-expanded={expanded} aria-label="Show one day" onClick={open}>
-              <Icons.calendar size={18} aria-hidden="true" />
+              <Icons.calendar size={20} aria-hidden="true" />
               <span>{date ? new Date(date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'Any date'}</span>
             </button>
           )} />
@@ -160,7 +160,7 @@ export default function TransactionsPage() {
       ) : failed && transactions.length === 0 ? (
         <section className="ui-card">
           <EmptyState icon="error" tone="danger" title="Couldn’t load transactions" text="Check your connection and try again."
-            action={<button type="button" className="ui-btn ui-btn--secondary" onClick={load}><Icons.retry size={18} aria-hidden="true" /> Try again</button>} />
+            action={<button type="button" className="ui-btn ui-btn--secondary" onClick={load}><Icons.retry size={20} aria-hidden="true" /> Try again</button>} />
         </section>
       ) : transactions.length === 0 ? (
         <section className="ui-card">
@@ -193,7 +193,7 @@ export default function TransactionsPage() {
                         </span>
                         {!done && <span className={`ui-status ui-status--sm ${t.status === 'Failed' || t.status === 'Rejected' ? 'ui-status--danger' : 'ui-status--warn'}`}>{t.status}</span>}
                       </span>
-                      <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
+                      <Icons.next size={20} className="ui-row-chevron" aria-hidden="true" />
                     </Link>
                   )
                 })}
@@ -206,11 +206,11 @@ export default function TransactionsPage() {
       {totalPages > 1 && (
         <nav className="ag-pager ag-pager--page" aria-label="Pages">
           <button type="button" className="ui-btn ui-btn--secondary" disabled={page <= 1 || loading} onClick={() => setPage(p => p - 1)}>
-            <Icons.back size={18} aria-hidden="true" /> Newer
+            <Icons.back size={20} aria-hidden="true" /> Newer
           </button>
           <span className="ui-row-sub">{(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}</span>
           <button type="button" className="ui-btn ui-btn--secondary" disabled={page >= totalPages || loading} onClick={() => setPage(p => p + 1)}>
-            Older <Icons.next size={18} aria-hidden="true" />
+            Older <Icons.next size={20} aria-hidden="true" />
           </button>
         </nav>
       )}

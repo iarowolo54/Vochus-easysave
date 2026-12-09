@@ -292,9 +292,9 @@ export default function AgentsPage() {
         sub={loading && !agents.length ? 'Loading…' : failed && !agents.length ? 'Everyone who collects savings for Vochus.' : `${counts.all.toLocaleString('en-NG')} agent${counts.all === 1 ? '' : 's'}${counts.action ? ` · ${counts.action} need${counts.action === 1 ? 's' : ''} your attention` : ''}`}
         actions={<>
           <Link href="/superadmin/business-reports?report=performance" className="btn btn-outline">
-            <Icons.download size={18} aria-hidden="true" /> Agents report
+            <Icons.download size={20} aria-hidden="true" /> Agents report
           </Link>
-          <button type="button" className="btn btn-green" onClick={openInvite}><Icons.add size={18} aria-hidden="true" /> Invite an agent</button>
+          <button type="button" className="btn btn-green" onClick={openInvite}><Icons.add size={20} aria-hidden="true" /> Invite an agent</button>
         </>}
       />
 
@@ -465,7 +465,7 @@ export default function AgentsPage() {
                 const href = `/api/admin/agents/${reviewingAgent.id}/documents/${encodeURIComponent(doc.docType)}`
                 return (
                   <div key={doc.docType} className="row ag-review-row">
-                    <span className="row-ic" aria-hidden="true"><Icons.enrol size={18} /></span>
+                    <span className="row-ic" aria-hidden="true"><Icons.enrol size={20} /></span>
                     <div className="row-main">
                       <div className="row-title">{docLabel(doc.docType)}</div>
                       <div className="row-sub">{doc.fileName}</div>

@@ -109,8 +109,8 @@ export default function StaffPage() {
       <PageHeader
         title="Staff and access"
         actions={<>
-          {isOwner && <button type="button" className="btn btn-outline" onClick={openPin}><Icons.locked size={18} aria-hidden="true" /> Change approval PIN</button>}
-          <button type="button" className="btn btn-green" disabled={!ready} onClick={() => setShowAdd(true)}><Icons.add size={18} aria-hidden="true" /> Add person</button>
+          {isOwner && <button type="button" className="btn btn-outline" onClick={openPin}><Icons.locked size={20} aria-hidden="true" /> Change approval PIN</button>}
+          <button type="button" className="btn btn-green" disabled={!ready} onClick={() => setShowAdd(true)}><Icons.add size={20} aria-hidden="true" /> Add person</button>
         </>}
       />
 

@@ -150,7 +150,7 @@ export default function AgentDetailPage() {
   }
 
   const back = (
-    <Link href="/superadmin/agents" className="am-back"><Icons.back size={18} aria-hidden="true" /> Agents</Link>
+    <Link href="/superadmin/agents" className="am-back"><Icons.back size={20} aria-hidden="true" /> Agents</Link>
   )
 
   if (loading && !agent) {

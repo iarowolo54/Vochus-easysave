@@ -42,7 +42,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
   {
     label: 'Customers',
     items: [
-      { label: 'Customers', screen: 'customers', icon: 'plan', href: '/superadmin/customers' },
+      { label: 'Customers', screen: 'customers', icon: 'customers', href: '/superadmin/customers' },
       { label: 'Sign-ups & photos', screen: 'customer-requests', icon: 'customers', href: '/superadmin/customer-requests', badge: 'customerRequests' },
       { label: 'Savings monitor', screen: 'savings', icon: 'monitor', href: '/superadmin/savings-monitor' },
       { label: 'Ajo groups', screen: 'ajo', icon: 'team', href: '/superadmin/ajo' },
@@ -251,7 +251,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                     className={`a-nav-item${active ? ' active' : ''}`}
                     aria-current={active ? 'page' : undefined}
                   >
-                    <Icon size={18} aria-hidden="true" className="ni-ic" />
+                    <Icon size={20} aria-hidden="true" className="ni-ic" />
                     <span className="ni-label">{item.label}</span>
                     {badge > 0 && <span className="ni-badge" aria-label={`${badge} waiting`}>{badge}</span>}
                   </Link>
@@ -262,7 +262,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           {me.status === 'error' && (
             <div className="a-nav-group">
               <button type="button" className="a-nav-item" onClick={reloadMe}>
-                <Icons.retry size={18} aria-hidden="true" className="ni-ic" />
+                <Icons.retry size={20} aria-hidden="true" className="ni-ic" />
                 <span className="ni-label">Couldn’t load your menu. Retry</span>
               </button>
             </div>
@@ -271,7 +271,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
         <div className="a-sb-bottom">
           <button type="button" className="a-btn-signout" onClick={signOutNow}>
-            <Icons.logout size={18} aria-hidden="true" /> Sign out
+            <Icons.logout size={20} aria-hidden="true" /> Sign out
           </button>
         </div>
       </aside>
@@ -279,7 +279,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       <main className="a-main">
         <header className="a-topbar">
           <button type="button" className="a-mob-menu" onClick={() => setSidebarOpen(true)} aria-label={waitingTotal > 0 ? `Open menu, ${waitingTotal} waiting` : 'Open menu'} aria-expanded={sidebarOpen}>
-            <Icons.menu size={22} aria-hidden="true" />
+            <Icons.menu size={24} aria-hidden="true" />
             {waitingTotal > 0 && <span className="a-mob-dot" aria-hidden="true" />}
           </button>
           <div className="a-topbar-title">{currentLabel}</div>
@@ -319,7 +319,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           {nudgePin && !blocked && (
             <div className="ov-attention" role="list" aria-label="Set up your approval PIN">
               <button type="button" className="ov-attention-item" role="listitem" onClick={() => setModal('pin')}>
-                <span className="ov-attention-ic" aria-hidden="true"><Icons.locked size={18} /></span>
+                <span className="ov-attention-ic" aria-hidden="true"><Icons.locked size={20} /></span>
                 <span className="ov-attention-text">Set an approval PIN so you can approve payouts and cash</span>
                 <span className="ov-attention-cta">Set PIN <Icons.next size={16} aria-hidden="true" /></span>
               </button>

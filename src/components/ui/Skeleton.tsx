@@ -29,7 +29,7 @@ function Rows({ count }: { count: number }) {
 export function HomeSkeleton() {
   return (
     <div className="ui-screen ui-skeleton" role="status" aria-busy="true" aria-label="Loading your savings">
-      <div className="ui-topbar"><Bone w={40} h={40} round /><Bone w={160} h={18} /></div>
+      <div className="ui-topbar"><Bone w={160} h={18} /></div>
       <div className="ui-container">
         <div className="ui-hero">
           <Bone w={170} h={44} />

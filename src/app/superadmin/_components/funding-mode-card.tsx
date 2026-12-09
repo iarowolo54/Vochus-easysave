@@ -80,7 +80,7 @@ export function FundingModeCard() {
           </>
         )}
       {pending && mode && (
-        <ConfirmModal icon="rate" title="Change how money comes in?" confirmLabel="Save" busy={busy} error={error}
+        <ConfirmModal icon="wallet" title="Change how money comes in?" confirmLabel="Save" busy={busy} error={error}
           body={<>
             {ROWS.filter(r => pending[r.ch] !== mode[r.ch]).map(r => (
               <p key={r.ch}><strong>{r.title}:</strong> {LABEL[mode[r.ch]]} → {LABEL[pending[r.ch]]}</p>

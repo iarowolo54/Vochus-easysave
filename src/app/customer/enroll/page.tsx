@@ -632,7 +632,7 @@ function EnrollContent() {
                     <div className="ui-progress cu-progress-card-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="How much is done"><span style={{ width: `${pct}%` }} /></div>
                     {saved.length > 0 && (
                       <ul className="cu-saved" aria-label="Already saved">
-                        {saved.map(v => <li key={v}><Icons.check size={14} strokeWidth={2.5} aria-hidden="true" /> {v}</li>)}
+                        {saved.map(v => <li key={v}><Icons.check size={16} strokeWidth={2.5} aria-hidden="true" /> {v}</li>)}
                       </ul>
                     )}
                   </section>
@@ -655,7 +655,7 @@ function EnrollContent() {
                   return (
                     <button key={g.value} type="button" className="cu-goal"
                       onClick={() => { setStartGoal(g.value); setGoal(g.value); go('name') }}>
-                      <span className="cu-goal-icon" aria-hidden="true"><Icon size={22} strokeWidth={1.75} /></span>
+                      <span className="cu-goal-icon" aria-hidden="true"><Icon size={24} strokeWidth={1.75} /></span>
                       <span className="cu-goal-label">{g.label}</span>
                     </button>
                   )
@@ -677,7 +677,7 @@ function EnrollContent() {
       <div className="ui-screen cu-enroll">
         <main className="cu-page">
           <div className="cu-brandbar">
-            <button type="button" className="cu-back" aria-label="Back" onClick={back}><Icons.back size={22} aria-hidden="true" /></button>
+            <button type="button" className="cu-back" aria-label="Back" onClick={back}><Icons.back size={24} aria-hidden="true" /></button>
           </div>
           <h1 className="cu-q">{hub === 1 ? `Nice to meet you, ${firstName.trim()}` : startGoal && startGoal !== 'General Savings' ? `Now, your ${g.label.toLowerCase()} plan` : 'Now, your savings plan'}</h1>
           <p className="cu-meta"><Icons.pending size={16} aria-hidden="true" /> {SECTIONS.length - hub} short parts left</p>
@@ -697,7 +697,7 @@ function EnrollContent() {
           <ol className="cu-steps">
             {SECTIONS.map((s, i) => (
               <li key={s.title} className={i < hub ? 'is-done' : i === hub ? 'is-now' : ''} aria-current={i === hub ? 'step' : undefined}>
-                <span className="cu-steps-mark" aria-hidden="true">{i < hub ? <Icons.check size={14} strokeWidth={3} /> : i + 1}</span>
+                <span className="cu-steps-mark" aria-hidden="true">{i < hub ? <Icons.check size={16} strokeWidth={3} /> : i + 1}</span>
                 <div className="cu-steps-body">
                   <span className="cu-steps-title">{s.title}{i < hub && <span className="ag-sr"> (done)</span>}</span>
                   {i === hub && <span className="cu-steps-text">{s.text}</span>}
@@ -727,7 +727,7 @@ function EnrollContent() {
     <div className="ui-screen cu-enroll">
       <main className="cu-page">
         <header className="cu-top">
-          <button type="button" className="cu-back" aria-label="Back" onClick={back}><Icons.back size={22} aria-hidden="true" /></button>
+          <button type="button" className="cu-back" aria-label="Back" onClick={back}><Icons.back size={24} aria-hidden="true" /></button>
           <div className="cu-progress" role="progressbar" aria-valuemin={1} aria-valuemax={SECTIONS.length} aria-valuenow={sec + 1} aria-label={`Part ${sec + 1} of ${SECTIONS.length}: ${SECTIONS[sec].title}`}>
             {SECTIONS.map((s, i) => (
               <span key={s.title}><span style={{ width: i < sec ? '100%' : i > sec ? '0%' : `${((inSec + 1) / s.screens.length) * 100}%` }} /></span>
@@ -763,7 +763,7 @@ function EnrollContent() {
             </Field>
             {phoneTaken === phone && <p className="cu-note cu-taken"><a className="ui-link" href="/customer/login">Sign in instead</a> or use a different number.</p>}
             <Field id="em" label="Email" error={err('em')} valid={ok('em')}
-              badge={emailVerified ? <span className="cu-ok"><Icons.check size={14} strokeWidth={3} aria-hidden="true" /> Confirmed</span> : undefined}>
+              badge={emailVerified ? <span className="cu-ok"><Icons.check size={16} strokeWidth={3} aria-hidden="true" /> Confirmed</span> : undefined}>
               <input id="em" className="ag-tf-input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" placeholder="you@email.com"
                 value={email} {...v('em')} onChange={e => { setEmail(e.target.value); setEmailVerified(false) }} />
             </Field>
@@ -863,8 +863,8 @@ function EnrollContent() {
                 value={confirmPassword} {...v('pw2')} onChange={e => setConfirmPassword(e.target.value)} />
             </Field>
             <ul className="cu-rules" aria-label="Password rules">
-              <li className={password.length >= 6 ? 'is-met' : ''}><Icons.check size={14} strokeWidth={3} aria-hidden="true" /> At least 6 characters</li>
-              <li className={!!confirmPassword && confirmPassword === password ? 'is-met' : ''}><Icons.check size={14} strokeWidth={3} aria-hidden="true" /> Both passwords match</li>
+              <li className={password.length >= 6 ? 'is-met' : ''}><Icons.check size={16} strokeWidth={3} aria-hidden="true" /> At least 6 characters</li>
+              <li className={!!confirmPassword && confirmPassword === password ? 'is-met' : ''}><Icons.check size={16} strokeWidth={3} aria-hidden="true" /> Both passwords match</li>
             </ul>
             <div className="cu-actions">{cta('Continue', nextIfOk)}</div>
           </>
@@ -990,7 +990,7 @@ function EnrollContent() {
                 )
               })}
               <button type="button" role="radio" aria-checked={!!customEnd} className="cu-option" onClick={() => { if (!customEnd) setCustomEnd(isoDate(endDate(draft))) }}>
-                <span className="cu-goal-icon cu-goal-icon--sm" aria-hidden="true"><Icons.calendar size={18} strokeWidth={1.75} /></span>
+                <span className="cu-goal-icon cu-goal-icon--sm" aria-hidden="true"><Icons.calendar size={20} strokeWidth={1.75} /></span>
                 <span className="cu-option-main">
                   <span className="cu-option-title">Choose an end date</span>
                   <span className="cu-option-sub">{customEnd ? `Until ${formatDate(endDate(draft))}` : 'Pick the day you want to redeem'}</span>
@@ -1020,7 +1020,7 @@ function EnrollContent() {
                 const Icon = Icons[m.icon]
                 return (
                 <button key={m.value} type="button" role="radio" aria-checked={goal === m.value} className="cu-option" onClick={() => setGoal(m.value)}>
-                  <span className="cu-goal-icon cu-goal-icon--sm" aria-hidden="true"><Icon size={18} strokeWidth={1.75} /></span>
+                  <span className="cu-goal-icon cu-goal-icon--sm" aria-hidden="true"><Icon size={20} strokeWidth={1.75} /></span>
                   <span className="cu-option-main"><span className="cu-option-title">{m.label}</span></span>
                   <span className="ui-radio" aria-hidden="true" />
                 </button>
@@ -1072,7 +1072,7 @@ function EnrollContent() {
                 </li>
               ))}
             </ul>
-            <button type="button" className="cu-add" onClick={addPlan}><Icons.add size={18} aria-hidden="true" /> Add another plan</button>
+            <button type="button" className="cu-add" onClick={addPlan}><Icons.add size={20} aria-hidden="true" /> Add another plan</button>
 
 
             <OnlineFeeNote />
@@ -1152,7 +1152,7 @@ function Field({ id, label, hint, error, badge, valid, children }: { id: string;
       <div className={`ag-tf cu-tf${error ? ' is-invalid' : ''}`}>
         <label className="ag-tf-label" htmlFor={id}>{label}</label>
         {children}
-        {badge ? <span className="cu-tf-badge">{badge}</span> : valid && !error ? <span className="cu-tf-badge cu-tf-tick" aria-hidden="true"><Icons.check size={14} strokeWidth={3} /></span> : null}
+        {badge ? <span className="cu-tf-badge">{badge}</span> : valid && !error ? <span className="cu-tf-badge cu-tf-tick" aria-hidden="true"><Icons.check size={16} strokeWidth={3} /></span> : null}
       </div>
       {error ? <FieldError id={`${id}-error`} message={error} /> : hint ? <p className="ag-fineprint">{hint}</p> : null}
     </div>

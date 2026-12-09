@@ -192,7 +192,7 @@ export default function StaffUsersTab({ data, isOwner, ceiling, toast, reload, d
           <option>Suspended</option>
         </select>
         <button type="button" className="btn btn-outline" onClick={exportCsv} disabled={shown.length === 0}>
-          <Icons.download size={18} aria-hidden="true" /> Export CSV
+          <Icons.download size={20} aria-hidden="true" /> Export CSV
         </button>
       </div>
 

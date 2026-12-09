@@ -141,7 +141,7 @@ function WalletContent() {
 
       {returnTo && (
         <div className={`ui-banner ${funded ? 'ui-banner--info' : 'ui-banner--warn'} ag-return`}>
-          {funded ? <Icons.check size={18} aria-hidden="true" /> : <Icons.wallet size={18} aria-hidden="true" />}
+          {funded ? <Icons.check size={20} aria-hidden="true" /> : <Icons.wallet size={20} aria-hidden="true" />}
           <div>{funded ? 'Your wallet is topped up.' : 'Top up, then carry on recording the saving.'}</div>
           <Link href={returnTo} className="ui-btn ui-btn--primary ag-return-btn">{funded ? 'Back to recording' : 'Back'}</Link>
         </div>
@@ -168,7 +168,7 @@ function WalletContent() {
           ) : (
           <section className="ui-card ag-topup" aria-labelledby="topup-title">
             <div className="ag-topup-balance">
-              <span className="ag-topup-icon" aria-hidden="true"><Icons.wallet size={22} /></span>
+              <span className="ag-topup-icon" aria-hidden="true"><Icons.wallet size={24} /></span>
               <span>
                 <span className="ui-row-sub ui-block">Wallet balance</span>
                 <span className="ag-topup-balance-value">{formatNaira(balance)}</span>

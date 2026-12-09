@@ -120,7 +120,7 @@ export function EditProfileModal({ who, id, name, onClose, onSaved }: {
       sub={step === 'form' && state === 'ready' && !canManage ? 'You can see these details but not change them.' : undefined}
       onClose={onClose} onBack={step === 'review' ? () => { setError(''); setStep('form') } : undefined} busy={busy}
       error={error || undefined}
-      footnote={step === 'review' ? <><Icons.audit size={14} aria-hidden="true" /> Recorded in the audit log</> : undefined}
+      footnote={step === 'review' ? <><Icons.audit size={16} aria-hidden="true" /> Recorded in the audit log</> : undefined}
       footer={step === 'form' ? <>
         <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
         {canManage && <button type="button" className="btn btn-green" disabled={state !== 'ready'} onClick={review}>Continue</button>}

@@ -99,7 +99,7 @@ export default function AutoFunding({ plan, hideAmounts }: { plan: AutoFundingPl
       <div className="ui-autofund-body">
         <p className="ui-row-sub">We couldn’t check auto-funding just now.</p>
         <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={load}>
-          <Icons.retry size={18} aria-hidden="true" /> Try again
+          <Icons.retry size={20} aria-hidden="true" /> Try again
         </button>
       </div>
     )
@@ -161,7 +161,7 @@ export default function AutoFunding({ plan, hideAmounts }: { plan: AutoFundingPl
     body = (
       <div className="ui-autofund-body">
         <p className="ui-banner ui-banner--warn">
-          <Icons.pending size={18} aria-hidden="true" />
+          <Icons.pending size={20} aria-hidden="true" />
           <span>Auto-funding is paused. Payments from your card{card ? ` (${card})` : ''} didn’t go through a few times, so we stopped trying. Your plan is still running.</span>
         </p>
         <p className="ui-row-sub">Set it up again with the same card or a different one.</p>

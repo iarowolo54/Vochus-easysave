@@ -143,7 +143,7 @@ export function WeekStrip({ plan, deposits, paused, onOpenCard, onSelect }: Stri
                 onClick={() => onSelect(select(c.slot!))}
                 aria-label={slotLabel(c.slot, weekly, ended)}
               >
-                {c.slot.state === 'saved' ? <Icons.check size={18} aria-hidden="true" /> : c.dayNum}
+                {c.slot.state === 'saved' ? <Icons.check size={20} aria-hidden="true" /> : c.dayNum}
               </button>
             ) : (
               <span className="ui-cal-day ui-cal-day--off" aria-label={`${c.label}: not in this plan`}>{c.dayNum}</span>
@@ -252,7 +252,7 @@ function MonthCalendar({ slots, ended, plan, onPick, picker }: { slots: Slot[]; 
     <div className="ui-cal">
       <div className="ui-cal-head">
         <button type="button" className="ui-icon-btn ui-icon-btn--soft" onClick={() => setIdx(i => i - 1)} disabled={idx === 0} aria-label="Previous month">
-          <Icons.back size={18} aria-hidden="true" />
+          <Icons.back size={20} aria-hidden="true" />
         </button>
         <div className="ui-cal-heading" aria-live="polite">
           <span className="ui-cal-title">{label}</span>
@@ -262,7 +262,7 @@ function MonthCalendar({ slots, ended, plan, onPick, picker }: { slots: Slot[]; 
           </span>
         </div>
         <button type="button" className="ui-icon-btn ui-icon-btn--soft" onClick={() => setIdx(i => i + 1)} disabled={idx === months.length - 1} aria-label="Next month">
-          <Icons.next size={18} aria-hidden="true" />
+          <Icons.next size={20} aria-hidden="true" />
         </button>
       </div>
       <div className="ui-cal-grid" aria-hidden="true">
@@ -346,7 +346,7 @@ export function DayDetails({ selection, hideAmounts, onOpen }: { selection: DayS
             <span className="ui-row-title ui-block">{hideAmounts ? '₦ •••• saved' : `${formatNaira(d.amount)} saved`}</span>
             <span className="ui-row-sub ui-block">{formatTime(d.createdAt)} · {depositMethod(d)}</span>
           </span>
-          <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
+          <Icons.next size={20} className="ui-row-chevron" aria-hidden="true" />
         </button>
       ))}
       {deposits.length > 1 && !hideAmounts && (

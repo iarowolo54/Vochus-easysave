@@ -86,12 +86,12 @@ export default function PhoneSettings() {
         {heading}
         <section className="ui-card ui-card--list">
           <button type="button" className="ag-crow" onClick={() => win().VochusAppSettings?.postMessage('')}>
-            <span className="ag-report-icon ag-set-icon" aria-hidden="true"><Icons.print size={18} /></span>
+            <span className="ag-report-icon ag-set-icon" aria-hidden="true"><Icons.print size={20} /></span>
             <span className="ag-crow-main">
               <span className="ag-crow-name">Printer &amp; fingerprint</span>
               <span className="ag-crow-sub">Connect your Bluetooth printer and manage fingerprint sign-in</span>
             </span>
-            <span className="ag-crow-end"><Icons.next size={18} aria-hidden="true" /></span>
+            <span className="ag-crow-end"><Icons.next size={20} aria-hidden="true" /></span>
           </button>
         </section>
       </>
@@ -103,7 +103,7 @@ export default function PhoneSettings() {
       {heading}
       <section className="ui-card ui-card--list">
         <button type="button" className="ag-crow" disabled={busy === 'printer'} onClick={() => printer('pick')}>
-          <span className={`ag-report-icon ${printerName ? 'ag-report-icon--ok' : 'ag-report-icon--open'}`} aria-hidden="true"><Icons.print size={18} /></span>
+          <span className={`ag-report-icon ${printerName ? 'ag-report-icon--ok' : 'ag-report-icon--open'}`} aria-hidden="true"><Icons.print size={20} /></span>
           <span className="ag-crow-main">
             <span className="ag-crow-name">Receipt printer</span>
             <span className="ag-crow-sub">{printerName ? `Connected to ${printerName}. Tap to choose another.` : 'Tap to pick your Bluetooth printer'}</span>
@@ -112,7 +112,7 @@ export default function PhoneSettings() {
         </button>
         {printerName && (
           <button type="button" className="ag-crow" disabled={busy === 'printer'} onClick={() => printer('unlink')}>
-            <span className="ag-report-icon ag-set-icon" aria-hidden="true"><Icons.close size={18} /></span>
+            <span className="ag-report-icon ag-set-icon" aria-hidden="true"><Icons.close size={20} /></span>
             <span className="ag-crow-main">
               <span className="ag-crow-name">Remove printer</span>
               <span className="ag-crow-sub">Forget {printerName} on this phone</span>
@@ -121,7 +121,7 @@ export default function PhoneSettings() {
         )}
         {canFingerprint && (
           <button type="button" className="ag-crow" disabled={busy === 'fingerprint'} onClick={fingerprintOn ? turnFingerprintOff : turnFingerprintOn}>
-            <span className={`ag-report-icon ${fingerprintOn ? 'ag-report-icon--ok' : 'ag-report-icon--open'}`} aria-hidden="true"><Icons.fingerprint size={18} /></span>
+            <span className={`ag-report-icon ${fingerprintOn ? 'ag-report-icon--ok' : 'ag-report-icon--open'}`} aria-hidden="true"><Icons.fingerprint size={20} /></span>
             <span className="ag-crow-main">
               <span className="ag-crow-name">Fingerprint sign-in</span>
               <span className="ag-crow-sub">{fingerprintOn ? 'You can sign in on this phone with your fingerprint. Tap to turn off.' : 'Tap to sign in on this phone with your fingerprint'}</span>

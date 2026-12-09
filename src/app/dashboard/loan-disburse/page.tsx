@@ -80,7 +80,7 @@ export default function LoanDisbursePage() {
       </dl>
       {short && (
         <div className="ui-banner ui-banner--danger" role="alert">
-          <Icons.wallet size={18} aria-hidden="true" />
+          <Icons.wallet size={20} aria-hidden="true" />
           <div>Your wallet has {formatNaira(wallet ?? 0)}, not enough for this loan. <Link href={`/dashboard/wallet?return=${encodeURIComponent('/dashboard/loan-disburse')}`} className="ag-banner-link">Top up wallet</Link></div>
         </div>
       )}

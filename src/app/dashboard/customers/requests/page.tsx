@@ -43,7 +43,7 @@ function RequestsTabs() {
         <div><h1 className="ag-q">Sign-ups &amp; upgrades</h1></div>
         {tab === 'customers' && (
           <div className="ag-head-actions">
-            <Link href="/dashboard/enrol" className="ui-btn ui-btn--primary"><Icons.add size={18} aria-hidden="true" /> Enrol customer</Link>
+            <Link href="/dashboard/enrol" className="ui-btn ui-btn--primary"><Icons.add size={20} aria-hidden="true" /> Enrol customer</Link>
           </div>
         )}
       </section>

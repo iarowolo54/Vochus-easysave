@@ -35,7 +35,7 @@ export function Empty({ icon = 'search', title, text, action, danger }: { icon?:
   const Icon = Icons[icon]
   return (
     <div className={`a-empty${danger ? ' is-danger' : ''}`}>
-      <span className="a-empty-ic"><Icon size={22} aria-hidden="true" /></span>
+      <span className="a-empty-ic"><Icon size={24} aria-hidden="true" /></span>
       <h4>{title}</h4>
       {text && <p>{text}</p>}
       {action && <div className="a-empty-actions">{action}</div>}
@@ -83,7 +83,7 @@ export function TableSkeleton({ rows = 6, cols = 5 }: { rows?: number; cols?: nu
 export function SearchField({ value, onChange, placeholder, label }: { value: string; onChange: (v: string) => void; placeholder: string; label: string }) {
   return (
     <label className="a-search">
-      <Icons.search size={18} aria-hidden="true" />
+      <Icons.search size={20} aria-hidden="true" />
       <input type="search" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} aria-label={label} autoComplete="off" />
       {value && <button type="button" className="a-search-clear" onClick={() => onChange('')} aria-label="Clear search"><Icons.close size={16} aria-hidden="true" /></button>}
     </label>
@@ -144,7 +144,7 @@ export function useToast(): [ReactNode, (msg: string, tone?: ToastTone) => void]
   const Icon = msg?.tone === 'success' ? Icons.check : msg?.tone === 'error' ? Icons.error : null
   return [
     <div key="toast" className={`a-toast${msg ? ' show' : ''}${msg ? ` is-${msg.tone}` : ''}`} role={msg?.tone === 'error' ? 'alert' : 'status'} aria-live="polite">
-      {Icon && <span className="a-toast-ic" aria-hidden="true"><Icon size={14} /></span>}
+      {Icon && <span className="a-toast-ic" aria-hidden="true"><Icon size={16} /></span>}
       <span>{msg?.text}</span>
     </div>,
     show,
@@ -194,13 +194,13 @@ export function Modal({ title, sub, onClose, onBack, children, footer, footnote,
     <div className="a-modal-bg" onMouseDown={e => { if (e.target === e.currentTarget && !busy) onClose() }}>
       <div ref={ref} className={`a-modal${size === 'lg' ? ' a-modal--lg' : ''}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} aria-describedby={sub ? `${id}-s` : undefined} tabIndex={-1}>
         <div className="a-modal-hd">
-          {onBack && <button type="button" className="a-modal-icon-btn" onClick={onBack} disabled={busy} aria-label="Back"><Icons.back size={18} aria-hidden="true" /></button>}
-          {Icon && <span className={`a-modal-chip is-${tone}`} aria-hidden="true"><Icon size={18} /></span>}
+          {onBack && <button type="button" className="a-modal-icon-btn" onClick={onBack} disabled={busy} aria-label="Back"><Icons.back size={20} aria-hidden="true" /></button>}
+          {Icon && <span className={`a-modal-chip is-${tone}`} aria-hidden="true"><Icon size={20} /></span>}
           <div className="a-modal-titles">
             <h2 id={`${id}-t`}>{title}</h2>
             {sub && <div className="a-modal-sub" id={`${id}-s`}>{sub}</div>}
           </div>
-          <button type="button" className="a-modal-icon-btn" onClick={onClose} disabled={busy} aria-label="Close"><Icons.close size={18} aria-hidden="true" /></button>
+          <button type="button" className="a-modal-icon-btn" onClick={onClose} disabled={busy} aria-label="Close"><Icons.close size={20} aria-hidden="true" /></button>
         </div>
         <div className="a-modal-content" ref={bodyRef}>
           {error && <DialogAlert>{error}</DialogAlert>}
@@ -240,7 +240,7 @@ export function ConfirmModal({ title, body, confirmLabel, danger, busy, error, o
 export function DialogAlert({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <div className="dlg-alert" role="alert">
-      <Icons.error size={18} aria-hidden="true" />
+      <Icons.error size={20} aria-hidden="true" />
       <div>
         {title && <strong>{title}</strong>}
         <div>{children}</div>
@@ -285,7 +285,7 @@ export function DialogDone({ title, children, pending }: { title: string; childr
   const Icon = pending ? Icons.pending : Icons.check
   return (
     <div className={`dlg-done${pending ? ' is-pending' : ''}`} role="status">
-      <span className="dlg-done-ic" aria-hidden="true"><Icon size={28} /></span>
+      <span className="dlg-done-ic" aria-hidden="true"><Icon size={32} /></span>
       <h3>{title}</h3>
       {children && <div className="dlg-done-body">{children}</div>}
     </div>
@@ -299,7 +299,7 @@ export type Result = { heading: string; title: string; text?: ReactNode; rows?: 
 export function ResultModal({ result, onClose }: { result: Result; onClose: () => void }) {
   return (
     <Modal title={result.heading} onClose={onClose}
-      footnote={<><Icons.audit size={14} aria-hidden="true" /> Recorded in the audit log</>}
+      footnote={<><Icons.audit size={16} aria-hidden="true" /> Recorded in the audit log</>}
       footer={<button type="button" className="btn btn-green" onClick={onClose}>Done</button>}>
       <DialogDone title={result.title} pending={result.pending}>
         {result.text}
@@ -358,7 +358,7 @@ export function RowMenu({ label, items }: { label: string; items: (MenuItem | fa
   return (
     <div className="a-rowmenu" ref={ref}>
       <button ref={btnRef} type="button" className="a-rowmenu-btn" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
-        <Icons.more size={18} aria-hidden="true" />
+        <Icons.more size={20} aria-hidden="true" />
       </button>
       {pos && (
         <div className="a-rowmenu-list" role="menu" style={pos}>
@@ -384,7 +384,7 @@ export function Field({ id, label, hint, error, children }: { id: string; label:
   const el = isValidElement<{ className?: string }>(children) && typeof children.type === 'string' ? children : null
   const inset = !!el && (INSET.has(el.type as string) || (el.type === 'div' && AFFIX.test(el.props.className ?? '')))
   const message = error
-    ? <p className="a-field-error" id={`${id}-error`} role="alert"><Icons.error size={14} aria-hidden="true" /> {error}</p>
+    ? <p className="a-field-error" id={`${id}-error`} role="alert"><Icons.error size={16} aria-hidden="true" /> {error}</p>
     : hint ? <p className="a-hint" id={`${id}-hint`}>{hint}</p> : null
   return (
     <div className={`a-field${error ? ' is-invalid' : ''}${inset ? ' is-inset' : ''}`}>

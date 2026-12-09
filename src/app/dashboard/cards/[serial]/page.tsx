@@ -120,7 +120,7 @@ export default function CardSetupPage() {
 
       {linked ? (
         <section className="ui-card ag-card-done">
-          <span className="ag-verified-icon" aria-hidden="true"><Icons.check size={22} /></span>
+          <span className="ag-verified-icon" aria-hidden="true"><Icons.check size={24} /></span>
           <h2 className="ag-card-done-title">{justLinked ? 'Card linked' : 'This card is already linked'}</h2>
           <p className="ui-row-sub">
             {card.customer ? <>It belongs to <strong>{displayName(card.customer.name)}</strong> · {card.customer.customerId}.</> : 'It belongs to a customer.'}

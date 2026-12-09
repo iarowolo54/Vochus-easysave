@@ -13,7 +13,7 @@ export interface NavItem {
 
 export const CUSTOMER_NAV: NavItem[] = [
   { key: 'home',     icon: 'home',     label: 'Home',     href: '/customer/dashboard' },
-  { key: 'save',     icon: 'plan',     label: 'Save',     href: '/customer/save' },
+  { key: 'save',     icon: 'add',      label: 'Save',     href: '/customer/save' },
   { key: 'history',  icon: 'history',  label: 'History',  href: '/customer/transactions' },
   { key: 'chat',     icon: 'chat',     label: 'Chat',     href: '/customer/chat' },
   { key: 'settings', icon: 'settings', label: 'Settings', href: '/customer/settings' },

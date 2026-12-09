@@ -99,7 +99,7 @@ export function FlexibleSavingsCard() {
             <div className="am-rate-groups">
               <div className="am-rate-group">
                 <div className="am-rate-group-hd">
-                  <span className="row-ic" aria-hidden="true"><Icons.rate size={18} /></span>
+                  <span className="row-ic" aria-hidden="true"><Icons.rate size={20} /></span>
                   <div>
                     <h4>Plan rules</h4>
                     <p>What customers can choose.</p>
@@ -109,7 +109,7 @@ export function FlexibleSavingsCard() {
               </div>
               <div className="am-rate-group">
                 <div className="am-rate-group-hd">
-                  <span className="row-ic" aria-hidden="true"><Icons.treasury size={18} /></span>
+                  <span className="row-ic" aria-hidden="true"><Icons.treasury size={20} /></span>
                   <div>
                     <h4>Charges when they redeem</h4>
                     <p>A percentage of what is in the plan. The platform keeps what the agent doesn’t get.</p>

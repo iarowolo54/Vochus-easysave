@@ -124,7 +124,7 @@ export default function DepositReceipt({ tx, planName, hideAmounts, onHelp, onDo
         <span className={`ui-amount ui-receipt-amount${meta.direction === 'in' ? '' : ' ui-receipt-amount--plain'}`}>
           {hideAmounts ? '₦ ••••' : tx.amount > 0 ? signedAmount(tx) : '—'}
         </span>
-        <span className={`ui-status ui-status--${status.tone}`}><StatusIcon size={14} aria-hidden="true" /> {status.label}</span>
+        <span className={`ui-status ui-status--${status.tone}`}><StatusIcon size={16} aria-hidden="true" /> {status.label}</span>
       </div>
 
       <dl className="ui-receipt-rows">
@@ -146,11 +146,11 @@ export default function DepositReceipt({ tx, planName, hideAmounts, onHelp, onDo
       <div className="ui-stack">
         {onDownload && (
           <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={onDownload}>
-            <Icons.download size={18} aria-hidden="true" /> Save receipt image
+            <Icons.download size={20} aria-hidden="true" /> Save receipt image
           </button>
         )}
         <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={share}>
-          <Icons.share size={18} aria-hidden="true" /> Share receipt
+          <Icons.share size={20} aria-hidden="true" /> Share receipt
         </button>
         <button type="button" className="ui-btn ui-btn--plain ui-btn--block" onClick={onHelp}>
           Something wrong? Get help

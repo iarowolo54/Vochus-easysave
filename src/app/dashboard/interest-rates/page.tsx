@@ -56,7 +56,7 @@ export default function InterestRatesPage() {
               ))}
             </section>
           )}
-          <p className="ag-fineprint ag-rates-note"><Icons.locked size={14} aria-hidden="true" /> Interest is a flat amount on the loan, added once. Only the admin can change these rates.</p>
+          <p className="ag-fineprint ag-rates-note"><Icons.locked size={16} aria-hidden="true" /> Interest is a flat amount on the loan, added once. Only the admin can change these rates.</p>
         </div>
 
         <div className="ag-col">
@@ -76,7 +76,7 @@ export default function InterestRatesPage() {
               {due && amt > 0 && <div><dt>Due</dt><dd>{formatDate(due)}</dd></div>}
               <div className="ag-breakdown-total"><dt>They repay</dt><dd>{amt > 0 ? formatNaira(calcTotal) : '—'}</dd></div>
             </dl>
-            <Link href="/dashboard/loan-request" className="ui-btn ui-btn--secondary ui-btn--block"><Icons.loan size={18} aria-hidden="true" /> Request a loan</Link>
+            <Link href="/dashboard/loan-request" className="ui-btn ui-btn--secondary ui-btn--block"><Icons.loan size={20} aria-hidden="true" /> Request a loan</Link>
           </section>
         </div>
       </div>

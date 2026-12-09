@@ -125,12 +125,12 @@ export default function LoginForm() {
     <AuthShell
       title="Welcome back"
       lead="Sign in to see your savings."
-      footer={<span><Icons.locked size={14} aria-hidden="true" /> Secure sign-in · CBN compliant<br />© 2026 Zipwaves Technologies Limited</span>}
+      footer={<span><Icons.locked size={16} aria-hidden="true" /> Secure sign-in · CBN compliant<br />© 2026 Zipwaves Technologies Limited</span>}
     >
       <form onSubmit={login} noValidate>
         {notice && !error && (
           <div className="ui-banner ui-banner--info" role="status">
-            <Icons.check size={18} aria-hidden="true" />
+            <Icons.check size={20} aria-hidden="true" />
             <div>{notice}</div>
           </div>
         )}

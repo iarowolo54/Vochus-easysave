@@ -414,7 +414,7 @@ export default function AgentWithdrawalsPage() {
       {pinModal && (
         <Modal error={approveError || undefined} icon="withdraw" tone="money" title={manual ? 'Mark this withdrawal as paid?' : 'Approve this withdrawal?'} sub={manual ? 'Enter your approval PIN. Paystack is bypassed. Only confirm after you have paid the agent yourself.' : 'Enter your approval PIN. The money is sent through Paystack straight away.'}
           onClose={() => { setPinModal(null); setPinValue(''); setPinError(''); setApproveError('') }} busy={pinLoading}
-          footnote={<><Icons.audit size={14} aria-hidden="true" /> Recorded in the audit log</>}
+          footnote={<><Icons.audit size={16} aria-hidden="true" /> Recorded in the audit log</>}
           footer={<>
             <button type="button" className="btn btn-outline" onClick={() => { setPinModal(null); setPinValue(''); setPinError(''); setApproveError('') }} disabled={pinLoading}>Cancel</button>
             <button type="button" className="btn btn-green" disabled={pinLoading || !pinValue} onClick={confirmApprove}>{pinLoading ? (manual ? 'Saving…' : 'Sending…') : manual ? `Mark ${naira(pinModal.amount)} as paid` : `Approve and send ${naira(pinModal.amount)}`}</button>

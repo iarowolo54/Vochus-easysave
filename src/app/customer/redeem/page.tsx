@@ -293,7 +293,7 @@ export default function CustomerRedeemPage() {
     <div className="ui-screen">
       <header className="ui-topbar">
         <button type="button" className="ui-icon-btn" onClick={back} aria-label={step === 'idle' ? 'Back to home' : 'Back'}>
-          <Icons.back size={22} aria-hidden="true" />
+          <Icons.back size={24} aria-hidden="true" />
         </button>
         <div className="ui-topbar-main"><h1 className="ui-topbar-title">{title}</h1></div>
       </header>
@@ -301,7 +301,7 @@ export default function CustomerRedeemPage() {
       <main className="ui-container">
         {step === 'done' ? (
           <section className="ui-card ag-done">
-            <span className="ag-sent-icon" aria-hidden="true"><Icons.check size={30} /></span>
+            <span className="ag-sent-icon" aria-hidden="true"><Icons.check size={32} /></span>
             <h2 className="ag-q">Request sent</h2>
             <p className="ag-q-lead">Your agent will check it, then Vochus gives final approval and sends your money. We’ll let you know at each step.</p>
             {result && (
@@ -325,7 +325,7 @@ export default function CustomerRedeemPage() {
                   const state = i < current ? 'done' : i === current ? 'current' : 'todo'
                   return (
                     <li key={label} className={`ui-step ui-step--${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-                      <span className="ui-step-dot" aria-hidden="true">{state === 'done' && <Icons.check size={14} />}</span>
+                      <span className="ui-step-dot" aria-hidden="true">{state === 'done' && <Icons.check size={16} />}</span>
                       <span className="ui-step-label">{label}</span>
                     </li>
                   )
@@ -351,7 +351,7 @@ export default function CustomerRedeemPage() {
                 <strong>{token}</strong>
               </div>
             )}
-            {notice && <div className="ui-banner ui-banner--info" role="status"><Icons.pending size={18} aria-hidden="true" /><div>{notice}</div></div>}
+            {notice && <div className="ui-banner ui-banner--info" role="status"><Icons.pending size={20} aria-hidden="true" /><div>{notice}</div></div>}
             <FormError message={error} />
             <CodeBoxes value={tokenInput} onChange={v => { setTokenInput(v); setError(''); setCodeWrong(false) }} onComplete={validateToken} label="Confirmation code" error={codeWrong} autoFocus />
             <button type="button" className="ui-btn ui-btn--primary ui-btn--block ag-confirm-btn" disabled={submitting || tokenInput.length !== 6} onClick={validateToken}>

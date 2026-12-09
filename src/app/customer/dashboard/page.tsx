@@ -22,7 +22,7 @@ import Amount, { useCountUp } from '@/components/ui/Amount'
 import EmptyState from '@/components/ui/EmptyState'
 import ListRow from '@/components/ui/ListRow'
 import { Icons } from '@/components/ui/icons'
-import InterestNudge, { InterestCard, InterestChip, earnsInterest } from '@/components/customer/InterestNudge'
+import InterestNudge, { InterestCard, earnsInterest } from '@/components/customer/InterestNudge'
 import AutoFunding from '@/components/customer/AutoFunding'
 import { isFlexible } from '@/lib/flexible-savings'
 import { isAjoPlan } from '@/lib/ajo'
@@ -186,7 +186,7 @@ export default function CustomerDashboard() {
         text="Check your connection and try again."
         action={
           <button type="button" className="ui-btn ui-btn--primary" onClick={reload}>
-            <Icons.retry size={18} aria-hidden="true" /> Try again
+            <Icons.retry size={20} aria-hidden="true" /> Try again
           </button>
         }
       />
@@ -241,7 +241,7 @@ export default function CustomerDashboard() {
       aria-label={`${plan?.goal ?? 'Plan'}. Change plan`}
     >
       <span className="ui-plan-picker-label">{plan?.goal}</span>
-      <Icons.expand size={18} aria-hidden="true" />
+      <Icons.expand size={20} aria-hidden="true" />
     </button>
   ) : (
     <span className="ui-plan-name">{plan ? plan.goal : 'Savings balance'}</span>
@@ -254,19 +254,16 @@ export default function CustomerDashboard() {
       aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
       aria-pressed={hideBalance}
     >
-      {hideBalance ? <Icons.show size={18} aria-hidden="true" /> : <Icons.hide size={18} aria-hidden="true" />}
+      {hideBalance ? <Icons.show size={20} aria-hidden="true" /> : <Icons.hide size={20} aria-hidden="true" />}
     </button>
   )
 
   return (
     <div className="ui-screen">
       <header className="ui-topbar">
-        {data.photoUrl
-          ? <img src={data.photoUrl} className="ui-avatar" alt="" />
-          : <span className="ui-avatar" aria-hidden="true">{data.name[0]}</span>}
         <div className="ui-topbar-main">
-          <div className="ui-topbar-sub ui-topbar-sub--above">{greeting}</div>
-          <div className="ui-topbar-title">{firstName}</div>
+          <h1 className="ui-home-greet">{greeting}, {firstName}</h1>
+          <div className="ui-home-date">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
         </div>
         <NotificationBell countUrl="/api/customer/notifications?count=1" href="/customer/notifications" />
       </header>
@@ -308,7 +305,6 @@ export default function CustomerDashboard() {
             {hideBalance
               ? <span className="ui-amount ui-amount--hero" aria-label="Balance hidden">₦ ••••</span>
               : <Amount value={plan?.balance ?? 0} size="hero" animate />}
-            {plan && !ended && <InterestChip plan={plan} hideAmounts={hideBalance} />}
 
             {!plan && <p className="ui-balance-note">No active plan yet. Start one to begin saving.</p>}
             {plan && ended && <p className="ui-balance-note">Plan ended {formatDate(plan.maturityDate)}</p>}
@@ -343,7 +339,7 @@ export default function CustomerDashboard() {
 
         {plan && finished && !isAjoPlan(plan) && !offline && (
           <div className="ui-actions">
-            <ActionButton icon="history" label="Roll over" onClick={() => rollOver(plan)} />
+            <ActionButton icon="rollOver" label="Roll over" onClick={() => rollOver(plan)} />
           </div>
         )}
 
@@ -357,11 +353,12 @@ export default function CustomerDashboard() {
             />
           )}
           {canBulkSave && plan && (
-            <ActionButton icon="history" label={BULK_SAVINGS_LABEL} onClick={() => router.push(`/customer/catchup?planId=${encodeURIComponent(plan.id)}`)} />
+            <ActionButton icon="bulkSave" secondary label={BULK_SAVINGS_LABEL} onClick={() => router.push(`/customer/catchup?planId=${encodeURIComponent(plan.id)}`)} />
           )}
-          <ActionButton icon="withdraw" label="Redeem" onClick={() => router.push(redeemHref)} />
+          <ActionButton icon="withdraw" secondary label="Redeem" onClick={() => router.push(redeemHref)} />
           {!offline && <ActionButton
             icon="plan"
+            secondary
             label="New plan"
             disabled={!!pending}
             onClick={() => router.push('/customer/save?new=1')}
@@ -372,7 +369,7 @@ export default function CustomerDashboard() {
         {!offline && <ReferralCard hideAmounts={hideBalance} />}
 
         <button type="button" className="ui-card ui-card-link ag-ajo-home" onClick={() => router.push('/customer/ajo')}>
-          <span className="ui-row-icon" aria-hidden="true"><Icons.team size={22} /></span>
+          <span className="ui-row-icon" aria-hidden="true"><Icons.team size={24} /></span>
           <span className="ui-row-main">
             <span className="ui-row-title">Group Ajo</span>
             <span className="ui-row-sub">Join or see your groups</span>
@@ -427,7 +424,8 @@ export default function CustomerDashboard() {
                 key={tx.id}
                 icon={depositIcon(tx)}
                 title="Savings deposit"
-                sub={`${formatDate(tx.createdAt)} · ${depositMethod(tx)}`}
+                sub={formatDate(tx.createdAt)}
+                meta={depositMethod(tx)}
                 value={hideBalance ? '₦ ••••' : <Amount value={tx.amount} incoming />}
                 onClick={() => setReceiptTx(tx)}
               />
@@ -468,10 +466,10 @@ export default function CustomerDashboard() {
           </p>
           <div className="ui-btn-row">
             <a className="ui-btn ui-btn--secondary" href={`tel:${data.agent.phone}`}>
-              <Icons.phone size={18} aria-hidden="true" /> Call
+              <Icons.phone size={20} aria-hidden="true" /> Call
             </a>
             <button type="button" className="ui-btn ui-btn--secondary" onClick={() => router.push('/customer/chat')}>
-              <Icons.chat size={18} aria-hidden="true" /> Chat
+              <Icons.chat size={20} aria-hidden="true" /> Chat
             </button>
           </div>
         </section>

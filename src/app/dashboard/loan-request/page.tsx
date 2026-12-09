@@ -146,7 +146,7 @@ export default function LoanRequestPage() {
             <div className="ag-flow-body">
               {created ? (
                 <div className="ag-sent">
-                  <span className="ag-sent-icon" aria-hidden="true"><Icons.check size={30} /></span>
+                  <span className="ag-sent-icon" aria-hidden="true"><Icons.check size={32} /></span>
                   <h2 className="ag-q">Sent for approval</h2>
                   <p className="ag-q-lead">An admin checks every loan. Once it’s approved you can pay it out from Disburse loan.</p>
                   <dl className="ag-breakdown">
@@ -182,7 +182,7 @@ export default function LoanRequestPage() {
                           {c.activeLoan
                             ? <span className="ui-status ui-status--sm ui-status--warn">Has a loan</span>
                             : <span className="ag-pick-amount">{formatNaira(c.savingsBalance, { minor: false })}</span>}
-                          <Icons.next size={18} aria-hidden="true" className="ui-row-chevron" />
+                          <Icons.next size={20} aria-hidden="true" className="ui-row-chevron" />
                         </button>
                       ))}
                     </div>

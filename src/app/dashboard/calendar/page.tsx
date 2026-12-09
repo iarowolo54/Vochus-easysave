@@ -220,7 +220,7 @@ function CalendarPage() {
         {v > 0 ? (
           <>
             <p className="ag-day-amount">{formatNaira(v)}</p>
-            <span className="ui-status ui-status--success"><Icons.check size={14} aria-hidden="true" /> Saved</span>
+            <span className="ui-status ui-status--success"><Icons.check size={16} aria-hidden="true" /> Saved</span>
             {beforePlan(activeDay) && <p className="ui-row-sub ag-day-note">Saved into an earlier plan, before the current one started.</p>}
             <dl className="ag-breakdown">
               {!beforePlan(activeDay) && target > 0 && <>
@@ -239,7 +239,7 @@ function CalendarPage() {
             <p className="ag-day-amount ag-day-amount--none">{isToday ? 'Not yet today' : 'Missed'}</p>
             <p className="ui-row-sub">{isToday ? `${displayName(selected.name)} hasn’t saved yet today.` : `No saving was recorded for ${displayName(selected.name)} on this day.`}</p>
             <Link href={isToday ? `/dashboard/savings?cid=${encodeURIComponent(selected.customerId)}` : lateLink(activeDay)} className="ui-btn ui-btn--primary ui-btn--block ag-day-btn">
-              <Icons.add size={18} aria-hidden="true" /> {isToday ? 'Record today’s saving' : 'Record a late saving for this day'}
+              <Icons.add size={20} aria-hidden="true" /> {isToday ? 'Record today’s saving' : 'Record a late saving for this day'}
             </Link>
           </>
         )}
@@ -257,7 +257,7 @@ function CalendarPage() {
           <p className="ui-row-sub">{selected.customerId}{plan ? ` · ${planRate(plan)} · ${plan.periodDays}-day plan` : ' · No active plan'}</p>
         </div>
         <Link href={`/dashboard/savings?cid=${encodeURIComponent(selected.customerId)}`} className="ui-btn ui-btn--primary ag-cal-record">
-          <Icons.add size={18} aria-hidden="true" /> Record saving
+          <Icons.add size={20} aria-hidden="true" /> Record saving
         </Link>
       </section>
 
@@ -276,7 +276,7 @@ function CalendarPage() {
       {plan && !flexCal && (endKey === null || endKey > Date.now()) && (
         <Link href={`/dashboard/savings?cid=${encodeURIComponent(selected.customerId)}&bulk=1`}
           className="ui-btn ui-btn--secondary ui-btn--block ag-cal-catchup">
-          <Icons.calendar size={18} aria-hidden="true" /> Catch up or pay ahead
+          <Icons.calendar size={20} aria-hidden="true" /> Catch up or pay ahead
         </Link>
       )}
 
@@ -374,7 +374,7 @@ function CalendarPage() {
                     <span className="ui-row-title ui-block">{v > 0 ? formatNaira(v, { minor: false }) : isToday ? 'Not yet today' : 'Missed'}</span>
                     {v > 0 && <span className="ui-row-sub ui-block">{days[d]?.time} · {formatNaira(running[d] ?? 0, { minor: false })} so far</span>}
                   </span>
-                  <Icons.next size={18} className="ui-row-chevron" aria-hidden="true" />
+                  <Icons.next size={20} className="ui-row-chevron" aria-hidden="true" />
                 </button>
               )
             })}

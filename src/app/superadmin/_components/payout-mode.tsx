@@ -54,7 +54,7 @@ export function usePayoutMode(): PayoutModeState {
 export function PayoutModeError({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="a-alert a-alert-a" role="alert">
-      <Icons.error size={18} aria-hidden="true" />
+      <Icons.error size={20} aria-hidden="true" />
       <div>
         <strong>Couldn’t check payout mode.</strong> The buttons below may be wrong — the server still enforces the real mode when you approve.{' '}
         <button type="button" className="btn btn-sm btn-outline" onClick={onRetry}>Retry</button>
@@ -66,7 +66,7 @@ export function PayoutModeError({ onRetry }: { onRetry: () => void }) {
 export function ManualModeBanner({ children }: { children?: React.ReactNode }) {
   return (
     <div className="a-alert a-alert-a" role="status">
-      <Icons.error size={18} aria-hidden="true" />
+      <Icons.error size={20} aria-hidden="true" />
       <div>
         <strong>Manual mode.</strong> Paystack is bypassed. You pay recipients out-of-band and mark payouts as paid.
         {children}

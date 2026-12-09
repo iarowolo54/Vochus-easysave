@@ -536,7 +536,7 @@ function SavingsContent() {
   }, [whatsAppFirst])
   const whatsAppButton = lastReceipt && lastPhone && (
     <a ref={whatsAppRef} className={`ui-btn ui-btn--block ${whatsAppFirst ? 'ui-btn--primary' : 'ui-btn--secondary'}`} href={whatsAppLink(lastPhone, lastReceipt, lastDays)} target="_blank" rel="noopener noreferrer">
-      <Icons.share size={18} aria-hidden="true" /> Send receipt on WhatsApp
+      <Icons.share size={20} aria-hidden="true" /> Send receipt on WhatsApp
     </a>
   )
   const redeemed = selected?.planStatus === 'Redeemed'
@@ -601,7 +601,7 @@ function SavingsContent() {
         <div className="ag-col">
           {recordDate && !lastReceipt && (
             <div className="ui-banner ui-banner--info">
-              <Icons.calendar size={18} aria-hidden="true" />
+              <Icons.calendar size={20} aria-hidden="true" />
               <div>Recording a late saving for <strong>{lateDateLabel}</strong></div>
             </div>
           )}
@@ -632,12 +632,12 @@ function SavingsContent() {
                 {canSend && <SendReceiptButton send={send} onSend={() => sender.send(lastTxIds)} block />}
                 {whatsAppFirst && whatsAppButton}
                 <button type="button" className={`ui-btn ui-btn--block ${canSend && (send.state !== 'sent' || whatsAppFirst) ? 'ui-btn--secondary' : 'ui-btn--primary'}`} onClick={recordAnother}>
-                  <Icons.add size={18} aria-hidden="true" /> Record another
+                  <Icons.add size={20} aria-hidden="true" /> Record another
                 </button>
                 {!whatsAppFirst && whatsAppButton}
                 {canPrint && (
                   <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={printReceipt}>
-                    <Icons.print size={18} aria-hidden="true" /> Print receipt
+                    <Icons.print size={20} aria-hidden="true" /> Print receipt
                   </button>
                 )}
               </div>
@@ -829,13 +829,13 @@ function SavingsContent() {
 
                   {periodFull && periodsCal && (
                     <div className="ui-banner ui-banner--warn ag-card-banner" role="status">
-                      <Icons.check size={18} aria-hidden="true" />
+                      <Icons.check size={20} aria-hidden="true" />
                       <div><strong>{recordDate ? 'That' : 'This'} {periodsCal.unit} is paid in full.</strong> To pay ahead, use Bulk Savings.</div>
                     </div>
                   )}
                   {alreadyPaid && (
                     <div className="ui-banner ui-banner--warn ag-card-banner" role="status">
-                      <Icons.error size={18} aria-hidden="true" />
+                      <Icons.error size={20} aria-hidden="true" />
                       <div>
                         <strong>Already paid {periodWord(paidCadence)}:</strong>{' '}
                         {alreadyPaid.join(', ')}.
@@ -844,7 +844,7 @@ function SavingsContent() {
                   )}
                   {short && (
                     <div className="ui-banner ui-banner--danger ag-card-banner" role="alert">
-                      <Icons.wallet size={18} aria-hidden="true" />
+                      <Icons.wallet size={20} aria-hidden="true" />
                       <div>
                         Your wallet has <strong>{formatNaira(walletBalance ?? 0)}</strong>, not enough for {exactNaira(payAmount)}.{' '}
                         <Link href={`/dashboard/wallet?return=${encodeURIComponent(returnHere)}`} className="ag-banner-link">Top up wallet</Link>
@@ -1104,7 +1104,7 @@ function NewPlanForm({ plan, setPlan }: { plan: typeof EMPTY_PLAN; setPlan: (fn:
     <section className="ui-card" aria-labelledby="plan-title">
       <h2 id="plan-title" className="ui-card-title ag-card-title">Start a new plan</h2>
       <div className="ui-banner ui-banner--info">
-        <Icons.locked size={18} aria-hidden="true" />
+        <Icons.locked size={20} aria-hidden="true" />
         <div>Their last plan has been redeemed. Start a new plan to keep saving.</div>
       </div>
 

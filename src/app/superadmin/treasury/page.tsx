@@ -241,7 +241,7 @@ export default function TreasuryPage() {
         sub="Agent-funded model: agent float (W-3) backs customer savings, revenue and commission."
         actions={view === 'wallets' ? <>
           <button type="button" className="btn btn-outline" onClick={load} disabled={loading}><Icons.retry size={16} aria-hidden="true" /> {loading ? 'Refreshing…' : 'Refresh'}</button>
-          <button type="button" className="btn btn-green" onClick={openInject} disabled={!data}><Icons.add size={18} aria-hidden="true" /> Inject capital</button>
+          <button type="button" className="btn btn-green" onClick={openInject} disabled={!data}><Icons.add size={20} aria-hidden="true" /> Inject capital</button>
         </> : undefined}
       />
 
@@ -317,7 +317,7 @@ export default function TreasuryPage() {
           title={reviewing ? 'Check and confirm' : 'Inject capital'}
           sub={reviewing ? 'This adds real money to the platform’s books.' : 'Money added here goes into the capital wallet (W-1).'}
           onClose={closeInject} busy={injecting}
-          footnote={reviewing ? <><Icons.audit size={14} aria-hidden="true" /> Recorded in the audit log</> : undefined}
+          footnote={reviewing ? <><Icons.audit size={16} aria-hidden="true" /> Recorded in the audit log</> : undefined}
           footer={reviewing ? <>
             <button type="button" className="btn btn-outline" onClick={() => setReviewing(false)} disabled={injecting}>Back</button>
             <button type="button" className="btn btn-green" onClick={handleInject} disabled={injecting}>{injecting ? <><span className="a-spin" aria-hidden="true" /> Adding…</> : `Add ${naira(amt)}`}</button>

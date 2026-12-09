@@ -78,7 +78,7 @@ export default function CustomerAjoGroupPage() {
   const header = (
     <header className="ui-topbar">
       <button type="button" className="ui-icon-btn" onClick={() => (transfer ? setTransfer(null) : router.push('/customer/ajo'))} aria-label="Back">
-        <Icons.back size={22} aria-hidden="true" />
+        <Icons.back size={24} aria-hidden="true" />
       </button>
       <div className="ui-topbar-main"><h1 className="ui-topbar-title">{group?.name ?? 'Group Ajo'}</h1></div>
     </header>

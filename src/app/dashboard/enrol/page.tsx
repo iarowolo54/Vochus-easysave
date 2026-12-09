@@ -402,7 +402,7 @@ export default function EnrolPage() {
         <section className="ui-card ag-done ag-flow-done" aria-live="polite">
           {photoDataUrl
             ? <img src={photoDataUrl} alt="" className="ag-flow-done-photo" />
-            : <span className="ag-topup-icon" aria-hidden="true"><Icons.check size={22} /></span>}
+            : <span className="ag-topup-icon" aria-hidden="true"><Icons.check size={24} /></span>}
           <span className="ui-status ui-status--success ui-status--lg"><Icons.check size={16} aria-hidden="true" /> Sent for approval</span>
           <p className="ag-flow-done-name">{sent.name}</p>
           <p className="ui-row-sub">You’ll be told when it’s approved or denied.</p>
@@ -470,7 +470,7 @@ export default function EnrolPage() {
 
             {fixing && step === 1 && (
               <div className="ui-banner ui-banner--danger" role="status">
-                <Icons.error size={18} aria-hidden="true" />
+                <Icons.error size={20} aria-hidden="true" />
                 <div>
                   <p><strong>Why it was denied:</strong> {fixing.reason}</p>
                   <p><strong>What to work on:</strong> {fixing.fix}</p>
@@ -557,7 +557,7 @@ export default function EnrolPage() {
                 </div>
 
                 <details className="ag-more" open={!!(form.email || form.bvn)}>
-                  <summary>More details <span>Optional</span><Icons.expand size={18} aria-hidden="true" /></summary>
+                  <summary>More details <span>Optional</span><Icons.expand size={20} aria-hidden="true" /></summary>
                   <Field id="em" label="Email">
                     <input id="em" className="ag-tf-input" type="email" inputMode="email" value={form.email} onChange={e => set('email', e.target.value)} />
                   </Field>
@@ -588,8 +588,8 @@ export default function EnrolPage() {
                 <div className={`ag-oval${cameraActive ? ' is-live' : ''}${photoDataUrl ? ' has-photo' : ''}`}>
                   <video ref={videoRef} autoPlay playsInline muted style={{ display: cameraActive && !photoDataUrl ? 'block' : 'none' }} />
                   {photoDataUrl && <img src={photoDataUrl} alt="Customer photo" />}
-                  {!cameraActive && !photoDataUrl && <Icons.customers size={56} aria-hidden="true" />}
-                  {photoDataUrl && <span className="ag-oval-ok" aria-hidden="true"><Icons.check size={18} /></span>}
+                  {!cameraActive && !photoDataUrl && <Icons.customers size={48} aria-hidden="true" />}
+                  {photoDataUrl && <span className="ag-oval-ok" aria-hidden="true"><Icons.check size={20} /></span>}
                 </div>
                 <p className="ag-oval-caption">
                   {photoDataUrl ? 'Looks good. Retake it if the face isn’t clear.' : cameraActive ? 'Fit their face inside the oval' : 'Face the camera, good light, no sunglasses'}
@@ -601,7 +601,7 @@ export default function EnrolPage() {
                 <div className="ag-cam-actions">
                   {photoDataUrl ? (
                     <>
-                      <button type="button" className="ui-btn ui-btn--secondary" onClick={retake}><Icons.retry size={18} aria-hidden="true" /> Retake</button>
+                      <button type="button" className="ui-btn ui-btn--secondary" onClick={retake}><Icons.retry size={20} aria-hidden="true" /> Retake</button>
                       <button type="button" className="ui-btn ui-btn--plain" onClick={() => fileRef.current?.click()}>Upload another</button>
                     </>
                   ) : cameraActive ? (
@@ -618,8 +618,8 @@ export default function EnrolPage() {
                     ? <button type="button" className="ui-btn ui-btn--primary ag-flow-cta" onClick={capturePhoto}>Take photo</button>
                     : (
                       <div className="ag-flow-pair">
-                        <button type="button" className="ui-btn ui-btn--primary ag-flow-cta" onClick={startCamera}><Icons.camera size={18} aria-hidden="true" /> {cameraError ? 'Try again' : 'Take photo'}</button>
-                        <button type="button" className="ui-btn ui-btn--secondary ag-flow-cta" onClick={() => fileRef.current?.click()}><Icons.image size={18} aria-hidden="true" /> Upload photo</button>
+                        <button type="button" className="ui-btn ui-btn--primary ag-flow-cta" onClick={startCamera}><Icons.camera size={20} aria-hidden="true" /> {cameraError ? 'Try again' : 'Take photo'}</button>
+                        <button type="button" className="ui-btn ui-btn--secondary ag-flow-cta" onClick={() => fileRef.current?.click()}><Icons.image size={20} aria-hidden="true" /> Upload photo</button>
                       </div>
                     )} />
               </>
@@ -639,7 +639,7 @@ export default function EnrolPage() {
                         </span>
                         <button type="button" className="ui-icon-btn ui-icon-btn--soft" aria-label={`Remove ${p.goal} plan`}
                           onClick={() => setForm(f => ({ ...f, plans: f.plans.filter((_, j) => j !== i) }))}>
-                          <Icons.close size={18} aria-hidden="true" />
+                          <Icons.close size={20} aria-hidden="true" />
                         </button>
                       </li>
                     ))}
@@ -735,7 +735,7 @@ export default function EnrolPage() {
                 )}
 
                 <button type="button" className="ui-btn ui-btn--plain ag-add-plan" disabled={!draftValid} onClick={() => { addDraftPlan(); setError('') }}>
-                  <Icons.add size={18} aria-hidden="true" /> Save this plan and add another
+                  <Icons.add size={20} aria-hidden="true" /> Save this plan and add another
                 </button>
 
                 <FlowActions primary={<button type="button" className="ui-btn ui-btn--primary ag-flow-cta" onClick={() => {
@@ -755,7 +755,7 @@ export default function EnrolPage() {
                   <Field id="card" label="Card serial">
                     <input id="card" className="ag-tf-input" placeholder="VES-NFC-00841" value={form.nfcCard} onChange={e => set('nfcCard', e.target.value)} />
                   </Field>
-                  <button type="button" className="ui-btn ui-btn--secondary ag-scan-btn" onClick={startQrScan}><Icons.image size={18} aria-hidden="true" /> Scan</button>
+                  <button type="button" className="ui-btn ui-btn--secondary ag-scan-btn" onClick={startQrScan}><Icons.image size={20} aria-hidden="true" /> Scan</button>
                 </div>
                 {qrError && <p className="ui-field-error" role="alert"><Icons.error size={16} aria-hidden="true" /> {qrError}</p>}
                 <p className="ag-fineprint">{form.nfcCard ? 'Standard NFC card. It links to the account when activated.' : 'Scan the QR on the card or type its serial. You can also link one later.'}</p>
@@ -847,7 +847,7 @@ export default function EnrolPage() {
           <div className="ag-rv-person ag-steps-person">
             {photoDataUrl
               ? <img src={photoDataUrl} alt="" />
-              : <span className="ui-avatar" aria-hidden="true">{form.firstName || form.lastName ? `${form.firstName[0] ?? ''}${form.lastName[0] ?? ''}` : <Icons.customers size={22} />}</span>}
+              : <span className="ui-avatar" aria-hidden="true">{form.firstName || form.lastName ? `${form.firstName[0] ?? ''}${form.lastName[0] ?? ''}` : <Icons.customers size={24} />}</span>}
             <div className="ag-payee-main">
               <p className="ui-row-sub">Enrolling</p>
               <p className="ui-row-title">{fullName || 'New customer'}</p>
@@ -859,7 +859,7 @@ export default function EnrolPage() {
               const state = n < step ? 'done' : n === step ? 'current' : 'todo'
               return (
                 <li key={s} className={`is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-                  <span className="ag-steplist-dot" aria-hidden="true">{state === 'done' ? <Icons.check size={14} /> : n}</span>
+                  <span className="ag-steplist-dot" aria-hidden="true">{state === 'done' ? <Icons.check size={16} /> : n}</span>
                   <span className="ag-steplist-text">
                     <span className="ag-steplist-title">{s}</span>
                     {state === 'current' && <span className="ag-steplist-hint">{question[n]}</span>}

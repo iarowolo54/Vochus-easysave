@@ -163,7 +163,7 @@ function LoginPageInner() {
       title="Agent sign in"
       lead="Enter your agent ID or phone number."
       audience="Agent"
-      footer={<span><Icons.locked size={14} aria-hidden="true" /> Secure sign-in · CBN compliant<br />© 2026 Zipwaves Technologies Limited</span>}
+      footer={<span><Icons.locked size={16} aria-hidden="true" /> Secure sign-in · CBN compliant<br />© 2026 Zipwaves Technologies Limited</span>}
     >
       <form onSubmit={login} noValidate>
         <div className="ui-field">
@@ -205,7 +205,7 @@ function LoginPageInner() {
 
         {notice && (
           <p className="ui-banner ui-banner--info" role="status">
-            <Icons.pending size={18} aria-hidden="true" />
+            <Icons.pending size={20} aria-hidden="true" />
             <span>{notice}</span>
           </p>
         )}

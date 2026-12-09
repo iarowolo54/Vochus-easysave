@@ -113,7 +113,7 @@ export default function LoanCalculatorPage() {
                       <span className="lo-term-days">{r.durationDays} days</span>
                       <span className="lo-term-sub">{r.label} · {r.rate}% interest</span>
                     </span>
-                    <Icons.check size={18} className="lo-term-check" aria-hidden="true" />
+                    <Icons.check size={20} className="lo-term-check" aria-hidden="true" />
                   </button>
                 ))}
               </div>

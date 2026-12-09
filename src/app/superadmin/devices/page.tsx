@@ -119,7 +119,7 @@ export default function DevicesPage() {
                       <tr key={d.id}>
                         <td>
                           <div className="td-av">
-                            <span className="row-ic" aria-hidden="true"><Icons.device size={18} /></span>
+                            <span className="row-ic" aria-hidden="true"><Icons.device size={20} /></span>
                             {d.actor ? (
                               <span>
                                 <span className="td-name ui-block">{d.actor.name}</span>

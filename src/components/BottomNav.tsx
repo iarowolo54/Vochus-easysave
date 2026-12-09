@@ -31,7 +31,7 @@ export default function BottomNav({ items, onMore, badges, badgeWords }: BottomN
         const content = (
           <>
             <span className={item.prominent ? 'ui-bottom-nav-fab' : 'ui-bottom-nav-icon'}>
-              <Icon size={item.prominent ? 26 : 22} strokeWidth={isActive || item.prominent ? 2.25 : 1.75} aria-hidden="true" />
+              <Icon size={24} strokeWidth={isActive || item.prominent ? 2.25 : 1.5} aria-hidden="true" />
               {badge > 0 && <span className="ui-bottom-nav-badge">{badge > 9 ? '9+' : badge}</span>}
             </span>
             {item.label}

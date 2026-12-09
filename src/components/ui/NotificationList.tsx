@@ -37,7 +37,7 @@ export default function NotificationList({ feedUrl }: { feedUrl: string }) {
       <div className="nt-state" role="alert">
         <p className="nt-state-title">Couldn’t load your notifications</p>
         <p className="ui-row-sub">Check your connection and try again.</p>
-        <button type="button" className="ui-btn ui-btn--primary" onClick={load}><Icons.retry size={18} aria-hidden="true" /> Try again</button>
+        <button type="button" className="ui-btn ui-btn--primary" onClick={load}><Icons.retry size={20} aria-hidden="true" /> Try again</button>
       </div>
     )
   }
@@ -47,7 +47,7 @@ export default function NotificationList({ feedUrl }: { feedUrl: string }) {
   if (items.length === 0) {
     return (
       <div className="nt-state">
-        <span className="nt-state-icon" aria-hidden="true"><Icons.bell size={28} /></span>
+        <span className="nt-state-icon" aria-hidden="true"><Icons.bell size={32} /></span>
         <p className="nt-state-title">Nothing yet</p>
         <p className="ui-row-sub">We’ll show you here when money comes in or a plan changes.</p>
       </div>

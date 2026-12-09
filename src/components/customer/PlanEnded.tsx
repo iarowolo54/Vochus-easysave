@@ -81,7 +81,7 @@ export default function PlanEnded({ plan, hideAmounts, onCollect, onNewPlan, not
         </button>
         {onNewPlan && (
           <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={onNewPlan}>
-            <Icons.add size={18} aria-hidden="true" /> Start a new plan
+            <Icons.add size={20} aria-hidden="true" /> Start a new plan
           </button>
         )}
       </div>

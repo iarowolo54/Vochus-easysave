@@ -153,7 +153,7 @@ export default function BulkMessagesPage() {
   }
 
   const attention = sends.filter(s => s.status === 'NotSent' || s.status === 'Stopped')
-  const newButton = <button type="button" className="btn btn-green" onClick={openNew}><Icons.send size={18} aria-hidden="true" /> New message</button>
+  const newButton = <button type="button" className="btn btn-green" onClick={openNew}><Icons.send size={20} aria-hidden="true" /> New message</button>
   const priceButton = (
     <button type="button" className="btn btn-outline" onClick={openPrice}>
       {settings && settings.smsPricePerPage > 0 ? `SMS price ${nairaKobo(settings.smsPricePerPage)}/page` : 'Set SMS price'}

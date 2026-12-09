@@ -26,7 +26,7 @@ export default function CollectionTracker({ status, onView }: Props) {
           const state = i < current ? 'done' : i === current ? 'current' : 'todo'
           return (
             <li key={step.label} className={`ui-step ui-step--${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-              <span className="ui-step-dot" aria-hidden="true">{state === 'done' && <Icons.check size={14} />}</span>
+              <span className="ui-step-dot" aria-hidden="true">{state === 'done' && <Icons.check size={16} />}</span>
               <span>
                 <span className="ui-step-label">{step.label}</span>
                 {state === 'current' && step.hint && <span className="ui-step-hint">{step.hint}</span>}

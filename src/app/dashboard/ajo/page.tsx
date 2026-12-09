@@ -32,7 +32,7 @@ export default function AjoGroupsPage() {
   }, [])
   useEffect(() => { load() }, [load])
 
-  const newButton = <Link href="/dashboard/ajo/new" className="ui-btn ui-btn--primary ui-btn--block"><Icons.add size={18} aria-hidden="true" /> New group</Link>
+  const newButton = <Link href="/dashboard/ajo/new" className="ui-btn ui-btn--primary ui-btn--block"><Icons.add size={20} aria-hidden="true" /> New group</Link>
 
   return (
     <div className="ag-page">

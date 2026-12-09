@@ -45,7 +45,7 @@ export default function ReferralPage() {
   const header = (
     <header className="ui-topbar">
       <button type="button" className="ui-icon-btn" onClick={() => router.push('/customer/dashboard')} aria-label="Back to home">
-        <Icons.back size={22} aria-hidden="true" />
+        <Icons.back size={24} aria-hidden="true" />
       </button>
       <div className="ui-topbar-main"><h1 className="ui-topbar-title">Refer and earn</h1></div>
     </header>
@@ -121,7 +121,7 @@ export default function ReferralPage() {
           <p className="ui-row-sub">Your referral code</p>
           <p className="rf-code" aria-label={`Your referral code is ${data.code.split('').join(' ')}`}>{data.code}</p>
           <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={copy}>
-            <Icons.share size={18} aria-hidden="true" /> {copied ? 'Copied' : online ? 'Share link' : 'Share code'}
+            <Icons.share size={20} aria-hidden="true" /> {copied ? 'Copied' : online ? 'Share link' : 'Share code'}
           </button>
           <p className="rf-how">
             {online ? 'Send a friend your link to sign up. For a friend who saves in cash, give your agent this code.' : 'Send a friend to your agent with this code.'}

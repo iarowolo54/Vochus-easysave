@@ -188,7 +188,7 @@ export default function UnlockPage() {
 
         {step === 'done' && (
           <div className="login-card" style={{ textAlign: 'center' }}>
-            <div style={{ marginBottom: 12, color: '#1DC96A' }}><Icons.check size={40} aria-hidden="true" /></div>
+            <div style={{ marginBottom: 12, color: '#1DC96A' }}><Icons.check size={48} aria-hidden="true" /></div>
             <h2 style={{ marginBottom: 8 }}>Account Unlocked!</h2>
             <p style={{ ...BODY, fontSize: 14, marginBottom: 24 }}>
               Your account has been unlocked and your password has been updated.<br />

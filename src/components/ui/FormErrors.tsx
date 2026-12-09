@@ -16,7 +16,7 @@ export function FormError({ message }: { message: string }) {
   if (!message) return null
   return (
     <div ref={ref} tabIndex={-1} className="ui-banner ui-banner--danger" role="alert">
-      <Icons.error size={18} aria-hidden="true" />
+      <Icons.error size={20} aria-hidden="true" />
       <div>{message}</div>
     </div>
   )

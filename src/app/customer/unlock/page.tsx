@@ -129,7 +129,7 @@ export default function UnlockPage() {
       <div className="ui-banner ui-banner--info cu-unlock-sent" role="status" aria-live="polite">
         {sending
           ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /><div>Sending your code…</div></>
-          : <><Icons.send size={18} aria-hidden="true" /><div>
+          : <><Icons.send size={20} aria-hidden="true" /><div>
               {resent
                 ? RESENT_MESSAGE
                 : 'If this number has a locked account, we’ve sent a code to the email or phone it was registered with. It can take a minute; check spam too.'}

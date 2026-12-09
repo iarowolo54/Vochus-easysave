@@ -3,8 +3,8 @@
 import {
   ArrowDownLeft, Award, BookOpen, Bell, Camera, Banknote, CalendarDays, ClipboardList, HandCoins, Landmark, Menu, Network, Percent, Repeat, TriangleAlert, Wallet, ArrowUpRight, Check, ChevronDown, CreditCard, ChevronLeft, ChevronRight, CircleAlert, Clock, Download, Eye, EyeOff, Fingerprint,
   GraduationCap, HeartPulse, PartyPopper, Sprout, Store,
-  Activity, ArrowLeftRight, Calculator, ChartColumn, Ellipsis, Gift, Palette, QrCode, ScrollText, Smartphone, UserCog, Vault,
-  Headset, House, ImagePlus, LayoutGrid, Lock, LogOut, MessageCircle, Phone, PiggyBank, Plus, Printer, Search, Receipt, RefreshCw, SendHorizontal, Settings, Share2, Users, X,
+  Activity, ArrowLeftRight, CalendarRange, RotateCw, Calculator, ChartColumn, Ellipsis, Gift, Palette, QrCode, ScrollText, Smartphone, UserCog, Vault,
+  Headset, House, ImagePlus, KeyRound, LayoutGrid, Lock, LogOut, MessageCircle, Phone, PiggyBank, Plus, Printer, Search, Receipt, RefreshCw, SendHorizontal, Settings, Share2, Users, X,
 } from 'lucide-react'
 
 export const Icons = {
@@ -47,6 +47,9 @@ export const Icons = {
   menu: Menu,
   enrol: ClipboardList,
   calendar: CalendarDays,
+  // One picture, one meaning: these two used to borrow the receipt (History).
+  bulkSave: CalendarRange,
+  rollOver: RotateCw,
   collect: HandCoins,
   loan: Landmark,
   repay: Repeat,
@@ -58,7 +61,7 @@ export const Icons = {
   // Savings goals
   goalSchool: GraduationCap,
   goalBusiness: Store,
-  goalRent: House,
+  goalRent: KeyRound,
   goalHealth: HeartPulse,
   goalEvent: PartyPopper,
   goalFarm: Sprout,
