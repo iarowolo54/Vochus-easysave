@@ -71,6 +71,12 @@ interface CompletedRedemption {
   createdAt: string
 }
 
+interface PayoutCommission {
+  fromSavings: { fee: number; agent: number }
+  atPayout: { fee: number; agent: number }
+  agentTotal: number
+}
+
 interface CompletedStats {
   totalRedemptions: number
   totalRedeemedAmount: number
@@ -207,6 +213,19 @@ export default function RedemptionsPage() {
   // Completed payouts
   const [completed, setCompleted] = useState<CompletedRedemption[]>([])
   const [completedDetail, setCompletedDetail] = useState<CompletedRedemption | null>(null)
+  // The fee and the agent's commission behind the open payout: taken from the savings as they were made, plus any at payout.
+  const [payoutComm, setPayoutComm] = useState<PayoutCommission | 'loading' | 'error' | null>(null)
+  const completedRef = completedDetail?.ref ?? null
+  useEffect(() => {
+    if (!completedRef) { setPayoutComm(null); return }
+    let live = true
+    setPayoutComm('loading')
+    fetch(`/api/admin/redemptions/${encodeURIComponent(completedRef)}/commission`)
+      .then(res => res.ok ? res.json() as Promise<PayoutCommission> : Promise.reject(new Error(String(res.status))))
+      .then(d => { if (live) setPayoutComm(d) })
+      .catch(() => { if (live) setPayoutComm('error') })
+    return () => { live = false }
+  }, [completedRef])
   const [completedStats, setCompletedStats] = useState<CompletedStats | null>(null)
   const [completedSearch, setCompletedSearch] = useState('')
   const completedQ = useDebounced(completedSearch.trim())
@@ -986,6 +1005,18 @@ export default function RedemptionsPage() {
               <DlRow label="Date">{dateTime(completedDetail.createdAt)}</DlRow>
               <DlRow label="Reference"><span className="cm-ref">{completedDetail.ref}</span></DlRow>
             </dl>
+          </div>
+          <div className="cm-sec">
+            <h3 className="cm-sec-title">Commission</h3>
+            {payoutComm === 'loading' || payoutComm === null
+              ? <p className="cm-muted" role="status">Loading…</p>
+              : payoutComm === 'error'
+                ? <p className="cm-muted" role="alert">Couldn’t load the commission. Close and open this payout again.</p>
+                : <dl className="dlg-ledger">
+                    <DlRow label="Fee taken from savings">{nairaKobo(payoutComm.fromSavings.fee)}</DlRow>
+                    {payoutComm.atPayout.fee !== 0 && <DlRow label="Fee taken at payout">{nairaKobo(payoutComm.atPayout.fee)}</DlRow>}
+                    <DlRow label="Agent’s commission" total>{nairaKobo(payoutComm.agentTotal)}</DlRow>
+                  </dl>}
           </div>
         </Modal>
       )}
