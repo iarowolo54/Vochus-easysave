@@ -604,7 +604,7 @@ html[data-vochus-shell] .ui-browser-only { display: none; }
 .ui-card { background: var(--ui-surface); border-radius: var(--ui-r-md); padding: var(--ui-s4); margin-bottom: var(--ui-s3); }
 .ui-card--list { padding: 0 var(--ui-s4); }
 .ui-section-head { display: flex; align-items: center; justify-content: space-between; margin: var(--ui-s5) 0 var(--ui-s3); }
-.ui-section-head h2 { font-family: var(--ui-font-display); font-size: var(--ui-fs-lg); font-weight: 700; }
+.ui-section-head h2 { font-family: var(--ui-font-display); font-size: var(--ui-fs-lg); font-weight: 600; }
 .ui-link {
   display: inline-flex; align-items: center; gap: var(--ui-s1); min-height: var(--ui-tap);
   border: none; background: none; padding: 0; cursor: pointer;
