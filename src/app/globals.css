@@ -2882,3 +2882,12 @@ button.ui-cal-day:disabled:active { transform: none; }
 .rf-form .ag-radio-group { margin-bottom: var(--ui-s3); }
 .rf-card { display: flex; align-items: center; gap: var(--ui-s3); width: 100%; text-align: left; text-decoration: none; }
 .rf-card-code { font-weight: 700; letter-spacing: .12em; }
+
+/* Referral bonus as the last row of the home balance card: a divider, then label + code on the left, the bonus on the right. */
+.rf-row { display: flex; align-items: center; gap: var(--ui-s3); margin-top: var(--ui-s4); padding-top: var(--ui-s3); border-top: 1px solid var(--ui-line); color: var(--ui-ink); text-decoration: none; min-height: 44px; }
+.rf-row-icon { flex-shrink: 0; color: var(--ui-ink-2); }
+.rf-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rf-row-title { font-weight: 600; }
+.rf-row-sub { font-size: var(--ui-fs-sm); color: var(--ui-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-row-amount { flex-shrink: 0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rf-row-chev { flex-shrink: 0; color: var(--ui-ink-3); }

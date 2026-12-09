@@ -33,7 +33,7 @@ import { BULK_SAVINGS_LABEL, isEligiblePlan, selectableKeys } from '@/lib/catchu
 import NotificationBell from '@/components/ui/NotificationBell'
 import { useFundingMode } from '@/lib/use-funding-mode'
 import { buildSlots, currentSlot, dateKey, dayDeposits, hasEnded, isWeekly } from '@/lib/savings-card'
-import ReferralCard from '@/components/customer/ReferralCard'
+import ReferralCard, { ReferralBalanceRow } from '@/components/customer/ReferralCard'
 
 type Plan = {
   id: string; dailyAmount: number; periodDays: number; cadence?: string; goal: string
@@ -336,6 +336,7 @@ export default function CustomerDashboard() {
               </>
             )}
             {plan && !ended && !pending && !flex && <TodayStatus weekly={weekly} deposits={recentForStatus} covered={currentSlot(slots, today, weekly)?.coveredOnly} paidAhead={slots.filter(s => s.key > today && s.coveredOnly).length} />}
+            <ReferralBalanceRow hideAmounts={hideBalance} />
           </section>
         )}
 
@@ -368,8 +369,8 @@ export default function CustomerDashboard() {
           />}
         </div>}
 
-        {/* Online savers see the referral card right under their actions; cash savers further down. */}
-        {!offline && <ReferralCard hideAmounts={hideBalance} />}
+        {/* The referral bonus sits in the balance card; with no balance card (plan ended) it gets its own card here. */}
+        {!offline && plan && finished && <ReferralCard hideAmounts={hideBalance} />}
 
         <button type="button" className="ui-card ui-card-link ag-ajo-home" onClick={() => router.push('/customer/ajo')}>
           <span className="ui-row-icon" aria-hidden="true"><Icons.team size={22} /></span>
@@ -408,7 +409,7 @@ export default function CustomerDashboard() {
           </button>
         )}
 
-        {offline && <ReferralCard hideAmounts={hideBalance} />}
+        {offline && plan && finished && <ReferralCard hideAmounts={hideBalance} />}
 
         <div className="ui-section-head">
           <h2>Recent savings</h2>
