@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { phoneForLookup } from '@/lib/phone'
 import { prisma } from '@/lib/prisma'
 import { sendMail } from '@/lib/mail'
 import { codeEmailMessage } from '@/lib/email-template'
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest) {
   const limited = limitByIp(req, 'request')
   if (limited) return limited
 
-  const phone = text((await readBody(req)).phone)
+  const phone = phoneForLookup(text((await readBody(req)).phone))
   if (!phone) return NextResponse.json({ error: 'Phone number required' }, { status: 400 })
 
   // Unknown accounts and accounts in their cooldown get a random resetId, so every answer looks the same.

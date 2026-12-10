@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { enrolRateLimiter, clientIp } from '@/lib/rate-limit'
+import { canonicalPhone } from '@/lib/phone'
 
 // Convenience check for the enrol page: does a phone already have an account?
 // It returns ONLY a boolean (no customer details), and it is NOT the guard —
@@ -13,9 +14,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Too many requests. Please try again shortly.' }, { status: 429 })
   }
 
-  const { phone } = await req.json()
-  if (typeof phone !== 'string' || !/^0\d{10}$/.test(phone)) {
-    return NextResponse.json({ error: 'Enter an 11-digit phone number starting with 0' }, { status: 400 })
+  const body = await req.json().catch(() => ({}))
+  const phone = typeof body?.phone === 'string' ? canonicalPhone(body.phone) : null
+  if (!phone) {
+    return NextResponse.json({ error: 'Enter a valid phone number.' }, { status: 400 })
   }
 
   const existing = await prisma.customer.findFirst({ where: { phone }, select: { id: true } })

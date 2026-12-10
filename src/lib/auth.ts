@@ -1,4 +1,5 @@
 import { NextAuthOptions } from 'next-auth'
+import { phoneForLookup } from '@/lib/phone'
 import { requireEnv } from '@/lib/env'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
@@ -73,7 +74,7 @@ export const authOptions: NextAuthOptions = {
             OR: [
               { agentId: id.toUpperCase() },
               { agentId: id },
-              { phone: id },
+              { phone: phoneForLookup(identifier) },
             ],
           },
         })

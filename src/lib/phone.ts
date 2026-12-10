@@ -108,3 +108,8 @@ export function formatPhoneForDisplay(stored: string): string {
   if (!stored || NIGERIAN.test(stored) || !stored.startsWith('+')) return stored
   return parsePhoneNumberFromString(stored)?.formatInternational() ?? stored
 }
+
+/** For sign-in/recovery lookups: the stored form when valid, else the trimmed input (which then simply finds no account). */
+export function phoneForLookup(raw: string): string {
+  return canonicalPhone(raw) ?? raw.trim()
+}

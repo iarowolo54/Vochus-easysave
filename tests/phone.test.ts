@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parsePhoneInput, canonicalPhone, isNigerianPhone, splitStoredPhone, formatPhoneForDisplay, normalizePhone } from '../src/lib/phone'
+import { parsePhoneInput, canonicalPhone, phoneForLookup, isNigerianPhone, splitStoredPhone, formatPhoneForDisplay, normalizePhone } from '../src/lib/phone'
 import { allCountries, PINNED_COUNTRIES } from '../src/lib/phone-countries'
 
 test('Nigerian spellings all store as 0 + 10 digits', () => {
@@ -57,4 +57,10 @@ test('country list: pinned first, NG first, every entry has a dial code', () => 
   assert.ok(list.length > 200)
   assert.ok(list.every(c => /^\d+$/.test(c.dial) && c.name))
   assert.equal(new Set(list.map(c => c.iso)).size, list.length)
+})
+
+test('phoneForLookup: canonical when valid, trimmed input otherwise (so a bad number is simply "no account")', () => {
+  assert.equal(phoneForLookup(' +234 809 123 4567 '), '08091234567')
+  assert.equal(phoneForLookup('+447911123456'), '+447911123456')
+  assert.equal(phoneForLookup(' abc '), 'abc')
 })

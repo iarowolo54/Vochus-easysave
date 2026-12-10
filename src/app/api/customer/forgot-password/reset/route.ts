@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { phoneForLookup } from '@/lib/phone'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
@@ -10,7 +11,7 @@ export async function POST(req: NextRequest) {
   if (limited) return limited
 
   const body = await readBody(req)
-  const phone = text(body.phone)
+  const phone = phoneForLookup(text(body.phone))
   const code = text(body.code)
   const newPassword = typeof body.newPassword === 'string' ? body.newPassword : ''
   if (!phone || !code || !newPassword) {

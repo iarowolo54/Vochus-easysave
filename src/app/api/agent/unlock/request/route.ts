@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { phoneForLookup } from '@/lib/phone'
 import { prisma } from '@/lib/prisma'
 import { sendSMS } from '@/lib/kudisms'
 import { sendMail } from '@/lib/mail'
@@ -23,7 +24,8 @@ export async function POST(req: Request) {
   const limited = limitByIp(req, 'request')
   if (limited) return limited
 
-  const id = text((await readBody(req)).identifier).toLowerCase()
+  const raw = text((await readBody(req)).identifier)
+  const id = raw.toLowerCase()
   if (!id) return NextResponse.json({ error: 'Agent ID or phone required' }, { status: 400 })
 
   // Unknown accounts, unlocked accounts and accounts in their cooldown get a random resetId, so every answer looks the same.
@@ -34,7 +36,7 @@ export async function POST(req: Request) {
         OR: [
           { agentId: id.toUpperCase() },
           { agentId: id },
-          { phone: id },
+          { phone: phoneForLookup(raw) },
         ],
       },
     })

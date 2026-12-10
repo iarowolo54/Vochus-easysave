@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { phoneForLookup } from '@/lib/phone'
 import bcrypt from 'bcryptjs'
 import { createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
@@ -61,13 +62,15 @@ function lockedResponse() {
 }
 
 export async function POST(req: NextRequest) {
-  const { phone, password, app, deviceId: rawDeviceId, biometricToken: rawBiometricToken, device } = await req.json()
+  const { phone: rawPhone, password, app, deviceId: rawDeviceId, biometricToken: rawBiometricToken, device } = await req.json()
   // Strings only: these reach a Prisma where and the token hash.
   const deviceId = typeof rawDeviceId === 'string' ? rawDeviceId : ''
   const biometricToken = typeof rawBiometricToken === 'string' ? rawBiometricToken : ''
-  if (!phone || typeof phone !== 'string') {
+  if (!rawPhone || typeof rawPhone !== 'string') {
     return NextResponse.json({ error: 'Missing credentials' }, { status: 400 })
   }
+  // The stored form (0… Nigeria, +CC… elsewhere), also used for the lockout keys.
+  const phone = phoneForLookup(rawPhone)
   if (!password && !biometricToken) return NextResponse.json({ error: 'Missing credentials' }, { status: 400 })
 
   const ip = clientIp(req)
@@ -97,7 +100,7 @@ export async function POST(req: NextRequest) {
   }
 
   const customer = await prisma.customer.findFirst({
-    where: { phone: phone.trim() },
+    where: { phone },
   })
 
   if (!customer || !customer.password) {
