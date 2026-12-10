@@ -1,16 +1,18 @@
 'use client'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { blockNonDigit, digitsOnly } from '@/lib/numeric'
+import PhoneField from '@/components/ui/PhoneField'
 import AuthShell from '@/components/auth/AuthShell'
 import PasswordInput from '@/components/auth/PasswordInput'
 import { FieldError, FormError } from '@/components/ui/FormErrors'
 import { Icons } from '@/components/ui/icons'
-import { describeFailure, phoneError, postJson } from '@/lib/http'
+import { describeFailure, postJson } from '@/lib/http'
 
 export default function LoginForm() {
   const router = useRouter()
+  // The stored form ('' until the typed number is valid) and what PhoneField says is wrong with the typing.
   const [phone, setPhone] = useState('')
+  const [phoneTypedError, setPhoneTypedError] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -77,7 +79,7 @@ export default function LoginForm() {
   async function login(e?: FormEvent) {
     e?.preventDefault()
     setError('')
-    const next = { phone: phoneError(phone), password: password ? '' : 'Enter your password.' }
+    const next = { phone: phone ? '' : phoneTypedError || 'Enter your phone number.', password: password ? '' : 'Enter your password.' }
     setFieldErrors(next)
     if (next.phone || next.password) {
       document.getElementById(next.phone ? 'login-phone' : 'login-password')?.focus()
@@ -98,8 +100,9 @@ export default function LoginForm() {
     }))
   }
 
-  function editPhone(value: string) {
-    setPhone(digitsOnly(value).slice(0, 11))
+  function editPhone(stored: string, typedError: string) {
+    setPhone(stored)
+    setPhoneTypedError(typedError)
     setFieldErrors(f => ({ ...f, phone: '' }))
     setError('')
   }
@@ -136,19 +139,15 @@ export default function LoginForm() {
         )}
         <div className="ui-field">
           <label className="ui-label" htmlFor="login-phone">Phone number</label>
-          <input
+          <PhoneField
             id="login-phone"
-            className="ui-input ui-input--number"
+            inputClassName="ui-input ui-input--number"
             value={phone}
-            onChange={e => editPhone(e.target.value)}
-            aria-invalid={!!fieldErrors.phone}
-            aria-describedby={fieldErrors.phone.trim() ? 'login-phone-error' : undefined}
-            onKeyDown={blockNonDigit}
-            type="tel"
-            inputMode="numeric"
-            maxLength={11}
-            placeholder="080XXXXXXXX"
-            autoComplete="tel"
+            onChange={editPhone}
+            inputProps={{
+              'aria-invalid': !!fieldErrors.phone,
+              'aria-describedby': fieldErrors.phone.trim() ? 'login-phone-error' : undefined,
+            }}
           />
           <FieldError id="login-phone-error" message={fieldErrors.phone.trim()} />
         </div>
