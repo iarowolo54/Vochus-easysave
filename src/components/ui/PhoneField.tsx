@@ -105,8 +105,10 @@ export default function PhoneField({ id, value, onChange, inputClassName, inputS
             value={q} onChange={e => setQ(e.target.value)} />
         </div>
         <div className="ag-bank-list" role="listbox" aria-label="Countries">
-          {list.length === 0 && <p className="ui-note ui-note--center">No country matches “{q}”.</p>}
-          {list.map((c, i) => (
+          {open && list.length === 0 && <p className="ui-note ui-note--center">No country matches “{q}”.</p>}
+          {/* Built only while open: country names come from each side's Intl data, which can differ between the
+              server and the browser (a hydration mismatch), and 245 hidden rows on every page is wasted work. */}
+          {open && list.map((c, i) => (
             <button key={c.iso} type="button" role="option" aria-selected={c.iso === country}
               className={`ag-bank-item${i === pinnedCount && pinnedCount > 0 ? ' phone-list-break' : ''}`} onClick={() => pick(c.iso)}>
               <Flag iso={c.iso} />
