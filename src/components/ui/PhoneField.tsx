@@ -17,6 +17,8 @@ export type PhoneFieldProps = {
   /** Extra attributes for the number input (aria-*, onBlur, autoFocus…). */
   inputProps?: Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'value' | 'onChange' | 'type' | 'className' | 'style'>
   placeholder?: string
+  /** Style for the row holding the country button and the input (e.g. a bordered box around both). */
+  style?: CSSProperties
 }
 
 function Flag({ iso }: { iso: CountryIso }) {
@@ -25,7 +27,7 @@ function Flag({ iso }: { iso: CountryIso }) {
 }
 
 /** Phone number with a country picker (flag + dialling code). Nigeria is the default. */
-export default function PhoneField({ id, value, onChange, inputClassName, inputStyle, inputProps, placeholder }: PhoneFieldProps) {
+export default function PhoneField({ id, value, onChange, inputClassName, inputStyle, inputProps, placeholder, style }: PhoneFieldProps) {
   const initial = splitStoredPhone(value)
   const [country, setCountry] = useState<CountryIso>(initial.country)
   const [national, setNational] = useState(initial.national)
@@ -85,7 +87,7 @@ export default function PhoneField({ id, value, onChange, inputClassName, inputS
   const pinnedCount = q.trim() ? 0 : PINNED_COUNTRIES.length
 
   return (
-    <div className="phone-field">
+    <div className="phone-field" style={style}>
       <button type="button" className="phone-country" onClick={() => setOpen(true)} aria-haspopup="dialog"
         aria-label={`Country: ${current.name} (+${current.dial}). Change country`}>
         <Flag iso={current.iso} />
