@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { phoneLookupForms } from '@/lib/phone'
 import { prisma } from '@/lib/prisma'
 import { agentLoginIpKey } from '@/lib/auth'
 import { checkLoginThrottle } from '@/lib/login-attempt'
@@ -20,7 +21,7 @@ export async function POST(req: NextRequest) {
       OR: [
         { agentId: identifier.toUpperCase() },
         { agentId: identifier },
-        { phone: identifier },
+        { phone: { in: phoneLookupForms(identifier) } },
       ],
     },
     select: { status: true, boundDeviceId: true, lockedAt: true, email: true, emailVerified: true },

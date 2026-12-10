@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { blockNonDigit, digitsOnly } from '@/lib/numeric'
+import PhoneField from '@/components/ui/PhoneField'
 import Logo from '@/components/Logo'
 import { Icons } from '@/components/ui/icons'
 import { RESENT_MESSAGE, useResendCooldown, useResetId, waitMessage } from '@/components/useResendCooldown'
@@ -12,6 +12,7 @@ export default function ForgotPasswordPage() {
   const router = useRouter()
   const [stage, setStage] = useState<Stage>('phone')
   const [phone, setPhone] = useState('')
+  const [phoneTypedError, setPhoneTypedError] = useState('')
   const [code, setCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [showPass, setShowPass] = useState(false)
@@ -27,7 +28,7 @@ export default function ForgotPasswordPage() {
   const [notice, setNotice] = useState('')
 
   async function sendCode() {
-    if (!phone.trim()) { setError('Enter your phone number'); return }
+    if (!phone.trim()) { setError(phoneTypedError || 'Enter your phone number'); return }
     if (stage === 'reset' && secondsLeft > 0) { setError(''); setNotice(waitMessage(secondsLeft)); return }
     if (fromLink) { setError(''); setStage('reset'); return }
     setError(''); setLoading(true)
@@ -85,10 +86,10 @@ export default function ForgotPasswordPage() {
 
           {stage === 'phone' && (
             <>
-              <label style={lblStyle}>Phone Number</label>
-              <input value={phone} onChange={e => setPhone(digitsOnly(e.target.value).slice(0, 11))} type="tel" inputMode="numeric" maxLength={11} placeholder="080XXXXXXXX"
-                style={{ fontSize: 18, fontWeight: 700, letterSpacing: 1 }}
-                onKeyDown={e => { if (e.key === 'Enter') { sendCode(); return } blockNonDigit(e) }} autoComplete="tel" />
+              <label style={lblStyle} htmlFor="fp-phone">Phone Number</label>
+              <PhoneField id="fp-phone" value={phone} inputStyle={{ fontSize: 18, fontWeight: 700, letterSpacing: 1 }}
+                onChange={(stored, e) => { setPhone(stored); setPhoneTypedError(e) }}
+                inputProps={{ onKeyDown: e => { if (e.key === 'Enter') sendCode() } }} />
               <button onClick={sendCode} disabled={loading} style={btnStyle}>
                 {loading ? 'Sending…' : 'Send Reset Code'}
               </button>

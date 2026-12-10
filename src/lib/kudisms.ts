@@ -1,6 +1,12 @@
+import { isNigerianPhone, normalizePhone } from '@/lib/phone'
+
 const API_URL = 'https://my.kudisms.net/api'
 
-export async function sendSMS(to: string, body: string) {
+export async function sendSMS(to: string, body: string): Promise<{ success: boolean; error?: string }> {
+  // People abroad are reached by email only: never text (or pay for) a non-Nigerian number.
+  if (!isNigerianPhone(normalizePhone(to))) {
+    return { success: false, error: 'Text messages only go to Nigerian numbers' }
+  }
   if (process.env.NODE_ENV !== 'production') {
     return { success: true }
   }

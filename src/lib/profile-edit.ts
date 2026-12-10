@@ -1,6 +1,6 @@
 // Staff editing a customer's or agent's personal details. Safe to import from client components: the same field list
 // drives the form and the server check, and only the fields listed here can ever be written.
-import { normalizePhone } from './phone'
+import { canonicalPhone, normalizePhone } from './phone'
 import { normalizeEmail } from './email'
 import { validateDob, validateGender, validateLga, validateState } from './customer-fields'
 
@@ -66,7 +66,8 @@ export function formValue(kind: ProfileFieldKind, v: unknown): string {
 function clean(kind: ProfileFieldKind, raw: unknown): string {
   const s = typeof raw === 'string' ? raw.trim().replace(/\s+/g, kind === 'phone' || kind === 'email' ? '' : ' ') : ''
   if (!s) return ''
-  if (kind === 'phone') return normalizePhone(s.replace(/\D/g, '').replace(/^234(?=\d{10}$)/, '0'))
+  // A +CC number (someone abroad) is kept in its stored +CC form; anything else is read as Nigerian, as before.
+  if (kind === 'phone') return (s.startsWith('+') && canonicalPhone(s)) || normalizePhone(s.replace(/\D/g, '').replace(/^234(?=\d{10}$)/, '0'))
   if (kind === 'email') return normalizeEmail(s)
   return s
 }
@@ -105,7 +106,9 @@ export function diffProfile(
     } else if (f.max && after.length > f.max) {
       return { ok: false, error: `${f.label} is too long.` }
     } else if (f.kind === 'phone') {
-      if (!/^0\d{10}$/.test(after)) return { ok: false, error: `${f.label}: phone numbers have 11 digits.` }
+      if (!/^0\d{10}$/.test(after) && !(after.startsWith('+') && canonicalPhone(after) === after)) {
+        return { ok: false, error: after.startsWith('+') ? `${f.label}: that number doesn’t look right.` : `${f.label}: phone numbers have 11 digits.` }
+      }
       data[f.key] = after
     } else if (f.kind === 'email') {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(after)) return { ok: false, error: 'That email address doesn’t look right.' }

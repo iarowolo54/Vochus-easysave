@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { phoneForLookup, phoneLookupForms } from '@/lib/phone'
 import { prisma } from '@/lib/prisma'
 import { unlockAccount } from '@/lib/login-attempt'
 import { logAudit } from '@/lib/audit'
@@ -10,13 +11,14 @@ export async function POST(req: NextRequest) {
   const limited = limitByIp(req, 'guess')
   if (limited) return limited
 
-  const { phone, code, resetId } = await req.json().catch(() => ({}))
-  if (!phone || typeof phone !== 'string' || !code || typeof code !== 'string') {
+  const { phone: rawPhone, code, resetId } = await req.json().catch(() => ({}))
+  if (!rawPhone || typeof rawPhone !== 'string' || !code || typeof code !== 'string') {
     return NextResponse.json({ error: 'Phone and code required' }, { status: 400 })
   }
 
+  const phone = phoneForLookup(rawPhone)
   const customer = await prisma.customer.findFirst({
-    where: { phone: phone.trim() },
+    where: { phone: { in: phoneLookupForms(rawPhone) } },
     select: { id: true, firstName: true, lastName: true, customerId: true },
   })
   // Neutral failure whether or not the account exists.

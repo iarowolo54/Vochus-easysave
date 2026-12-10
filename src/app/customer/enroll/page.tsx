@@ -7,6 +7,8 @@ import AmountField from '@/components/ui/AmountField'
 import DatePicker from '@/components/ui/DatePicker'
 import EndDateField, { endDateDays } from '@/components/ui/EndDateField'
 import BottomSheet from '@/components/ui/BottomSheet'
+import PhoneField from '@/components/ui/PhoneField'
+import { formatPhoneForDisplay } from '@/lib/phone'
 import CodeBoxes from '@/components/ui/CodeBoxes'
 import EmptyState from '@/components/ui/EmptyState'
 import { FieldError, FormError } from '@/components/ui/FormErrors'
@@ -326,11 +328,13 @@ function EnrollContent() {
   // The rules match what /api/customer/enroll requires, so nothing fails at the last step.
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const touch = (k: string) => () => setTouched(t => (t[k] ? t : { ...t, [k]: true }))
-  const phoneError = (v: string, who: 'your' | 'their') =>
-    !v ? `Enter ${who} phone number`
-      : v.length < 11 ? `Phone numbers have 11 digits. This has ${v.length}.`
-      : !v.startsWith('0') ? 'Start with 0, like 0803 123 4567'
-      : ''
+  // `phone`/`nokPhone` hold the stored form ('' until valid); PhoneField reports what's wrong with the typing.
+  const [phoneTyped, setPhoneTyped] = useState({ ph: '', nokp: '' })
+  const phoneError = (v: string, who: 'your' | 'their') => {
+    if (v) return ''
+    const typed = who === 'your' ? phoneTyped.ph : phoneTyped.nokp
+    return typed && typed !== 'Enter your phone number.' ? typed : `Enter ${who} phone number`
+  }
   const rules: Record<string, string> = {
     fn: firstName.trim() ? '' : 'Enter your first name',
     ln: lastName.trim() ? '' : 'Enter your last name',
@@ -616,7 +620,7 @@ function EnrollContent() {
                 const pct = Math.round((at / (SCREENS.length - 1)) * 100)
                 const saved = [
                   `${resume.firstName} ${resume.lastName}`.trim(),
-                  resume.phone,
+                  formatPhoneForDisplay(resume.phone),
                   resume.email,
                   resume.address,
                 ].filter(Boolean)
@@ -701,7 +705,7 @@ function EnrollContent() {
                 <div className="cu-steps-body">
                   <span className="cu-steps-title">{s.title}{i < hub && <span className="ag-sr"> (done)</span>}</span>
                   {i === hub && <span className="cu-steps-text">{s.text}</span>}
-                  {i === 0 && i < hub && <span className="cu-steps-recap">{`${firstName} ${lastName}`.trim()} · {phone}</span>}
+                  {i === 0 && i < hub && <span className="cu-steps-recap">{`${firstName} ${lastName}`.trim()} · {formatPhoneForDisplay(phone)}</span>}
                   {i === 1 && i < hub && photo && <img className="cu-steps-thumb" src={photo} alt="" />}
                 </div>
               </li>
@@ -758,8 +762,9 @@ function EnrollContent() {
             <p className="cu-lead">We’ll send a code to your email to check it’s yours.</p>
             <FormError message={error} />
             <Field id="ph" label="Phone number" error={err('ph')} valid={ok('ph')}>
-              <input id="ph" className="ag-tf-input ag-tf-num" type="tel" inputMode="numeric" maxLength={11} placeholder="080 0000 0000" autoComplete="tel"
-                value={phone} {...v('ph')} onBlur={() => { touch('ph')(); checkPhone(phone) }} onKeyDown={blockNonDigit} onChange={e => setPhone(digitsOnly(e.target.value).slice(0, 11))} />
+              <PhoneField id="ph" inputClassName="ag-tf-input ag-tf-num" value={phone}
+                inputProps={{ ...v('ph'), onBlur: () => { touch('ph')(); checkPhone(phone) } }}
+                onChange={(stored, e) => { setPhone(stored); setPhoneTyped(t => ({ ...t, ph: e })) }} />
             </Field>
             {phoneTaken === phone && <p className="cu-note cu-taken"><a className="ui-link" href="/customer/login">Sign in instead</a> or use a different number.</p>}
             <Field id="em" label="Email" error={err('em')} valid={ok('em')}
@@ -839,8 +844,8 @@ function EnrollContent() {
               <input id="nok" className="ag-tf-input" autoCapitalize="words" value={nokName} {...v('nok')} onChange={e => setNokName(e.target.value)} />
             </Field>
             <Field id="nokp" label="Their phone number" error={err('nokp')} valid={ok('nokp')}>
-              <input id="nokp" className="ag-tf-input ag-tf-num" type="tel" inputMode="numeric" maxLength={11} placeholder="080 0000 0000"
-                value={nokPhone} {...v('nokp')} onKeyDown={blockNonDigit} onChange={e => setNokPhone(digitsOnly(e.target.value).slice(0, 11))} />
+              <PhoneField id="nokp" inputClassName="ag-tf-input ag-tf-num" value={nokPhone} inputProps={v('nokp')}
+                onChange={(stored, e) => { setNokPhone(stored); setPhoneTyped(t => ({ ...t, nokp: e })) }} />
             </Field>
             <p className="cu-label" id="nokr-label">They are your</p>
             <Choices labelledBy="nokr-label" options={RELATIONS} value={nokRelation} onChange={setNokRelation} />
@@ -1041,7 +1046,7 @@ function EnrollContent() {
               {photo ? <img src={photo} alt="" /> : <span className="ui-avatar" aria-hidden="true">{firstName[0]}{lastName[0]}</span>}
               <div className="cu-person-main">
                 <p className="cu-person-name">{firstName} {lastName}</p>
-                <p className="cu-option-sub">{phone}</p>
+                <p className="cu-option-sub">{formatPhoneForDisplay(phone)}</p>
               </div>
               <button type="button" className="cu-edit" onClick={() => editFromReview('photo')}>Change photo</button>
             </div>
@@ -1049,10 +1054,10 @@ function EnrollContent() {
             <h2 className="cu-h2">About you</h2>
             <dl className="cu-list">
               <Row k="Name" v={`${firstName} ${lastName}`.trim()} onEdit={() => editFromReview('name')} />
-              <Row k="Phone and email" v={<>{phone}<br />{email}</>} onEdit={() => editFromReview('contact')} />
+              <Row k="Phone and email" v={<>{formatPhoneForDisplay(phone)}<br />{email}</>} onEdit={() => editFromReview('contact')} />
               <Row k="Home" v={<>{address}{state && <><br />{lga ? `${lga}, ` : ''}{state}</>}{(dob || gender) && <><br />{[dob && formatDate(dob), gender].filter(Boolean).join(' · ')}</>}</>} onEdit={() => editFromReview('home')} />
               <Row k="BVN" v={bvn ? `•••••••${bvn.slice(-4)}` : 'Not added'} onEdit={() => editFromReview('bvn')} />
-              <Row k="Emergency contact" v={<>{nokName} ({nokRelation}){nokPhone && <><br />{nokPhone}</>}</>} onEdit={() => editFromReview('nok')} />
+              <Row k="Emergency contact" v={<>{nokName} ({nokRelation}){nokPhone && <><br />{formatPhoneForDisplay(nokPhone)}</>}</>} onEdit={() => editFromReview('nok')} />
             </dl>
 
             <h2 className="cu-h2">{plans.length > 1 ? `Savings plans (${plans.length})` : 'Savings plan'}</h2>

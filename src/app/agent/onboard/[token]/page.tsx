@@ -2,9 +2,10 @@
 import DatePicker from '@/components/ui/DatePicker'
 import { useEffect, useState, useRef } from 'react'
 import { useParams } from 'next/navigation'
-import { blockNonDigit, digitsOnly } from '@/lib/numeric'
 import Logo from '@/components/Logo'
 import CameraCapture from '@/components/ui/CameraCapture'
+import PhoneField from '@/components/ui/PhoneField'
+import { formatPhoneForDisplay } from '@/lib/phone'
 
 const STEPS = ['Personal', 'Photo', 'Verify Email', 'Password']
 
@@ -38,6 +39,7 @@ export default function AgentOnboardPage() {
 
   const [step, setStep] = useState(1)
   const [form, setForm] = useState(emptyForm)
+  const [phoneErr, setPhoneErr] = useState({ phone: '', nokPhone: '' })
   const [photo, setPhoto] = useState<string | null>(null)
   const [otpSent, setOtpSent] = useState(false)
   const [otpCode, setOtpCode] = useState('')
@@ -131,9 +133,13 @@ export default function AgentOnboardPage() {
   function validateStep(): boolean {
     setError('')
     if (step === 1) {
+      // A number that was typed but isn't valid yet is stored as '': say what's wrong with it, not just "fill all".
+      if (!form.phone && phoneErr.phone && phoneErr.phone !== 'Enter your phone number.') { setError(`Phone number: ${phoneErr.phone}`); return false }
+      if (!form.nokPhone && phoneErr.nokPhone && phoneErr.nokPhone !== 'Enter your phone number.') { setError(`Next of kin phone: ${phoneErr.nokPhone}`); return false }
       if (!form.firstName || !form.lastName || !form.phone || !form.state || !form.address || !form.nokName || !form.nokPhone) {
         setError('Please fill all required fields'); return false
       }
+      if (form.nokPhone === form.phone) { setError('Use a different number from your own for your next of kin.'); return false }
       if (!form.dob) { setError('Please pick your date of birth'); return false }
       if (!form.gender) { setError('Please select your gender'); return false }
     }
@@ -427,7 +433,9 @@ export default function AgentOnboardPage() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div><label style={lbl}>First Name *</label><input style={inp} placeholder="e.g. Adebayo" value={form.firstName} onChange={e => set('firstName', e.target.value)} /></div>
               <div><label style={lbl}>Last Name *</label><input style={inp} placeholder="e.g. Okafor" value={form.lastName} onChange={e => set('lastName', e.target.value)} /></div>
-              <div><label style={lbl}>Phone Number *</label><input style={inp} type="tel" inputMode="numeric" maxLength={11} placeholder="0809 123 4567" value={form.phone} onKeyDown={blockNonDigit} onChange={e => set('phone', digitsOnly(e.target.value).slice(0, 11))} /></div>
+              <div style={{ gridColumn: '1 / -1' }}><label style={lbl} htmlFor="ob-phone">Phone Number *</label>
+                <PhoneField id="ob-phone" value={form.phone} style={phoneBox} inputStyle={phoneInp}
+                  onChange={(stored, e) => { set('phone', stored); setPhoneErr(p => ({ ...p, phone: e })) }} /></div>
               <div><label style={lbl}>Date of Birth *</label><DatePicker ariaLabel="Date of birth" sheetTitle="Pick your date of birth" allowEmpty yearPicker
                 emptyViewIso={`${new Date().getFullYear() - 30}-01-01`} maxIso={new Date().toLocaleDateString('en-CA')} value={form.dob} onChange={iso => set('dob', iso)} /></div>
               <div>
@@ -447,7 +455,9 @@ export default function AgentOnboardPage() {
               <div style={{ gridColumn: '1 / -1' }}><label style={lbl}>Residential Address *</label><input style={inp} placeholder="Street, Area, State" value={form.address} onChange={e => set('address', e.target.value)} /></div>
               <div><label style={lbl}>NIN</label><input style={inp} placeholder="11-digit NIN" maxLength={11} value={form.nin} onChange={e => set('nin', e.target.value)} /></div>
               <div><label style={lbl}>Next of Kin Name *</label><input style={inp} placeholder="Full name" value={form.nokName} onChange={e => set('nokName', e.target.value)} /></div>
-              <div><label style={lbl}>Next of Kin Phone *</label><input style={inp} type="tel" inputMode="numeric" maxLength={11} placeholder="Phone number" value={form.nokPhone} onKeyDown={blockNonDigit} onChange={e => set('nokPhone', digitsOnly(e.target.value).slice(0, 11))} /></div>
+              <div style={{ gridColumn: '1 / -1' }}><label style={lbl} htmlFor="ob-nok-phone">Next of Kin Phone *</label>
+                <PhoneField id="ob-nok-phone" value={form.nokPhone} style={phoneBox} inputStyle={phoneInp}
+                  onChange={(stored, e) => { set('nokPhone', stored); setPhoneErr(p => ({ ...p, nokPhone: e })) }} /></div>
             </div>
             <div style={btnRow}>
               <button style={btnPrimary} onClick={() => { if (validateStep()) goTo(2) }}>Next: Photo →</button>
@@ -530,7 +540,7 @@ export default function AgentOnboardPage() {
               <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: '#6b7280', marginBottom: 10 }}>Registration Summary</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 13, color: '#6b7280' }}>
                 <div>Name: <strong style={{ color: '#111' }}>{form.firstName} {form.lastName}</strong></div>
-                <div>Phone: <strong style={{ color: '#111' }}>{form.phone}</strong></div>
+                <div>Phone: <strong style={{ color: '#111' }}>{formatPhoneForDisplay(form.phone)}</strong></div>
                 <div>Email: <strong style={{ color: '#1a5c35' }}>{email} ✓</strong></div>
                 <div>State: <strong style={{ color: '#111' }}>{form.state}</strong></div>
                 <div>Photo: <strong style={{ color: photo ? '#1a5c35' : '#e67e22' }}>{photo ? 'Taken' : 'Not taken'}</strong></div>
@@ -553,6 +563,8 @@ const centered: React.CSSProperties = { minHeight: '100dvh', display: 'flex', fl
 const spinner: React.CSSProperties = { width: 40, height: 40, border: '3px solid #d1fae5', borderTop: '3px solid #1a5c35', borderRadius: '50%', animation: 'spin 1s linear infinite' }
 const sectionLabel: React.CSSProperties = { fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.2, color: '#6b7280', marginBottom: 16 }
 const lbl: React.CSSProperties = { display: 'block', fontSize: 11.5, fontWeight: 700, color: '#6b7280', marginBottom: 5 }
+const phoneBox: React.CSSProperties = { border: '1.5px solid #e5e7eb', borderRadius: 10, background: '#fff', padding: '0 12px', marginBottom: 14 }
+const phoneInp: React.CSSProperties = { flex: 1, minWidth: 0, border: 0, outline: 'none', padding: '10px 0', fontSize: 14, background: 'transparent', fontFamily: 'inherit' }
 const inp: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '10px 12px', fontSize: 14, border: '1.5px solid #e5e7eb', borderRadius: 10, background: '#fff', marginBottom: 14, outline: 'none', fontFamily: 'inherit' }
 const btnPrimary: React.CSSProperties = { width: '100%', padding: '13px 20px', background: 'linear-gradient(135deg,#2ecc71,#1a5c35)', border: 'none', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 15, fontWeight: 800, color: '#fff', boxShadow: '0 4px 14px rgba(26,92,53,.3)' }
 const btnOutline: React.CSSProperties = { padding: '12px 20px', background: '#fff', border: '1.5px solid #d1d5db', borderRadius: 12, cursor: 'pointer', fontSize: 14, fontWeight: 600, color: '#374151' }

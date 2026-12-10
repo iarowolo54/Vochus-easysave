@@ -8,7 +8,7 @@ import { signCustomerToken, customerCookieOptions } from '@/lib/customer-auth'
 import { sendMail } from '@/lib/mail'
 import { logAudit } from '@/lib/audit'
 import { normalizeEmail } from '@/lib/email'
-import { normalizePhone } from '@/lib/phone'
+import { normalizePhone, canonicalPhone } from '@/lib/phone'
 import { findIdentityConflict } from '@/lib/identity'
 import { identityConflictResponse } from '@/lib/identity-response'
 import { resolvePlanStartDate, maturityFrom } from '@/lib/saving-plan'
@@ -71,17 +71,23 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json()
-  const { ref, aid, r: rawLinkCode, firstName, lastName, phone, email, dob, address, gender, state, lga, bvn,
-          nokName, nokRelation, nokPhone, photoUrl, dailyAmount, periodDays, goal, password, cadence, plans, startDate, endDate } = body
+  const { ref, aid, r: rawLinkCode, firstName, lastName, phone: rawPhone, email, dob, address, gender, state, lga, bvn,
+          nokName, nokRelation, nokPhone: rawNokPhone, photoUrl, dailyAmount, periodDays, goal, password, cadence, plans, startDate, endDate } = body
 
-  if (!firstName || !lastName || !phone || !email || !address || !nokName || !nokRelation || !nokPhone || !password) {
+  // One stored form per number (0… for Nigeria, +CC… elsewhere) so sign-in and duplicate checks match exactly.
+  const phone = rawPhone ? canonicalPhone(String(rawPhone)) : ''
+  const nokPhone = rawNokPhone ? canonicalPhone(String(rawNokPhone)) : ''
+  if (!firstName || !lastName || !rawPhone || !email || !address || !nokName || !nokRelation || !rawNokPhone || !password) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
   }
 
   // Field rules — the server now enforces what the UI enforces, so a direct
   // POST can't bypass them. (Request/response shape is unchanged.)
-  if (!/^0\d{10}$/.test(String(phone))) {
-    return NextResponse.json({ error: 'Phone must be 11 digits starting with 0' }, { status: 400 })
+  if (!phone) {
+    return NextResponse.json({ error: 'Enter a valid phone number.' }, { status: 400 })
+  }
+  if (!nokPhone) {
+    return NextResponse.json({ error: 'Enter a valid phone number for your emergency contact.' }, { status: 400 })
   }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email))) {
     return NextResponse.json({ error: 'Enter a valid email address' }, { status: 400 })
@@ -89,7 +95,7 @@ export async function POST(req: NextRequest) {
   if (String(address).trim().length < 8) {
     return NextResponse.json({ error: 'Address must be at least 8 characters' }, { status: 400 })
   }
-  if (String(nokPhone) === String(phone)) {
+  if (nokPhone === phone) {
     return NextResponse.json({ error: "Emergency contact's phone must be different from the customer's" }, { status: 400 })
   }
   if (String(password).length < 6) {

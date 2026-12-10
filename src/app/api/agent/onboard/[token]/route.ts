@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { canonicalPhone } from '@/lib/phone'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { logAudit } from '@/lib/audit'
@@ -31,11 +32,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (invite.expiresAt < new Date()) return NextResponse.json({ error: 'Invite expired' }, { status: 410 })
 
   const body = await req.json()
-  const { firstName, lastName, phone, dob, gender, state, lga, address, bvn, nin, nokName, nokPhone, photoUrl, requiredDocs, password } = body
+  const { firstName, lastName, phone: rawPhone, dob, gender, state, lga, address, bvn, nin, nokName, nokPhone: rawNokPhone, photoUrl, requiredDocs, password } = body
 
-  if (!firstName || !lastName || !phone || !state || !address || !nokName || !nokPhone || !password) {
+  if (!firstName || !lastName || !rawPhone || !state || !address || !nokName || !rawNokPhone || !password) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
   }
+  // One stored form per number (0… for Nigeria, +CC… elsewhere) so sign-in and duplicate checks match exactly.
+  const phone = canonicalPhone(String(rawPhone))
+  if (!phone) return NextResponse.json({ error: 'Enter a valid phone number.' }, { status: 400 })
+  const nokPhone = canonicalPhone(String(rawNokPhone))
+  if (!nokPhone) return NextResponse.json({ error: 'Enter a valid phone number for your next of kin.' }, { status: 400 })
+  if (nokPhone === phone) return NextResponse.json({ error: 'Use a different number from your own for your next of kin.' }, { status: 400 })
   if (gender !== 'Male' && gender !== 'Female') {
     return NextResponse.json({ error: 'Please select your gender' }, { status: 400 })
   }

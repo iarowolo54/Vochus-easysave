@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { phoneForLookup, phoneLookupForms } from '@/lib/phone'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
@@ -10,7 +11,8 @@ export async function POST(req: NextRequest) {
   if (limited) return limited
 
   const body = await readBody(req)
-  const phone = text(body.phone)
+  const rawPhone = text(body.phone)
+  const phone = phoneForLookup(rawPhone)
   const code = text(body.code)
   const newPassword = typeof body.newPassword === 'string' ? body.newPassword : ''
   if (!phone || !code || !newPassword) {
@@ -20,7 +22,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 })
   }
 
-  const customer = await prisma.customer.findFirst({ where: { phone, status: { not: 'Converted' } } })
+  const customer = await prisma.customer.findFirst({ where: { phone: { in: phoneLookupForms(rawPhone) }, status: { not: 'Converted' } } })
   const redeemed = customer ? await redeemResetCode('customer', customer.id, text(body.resetId), code) : null
   if (!customer || !redeemed) {
     return NextResponse.json({ error: INVALID_CODE_MESSAGE }, { status: 400 })
