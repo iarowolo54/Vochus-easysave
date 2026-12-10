@@ -2,7 +2,7 @@ import { codeEmailMessage } from '@/lib/email-template'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCustomerSession } from '@/lib/customer-auth'
 import { prisma } from '@/lib/prisma'
-import { excludeExpiredPending, IN_FLIGHT_REDEMPTION_STATUSES, isExpiredPending } from '@/lib/redemption-statuses'
+import { excludeExpiredPending, IN_FLIGHT_REDEMPTION_STATUSES, inCurrentTerm, isExpiredPending } from '@/lib/redemption-statuses'
 import { logAudit } from '@/lib/audit'
 import { redemptionDeduction, planHasCashDeposit } from '@/lib/wallet-rates'
 import { collectionFee } from '@/lib/commission-ledger'
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
   if (plan.balance <= 0) return NextResponse.json({ error: 'No balance to redeem' }, { status: 400 })
 
   const pending = await prisma.earlyRedemption.findFirst({
-    where: { savingsPlanId: plan.id, status: { in: IN_FLIGHT_REDEMPTION_STATUSES }, ...excludeExpiredPending() },
+    where: { savingsPlanId: plan.id, status: { in: IN_FLIGHT_REDEMPTION_STATUSES }, ...excludeExpiredPending(), ...inCurrentTerm(plan.cycleStartedAt) },
   })
   if (pending) return NextResponse.json({ error: 'You already have a pending redemption request' }, { status: 409 })
 

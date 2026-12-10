@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { excludeExpiredPending, IN_FLIGHT_REDEMPTION_STATUSES } from '@/lib/redemption-statuses'
+import { excludeExpiredPending, IN_FLIGHT_REDEMPTION_STATUSES, inCurrentTerm } from '@/lib/redemption-statuses'
 import { describeOpenRequest } from '@/lib/redemption-open-request'
 import { sendSMS } from '@/lib/kudisms'
 import { collectionCodeChannels } from '@/lib/customer-channels'
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
     const nameCheckHeld = isBank && !accountNameMatches(typedAccountName!, plan.customer)
 
     const existing = await prisma.earlyRedemption.findFirst({
-      where: { savingsPlanId: planId, status: { in: IN_FLIGHT_REDEMPTION_STATUSES }, ...excludeExpiredPending() },
+      where: { savingsPlanId: planId, status: { in: IN_FLIGHT_REDEMPTION_STATUSES }, ...excludeExpiredPending(), ...inCurrentTerm(plan.cycleStartedAt) },
     })
     if (existing) return NextResponse.json({ error: 'A pending redemption request already exists for this customer', openRequest: describeOpenRequest(existing) }, { status: 409 })
 

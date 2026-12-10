@@ -19,5 +19,9 @@ export const excludeExpiredPending = (now = new Date()) => ({
   OR: [{ status: { not: 'Pending' } }, { tokenExpiry: null }, { tokenExpiry: { gte: now } }],
 })
 
+/** A reopened plan starts a new term: requests made before it (its earlier, already paid-out redemption) belong to the
+ *  old term and must not block redeeming the new one. Spread next to the status filter; null = the plan's whole life. */
+export const inCurrentTerm = (cycleStartedAt: Date | null | undefined) => (cycleStartedAt ? { requestedAt: { gte: cycleStartedAt } } : {})
+
 /** Agent-withdrawal statuses that are still in progress (no new request allowed, shown as pending). */
 export const IN_FLIGHT_WITHDRAWAL_STATUSES = ['Pending', 'AwaitingOTP', 'Processing', 'Finalizing']

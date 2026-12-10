@@ -7,7 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { redemptionDeduction, planHasCashDeposit } from '@/lib/wallet-rates'
 import { collectionFee } from '@/lib/commission-ledger'
 import { money } from '@/lib/wallet-guard'
-import { AWAITING_ACTION_REDEMPTION_STATUSES, excludeExpiredPending, IN_FLIGHT_REDEMPTION_STATUSES } from '@/lib/redemption-statuses'
+import { AWAITING_ACTION_REDEMPTION_STATUSES, excludeExpiredPending, IN_FLIGHT_REDEMPTION_STATUSES, inCurrentTerm } from '@/lib/redemption-statuses'
 import { balanceUnchanged, readyToFinalize } from '@/lib/redemption-balance'
 import { notifications, notify } from '@/lib/notifications'
 import { heldForNameCheck } from '@/lib/payout-account'
@@ -150,7 +150,7 @@ export async function POST(req: Request) {
   if (!plan) return NextResponse.json({ error: 'Savings plan not found' }, { status: 404 })
 
   const existing = await prisma.earlyRedemption.findFirst({
-    where: { savingsPlanId, status: { in: [...IN_FLIGHT_REDEMPTION_STATUSES, 'Processing'] }, ...excludeExpiredPending() },
+    where: { savingsPlanId, status: { in: [...IN_FLIGHT_REDEMPTION_STATUSES, 'Processing'] }, ...excludeExpiredPending(), ...inCurrentTerm(plan.cycleStartedAt) },
     select: { id: true },
   })
   if (existing) return NextResponse.json({ error: 'This plan already has a request in progress' }, { status: 409 })
