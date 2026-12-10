@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { phoneForLookup } from '@/lib/phone'
+import { phoneLookupForms } from '@/lib/phone'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       OR: [
         { agentId: id.toUpperCase() },
         { agentId: id },
-        { phone: phoneForLookup(id) },
+        { phone: { in: phoneLookupForms(id) } },
       ],
     },
   })

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { phoneForLookup } from '@/lib/phone'
+import { phoneForLookup, phoneLookupForms } from '@/lib/phone'
 import bcrypt from 'bcryptjs'
 import { createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
   }
 
   const customer = await prisma.customer.findFirst({
-    where: { phone },
+    where: { phone: { in: phoneLookupForms(rawPhone) } },
   })
 
   if (!customer || !customer.password) {

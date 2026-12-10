@@ -113,3 +113,9 @@ export function formatPhoneForDisplay(stored: string): string {
 export function phoneForLookup(raw: string): string {
   return canonicalPhone(raw) ?? raw.trim()
 }
+
+/** Every stored spelling worth trying for what was typed: the canonical form, then the input as typed (older
+ * records may hold `+234…` exactly). Use as `where: { phone: { in: phoneLookupForms(raw) } }`. */
+export function phoneLookupForms(raw: string): string[] {
+  return [...new Set([phoneForLookup(raw), raw.trim()])].filter(Boolean)
+}

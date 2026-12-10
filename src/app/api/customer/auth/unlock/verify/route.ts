@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { phoneForLookup } from '@/lib/phone'
+import { phoneForLookup, phoneLookupForms } from '@/lib/phone'
 import { prisma } from '@/lib/prisma'
 import { unlockAccount } from '@/lib/login-attempt'
 import { logAudit } from '@/lib/audit'
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
 
   const phone = phoneForLookup(rawPhone)
   const customer = await prisma.customer.findFirst({
-    where: { phone },
+    where: { phone: { in: phoneLookupForms(rawPhone) } },
     select: { id: true, firstName: true, lastName: true, customerId: true },
   })
   // Neutral failure whether or not the account exists.

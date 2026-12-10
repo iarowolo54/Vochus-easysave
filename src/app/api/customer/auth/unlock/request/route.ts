@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { phoneForLookup } from '@/lib/phone'
+import { phoneForLookup, phoneLookupForms } from '@/lib/phone'
 import { prisma } from '@/lib/prisma'
 import { isPhoneLocked } from '@/lib/login-attempt'
 import { limitByIp, newResetId } from '@/lib/password-reset'
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   let resetId = newResetId()
   try {
     const customer = await prisma.customer.findFirst({
-      where: { phone },
+      where: { phone: { in: phoneLookupForms(rawPhone) } },
       select: { id: true, email: true, emailVerifiedAt: true, phone: true, firstName: true },
     })
     const issued = customer && (await isPhoneLocked(phone)) ? await requestUnlockOtp(customer, Date.now(), undefined, clientIp(req)) : null

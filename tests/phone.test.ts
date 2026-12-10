@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parsePhoneInput, canonicalPhone, phoneForLookup, isNigerianPhone, splitStoredPhone, formatPhoneForDisplay, normalizePhone } from '../src/lib/phone'
+import { parsePhoneInput, canonicalPhone, phoneForLookup, phoneLookupForms, isNigerianPhone, splitStoredPhone, formatPhoneForDisplay, normalizePhone } from '../src/lib/phone'
 import { allCountries, PINNED_COUNTRIES } from '../src/lib/phone-countries'
 
 test('Nigerian spellings all store as 0 + 10 digits', () => {
@@ -63,4 +63,10 @@ test('phoneForLookup: canonical when valid, trimmed input otherwise (so a bad nu
   assert.equal(phoneForLookup(' +234 809 123 4567 '), '08091234567')
   assert.equal(phoneForLookup('+447911123456'), '+447911123456')
   assert.equal(phoneForLookup(' abc '), 'abc')
+})
+
+test('phoneLookupForms: canonical first, plus exactly what was typed (legacy +234 records still match)', () => {
+  assert.deepEqual(phoneLookupForms(' +2348091234567 '), ['08091234567', '+2348091234567'])
+  assert.deepEqual(phoneLookupForms('08091234567'), ['08091234567'])
+  assert.deepEqual(phoneLookupForms('AGT-00001'), ['AGT-00001'])
 })

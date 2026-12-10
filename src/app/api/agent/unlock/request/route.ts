@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { phoneForLookup } from '@/lib/phone'
+import { phoneLookupForms } from '@/lib/phone'
 import { prisma } from '@/lib/prisma'
 import { sendSMS } from '@/lib/kudisms'
 import { sendMail } from '@/lib/mail'
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
         OR: [
           { agentId: id.toUpperCase() },
           { agentId: id },
-          { phone: phoneForLookup(raw) },
+          { phone: { in: phoneLookupForms(raw) } },
         ],
       },
     })
