@@ -22,7 +22,7 @@ function useReferral(): Info | null {
   return info
 }
 
-/** The last row of the balance card: referral bonus balance, the customer's code, and a way to the referral page. */
+/** The last row of the balance card: referral bonus balance and a way to the referral page, where the link is shared. */
 export function ReferralBalanceRow({ hideAmounts }: { hideAmounts: boolean }) {
   const info = useReferral()
   if (!info) return null
@@ -31,9 +31,7 @@ export function ReferralBalanceRow({ hideAmounts }: { hideAmounts: boolean }) {
       <Icons.gift size={20} className="rf-row-icon" aria-hidden="true" />
       <span className="rf-row-main">
         <span className="rf-row-title">Referral bonus</span>
-        <span className="rf-row-sub">
-          Your code <span className="rf-card-code">{info.code}</span>
-        </span>
+        <span className="rf-row-sub">Share your link</span>
       </span>
       <span className="rf-row-amount">{hideAmounts ? '₦ ••••' : formatNaira(info.balance)}</span>
       <Icons.next size={20} className="rf-row-chev" aria-hidden="true" />

@@ -925,6 +925,7 @@
 .admin-root .am-strong { font-weight: 700; }
 .admin-root .am-acct { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 20px; font-weight: 700; letter-spacing: 0.02em; color: var(--text); }
 .admin-root .am-acct-sm { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; font-weight: 600; color: var(--text); }
+.admin-root .bw-acct { -webkit-user-select: all; user-select: all; }
 .admin-root .am-pos { color: var(--accent2); font-weight: 600; }
 .admin-root .am-neg { color: var(--red); font-weight: 600; }
 .admin-root .am-warn { color: var(--amber); font-weight: 700; }

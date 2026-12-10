@@ -17,6 +17,8 @@ export default function BonusWithdrawalsPage() {
   const [status, setStatus] = useState<Status>('Pending')
   const [rows, setRows] = useState<Row[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [viewing, setViewing] = useState<Row | null>(null)
+  const [copied, setCopied] = useState(false)
   const [paying, setPaying] = useState<Row | null>(null)
   const [rejecting, setRejecting] = useState<Row | null>(null)
   const [note, setNote] = useState('')
@@ -42,11 +44,20 @@ export default function BonusWithdrawalsPage() {
       })
       const d = await res.json().catch(() => ({})) as { error?: string }
       if (!res.ok) { setErr(d.error ?? 'That didn’t go through. Try again.'); return }
-      setPaying(null); setRejecting(null); setNote('')
+      setPaying(null); setRejecting(null); setViewing(null); setNote('')
       toast(decision === 'Paid' ? 'Marked as paid. The customer has been told.' : 'Rejected. The money is back in their referral bonus.', 'success')
       load()
     } catch { setErr('We couldn’t reach the server. Try again.') }
     finally { setBusy(false) }
+  }
+
+  async function copyNumber(num: string) {
+    try {
+      await navigator.clipboard.writeText(num)
+      setCopied(true); setTimeout(() => setCopied(false), 2000)
+    } catch {
+      toast('Couldn’t copy. Press and hold the number to copy it.', 'error')
+    }
   }
 
   const who = (r: Row) => `${r.customer.firstName} ${r.customer.lastName}`
@@ -81,10 +92,7 @@ export default function BonusWithdrawalsPage() {
                       </td>
                       {status === 'Pending' && (
                         <td data-label="">
-                          <div className="a-row-actions">
-                            <button type="button" className="btn btn-sm btn-green" onClick={() => { setErr(''); setPaying(r) }}>Mark paid</button>
-                            <button type="button" className="btn btn-sm btn-outline" onClick={() => { setErr(''); setNote(''); setRejecting(r) }}>Reject</button>
-                          </div>
+                          <button type="button" className="btn btn-sm btn-outline" onClick={() => { setCopied(false); setViewing(r) }} aria-label={`View request from ${who(r)}`}>View</button>
                         </td>
                       )}
                     </tr>
@@ -95,6 +103,42 @@ export default function BonusWithdrawalsPage() {
           )}
       </section>
 
+      {viewing && !paying && !rejecting && (
+        <Modal icon="gift" title="Bonus withdrawal" sub={`${who(viewing)} · ${viewing.customer.customerId}`} onClose={() => setViewing(null)}
+          footer={<>
+            <button type="button" className="btn btn-outline" onClick={() => { setErr(''); setNote(''); setRejecting(viewing) }}>Reject</button>
+            <button type="button" className="btn btn-green" onClick={() => { setErr(''); setPaying(viewing) }}>Mark paid</button>
+          </>}>
+          <div className="dlg-hero">
+            <div className="dlg-hero-lbl">Amount to send</div>
+            <div className="dlg-hero-amt">{naira(viewing.amount)}</div>
+          </div>
+          {!accountNameMatches(viewing.customer, viewing.accountName) && (
+            <p className="a-alert a-alert-a cm-gap" role="status">The account name doesn’t match {who(viewing)}. Call them on {viewing.customer.phone} before paying.</p>
+          )}
+          <div className="cm-sec">
+            <h3 className="cm-sec-title">Pay to</h3>
+            <dl className="dlg-ledger">
+              <div><dt>Account number</dt><dd>
+                <span className="am-acct bw-acct">{viewing.accountNumber}</span>{' '}
+                <button type="button" className="btn btn-sm btn-outline" onClick={() => copyNumber(viewing.accountNumber)} aria-live="polite">{copied ? 'Copied' : 'Copy'}</button>
+              </dd></div>
+              <div><dt>Account name</dt><dd>{viewing.accountName}</dd></div>
+              <div><dt>Bank</dt><dd>{viewing.bankName}</dd></div>
+            </dl>
+          </div>
+          <div className="cm-sec">
+            <h3 className="cm-sec-title">Customer</h3>
+            <dl className="dlg-ledger">
+              <div><dt>Name</dt><dd>{who(viewing)}</dd></div>
+              <div><dt>Customer ID</dt><dd>{viewing.customer.customerId}</dd></div>
+              <div><dt>Phone</dt><dd><a href={`tel:${viewing.customer.phone}`}>{viewing.customer.phone}</a></dd></div>
+              <div><dt>Asked</dt><dd>{dateTime(viewing.requestedAt)}</dd></div>
+              <div><dt>Reference</dt><dd>{viewing.ref}</dd></div>
+            </dl>
+          </div>
+        </Modal>
+      )}
       {paying && (
         <ConfirmModal title={`Mark ${naira(paying.amount)} as paid?`} confirmLabel="Mark paid" busy={busy} error={err || undefined} icon="gift"
           body={<>Only once you’ve sent {naira(paying.amount)} to <b>{paying.accountName}</b>, {paying.bankName} {paying.accountNumber}. Check the account name in your bank app before paying.{!accountNameMatches(paying.customer, paying.accountName) && <> <b>The account name doesn’t match {who(paying)}.</b> Call them on {paying.customer.phone} first.</>}</>}
