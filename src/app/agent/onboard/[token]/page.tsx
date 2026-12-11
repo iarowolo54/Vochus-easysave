@@ -460,7 +460,7 @@ export default function AgentOnboardPage() {
                 </div>
                 <div><label style={lbl}>LGA / Area</label><input style={inp} placeholder="e.g. Lagos Mainland" value={form.lga} onChange={e => set('lga', e.target.value)} /></div>
               </> : (
-                <div><label style={lbl}>Town or City *</label><input style={inp} maxLength={80} autoComplete="address-level2" placeholder="e.g. London" value={form.city} onChange={e => set('city', e.target.value)} /></div>
+                <div style={{ gridColumn: '1 / -1' }}><label style={lbl}>Town or City *</label><input style={inp} maxLength={80} autoComplete="address-level2" placeholder="e.g. London" value={form.city} onChange={e => set('city', e.target.value)} /></div>
               )}
               <div style={{ gridColumn: '1 / -1' }}><label style={lbl}>Residential Address *</label><input style={inp} placeholder="Street, Area, State" value={form.address} onChange={e => set('address', e.target.value)} /></div>
               <div><label style={lbl}>NIN</label><input style={inp} placeholder="11-digit NIN" maxLength={11} value={form.nin} onChange={e => set('nin', e.target.value)} /></div>
