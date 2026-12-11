@@ -9,6 +9,7 @@ import { sendMail } from '@/lib/mail'
 import { logAudit } from '@/lib/audit'
 import { normalizeEmail } from '@/lib/email'
 import { normalizePhone, canonicalPhone } from '@/lib/phone'
+import { validateResidence } from '@/lib/residence'
 import { findIdentityConflict } from '@/lib/identity'
 import { identityConflictResponse } from '@/lib/identity-response'
 import { resolvePlanStartDate, maturityFrom } from '@/lib/saving-plan'
@@ -18,7 +19,7 @@ import { enrolRateLimiter, clientIp } from '@/lib/rate-limit'
 import { checkLoginThrottle, recordLoginFailure, clearLoginThrottle } from '@/lib/login-attempt'
 import { sendLoginAlert } from '@/lib/login-alert'
 import { alertEmailFor } from '@/lib/email-alerts'
-import { validateDob, validateGender, validateState, validateLga } from '@/lib/customer-fields'
+import { validateDob, validateGender } from '@/lib/customer-fields'
 import { referralOnApproval, REFERRER_SELECT, linkReferrerError, LINK_CLOSED } from '@/lib/referral'
 import { newReferralCode, normalizeReferralCode } from '@/lib/referral-code'
 import { inviteClosedMessage, referralInviteState } from '@/lib/referral-invite'
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json()
-  const { ref, aid, r: rawLinkCode, firstName, lastName, phone: rawPhone, email, dob, address, gender, state, lga, bvn,
+  const { ref, aid, r: rawLinkCode, firstName, lastName, phone: rawPhone, email, dob, address, gender, state, lga, country, city, bvn,
           nokName, nokRelation, nokPhone: rawNokPhone, photoUrl, dailyAmount, periodDays, goal, password, cadence, plans, startDate, endDate } = body
 
   // One stored form per number (0… for Nigeria, +CC… elsewhere) so sign-in and duplicate checks match exactly.
@@ -109,13 +110,12 @@ export async function POST(req: NextRequest) {
   const dobCheck = validateDob(dob)
   if (!dobCheck.ok) return NextResponse.json({ error: dobCheck.error }, { status: 400 })
 
-  // Gender, state and LGA are required; the LGA must belong to the state (#18).
+  // Gender is required. Where they live: in Nigeria state + LGA (the LGA must belong to the state, #18); anywhere
+  // else a town or city. A missing country is Nigeria, so older app builds keep working.
   const genderCheck = validateGender(gender)
   if (!genderCheck.ok) return NextResponse.json({ error: genderCheck.error }, { status: 400 })
-  const stateCheck = validateState(state)
-  if (!stateCheck.ok) return NextResponse.json({ error: stateCheck.error }, { status: 400 })
-  const lgaCheck = validateLga(stateCheck.value, lga)
-  if (!lgaCheck.ok) return NextResponse.json({ error: lgaCheck.error }, { status: 400 })
+  const residence = validateResidence({ country, state, lga, city })
+  if (!residence.ok) return NextResponse.json({ error: residence.error }, { status: 400 })
   if (dailyAmount !== undefined && dailyAmount !== null && dailyAmount !== '') {
     const da = Number(dailyAmount)
     if (!isFinite(da) || da < 0) return NextResponse.json({ error: 'Daily amount cannot be negative' }, { status: 400 })
@@ -283,8 +283,10 @@ export async function POST(req: NextRequest) {
       dob: dobCheck.value,
       address,
       gender: genderCheck.value,
-      state: stateCheck.value,
-      lga: lgaCheck.value,
+      state: residence.value.state,
+      lga: residence.value.lga,
+      country: residence.value.country,
+      city: residence.value.city,
       bvn: bvn || null,
       nokName,
       nokRelation,
