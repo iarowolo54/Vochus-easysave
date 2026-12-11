@@ -1864,3 +1864,6 @@
   .admin-root .bm-head-actions .btn { flex: 1 1 auto; justify-content: center; }
   .admin-root .bm-email-frame { height: 380px; }
 }
+/* Analytics: Nigeria and abroad — two cards side by side, stacked on narrow screens. */
+.admin-root .an-res { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.admin-root .an-res .stats-grid { margin-bottom: 8px; }

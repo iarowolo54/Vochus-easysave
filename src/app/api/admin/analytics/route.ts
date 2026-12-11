@@ -3,6 +3,7 @@ import { requireAdminArea, requirePermission } from '@/lib/admin-guard'
 import type { ScreenKey } from '@/lib/permissions'
 import { prisma } from '@/lib/prisma'
 import { buildAnalytics } from '@/lib/analytics'
+import { residenceSplit } from '@/lib/residence'
 
 const RANGES = [7, 30, 90]
 const DAY_MS = 86_400_000
@@ -33,8 +34,8 @@ export async function GET(req: NextRequest) {
           select: { createdAt: true, amount: true, feeTaken: true, customerId: true, planId: true, agentId: true },
         })
       : none,
-    customersOk ? prisma.customer.findMany({ where: { createdAt: { gte: signupsSince } }, select: { createdAt: true } }) : none,
-    customersOk ? prisma.agent.findMany({ where: { createdAt: { gte: signupsSince } }, select: { createdAt: true } }) : none,
+    customersOk ? prisma.customer.findMany({ where: { createdAt: { gte: signupsSince } }, select: { createdAt: true, country: true } }) : none,
+    customersOk ? prisma.agent.findMany({ where: { createdAt: { gte: signupsSince } }, select: { createdAt: true, country: true } }) : none,
     money ? prisma.savingsPlan.findMany({ where: { status: 'Active' }, select: { id: true, startDate: true, source: true } }) : none,
     commission ? prisma.commissionLedger.findMany({ where: { createdAt: { gte: since } }, select: { party: true, source: true, amount: true, createdAt: true } }) : none,
     agentsOk ? prisma.agent.findMany({ where: { status: 'Active' }, select: { id: true, agentId: true, name: true, createdAt: true } }) : none,
@@ -46,10 +47,25 @@ export async function GET(req: NextRequest) {
     money ? prisma.agentWithdrawal.findMany({ where: { status: 'Approved', decidedAt: { gte: since } }, select: { amount: true, decidedAt: true } }) : none,
   ])
 
+  // Where people live, all time: online customers (not those who became agents, who count as agents) and every agent
+  // who wasn't turned down. Cash customers are registered in person in Nigeria, so they're left out.
+  const [onlineByCountry, agentsByCountry] = await Promise.all([
+    customersOk
+      ? prisma.customer.groupBy({ by: ['country'], where: { type: 'online', status: { not: 'Converted' } }, _count: { _all: true } })
+      : Promise.resolve([]),
+    agentsOk ? prisma.agent.groupBy({ by: ['country'], where: { status: { not: 'Rejected' } }, _count: { _all: true } }) : Promise.resolve([]),
+  ])
+  const residence = {
+    ...(customersOk && { onlineCustomers: residenceSplit(onlineByCountry.map(g => ({ country: g.country, count: g._count._all }))) }),
+    ...(agentsOk && { agents: residenceSplit(agentsByCountry.map(g => ({ country: g.country, count: g._count._all }))) }),
+  }
+
   const r = buildAnalytics({
     deposits,
     customerDates: customers.map(c => c.createdAt),
     agentDates: agentSignups.map(a => a.createdAt),
+    customerAbroadDates: customers.filter(c => c.country !== 'NG').map(c => c.createdAt),
+    agentAbroadDates: agentSignups.filter(a => a.country !== 'NG').map(a => a.createdAt),
     activePlans,
     ledger,
     activeAgents,
@@ -78,5 +94,6 @@ export async function GET(req: NextRequest) {
     ...(agentsOk && { topAgents, idleAgents }),
     ...(loansOk && { loans: loanBook }),
     ...(customersOk && { growth }),
+    ...((customersOk || agentsOk) && { residence }),
   })
 }

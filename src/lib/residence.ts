@@ -36,3 +36,20 @@ export function residenceLine(r: { country?: string | null; state?: string | nul
   if (country === 'NG') return [r.lga, r.state].filter(Boolean).join(', ')
   return [r.city, countryName(country)].filter(Boolean).join(', ')
 }
+
+export type ResidenceSplit = { total: number; nigeria: number; abroad: number; countries: { iso: CountryIso; name: string; count: number }[] }
+
+/** Counts per country → Nigeria vs abroad, with the abroad countries largest first (ties by name). */
+export function residenceSplit(rows: { country: string | null; count: number }[]): ResidenceSplit {
+  let nigeria = 0
+  const abroad = new Map<string, number>()
+  for (const r of rows) {
+    const c = r.country || 'NG'
+    if (c === 'NG') nigeria += r.count
+    else abroad.set(c, (abroad.get(c) ?? 0) + r.count)
+  }
+  const countries = [...abroad].map(([iso, count]) => ({ iso, name: countryName(iso), count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+  const abroadTotal = countries.reduce((s, c) => s + c.count, 0)
+  return { total: nigeria + abroadTotal, nigeria, abroad: abroadTotal, countries }
+}
