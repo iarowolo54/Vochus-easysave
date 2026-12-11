@@ -18,6 +18,8 @@ model Agent {
   name                String
   location            String
   address             String?
+  /// ISO-3166 alpha-2 country the agent lives in (location holds "state, lga" in Nigeria, "city, country" elsewhere).
+  country             String                 @default("NG")
   dob                 String?
   gender              String?
   bvn                 String?
@@ -128,6 +130,9 @@ model Customer {
   gender              String?
   state               String?
   lga                 String?
+  /// ISO-3166 alpha-2 country the customer lives in. Nigeria uses state/lga; anywhere else uses city.
+  country             String                 @default("NG")
+  city                String?
   bvn                 String?
   nokName             String
   nokRelation         String
