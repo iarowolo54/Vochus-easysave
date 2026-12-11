@@ -13,6 +13,9 @@ export type AnalyticsInput = {
   deposits: DepositRow[] // from the start of the previous period
   customerDates: Date[] // sign-ups from the start of the period
   agentDates: Date[]
+  /** Sign-up dates of online customers / agents who live outside Nigeria (same window as above). */
+  customerAbroadDates?: Date[]
+  agentAbroadDates?: Date[]
   activePlans: { id: string; startDate: Date; source: string }[]
   ledger?: LedgerRow[] // commission ledger rows from the start of the previous period
   activeAgents?: AgentRow[]
@@ -26,7 +29,7 @@ export type Bucket = { start: string; deposits: number; customers: number; agent
 const key = (ms: number) => new Date(ms + WAT_MS).toISOString().slice(0, 10)
 const startOfWatDay = (ms: number) => Math.floor((ms + WAT_MS) / DAY_MS) * DAY_MS - WAT_MS
 
-export function buildAnalytics({ deposits, customerDates, agentDates, activePlans, ledger = [], activeAgents = [], loans = [], outflows = [], days, now = new Date() }: AnalyticsInput) {
+export function buildAnalytics({ deposits, customerDates, agentDates, customerAbroadDates = [], agentAbroadDates = [], activePlans, ledger = [], activeAgents = [], loans = [], outflows = [], days, now = new Date() }: AnalyticsInput) {
   const t = now.getTime()
   const start = startOfWatDay(t) - (days - 1) * DAY_MS
   const prevStart = start - days * DAY_MS
@@ -56,6 +59,9 @@ export function buildAnalytics({ deposits, customerDates, agentDates, activePlan
   let newCustomers = 0, newAgents = 0
   for (const d of customerDates) { const ms = d.getTime(); if (ms >= start && ms <= t) { newCustomers++; buckets[at(ms)].customers++ } }
   for (const d of agentDates) { const ms = d.getTime(); if (ms >= start && ms <= t) { newAgents++; buckets[at(ms)].agents++ } }
+  const inPeriod = (d: Date) => d.getTime() >= start && d.getTime() <= t
+  const newCustomersAbroad = customerAbroadDates.filter(inPeriod).length
+  const newAgentsAbroad = agentAbroadDates.filter(inPeriod).length
 
   // A plan that began over a week ago and has taken no deposit for a week is "quiet".
   const quiet = activePlans.filter(p => p.startDate.getTime() < quietFrom && !recentPlans.has(p.id)).length
@@ -112,7 +118,7 @@ export function buildAnalytics({ deposits, customerDates, agentDates, activePlan
     days, bucketDays, buckets,
     deposits: { total: Math.round(total), count, fees: Math.round(fees), prevTotal: Math.round(prevTotal), prevCount, average: count ? Math.round(total / count) : 0 },
     savers: { active: savers.size, activePlans: activePlans.length, quiet, quietDays: QUIET_DAYS },
-    growth: { newCustomers, newAgents },
+    growth: { newCustomers, newAgents, newCustomersAbroad, newAgentsAbroad },
     plansBySource: bySource,
   }
 }

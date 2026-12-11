@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { channelsFor, estimate, fillPlaceholders, normalizePhone, parseBulkRequest, type Draft } from '../src/lib/bulk-audience'
+import { canText, channelsFor, estimate, fillPlaceholders, normalizePhone, parseBulkRequest, type Draft } from '../src/lib/bulk-audience'
 
 const cust = (type: string, email: string | null, emailConfirmed: boolean) =>
   ({ kind: 'customer' as const, type, phone: '08030000000', email, emailConfirmed })
@@ -95,4 +95,31 @@ test('M2: one Nigerian number in any format is the same number', () => {
 test('M6: a subject with a line break is refused', () => {
   const r = parseBulkRequest({ ...base, groups: ['online'], emailSubject: 'Hello\nBcc: x@y.z' }, now)
   assert.ok(!r.ok && r.errors.emailSubject)
+})
+
+test('a number from abroad is never texted; usual mode emails them when the send has an email', () => {
+  const abroad = { kind: 'agent' as const, phone: '+447911123456', email: 'a@b.uk', emailConfirmed: true }
+  assert.deepEqual(channelsFor(abroad, 'usual'), [], 'no email written: nothing to send')
+  assert.deepEqual(channelsFor(abroad, 'usual', true), ['email'])
+  assert.deepEqual(channelsFor(abroad, 'sms'), [])
+  assert.deepEqual(channelsFor(abroad, 'both'), ['email'])
+  assert.deepEqual(channelsFor({ ...abroad, emailConfirmed: false }, 'usual', true), [])
+  // a Nigerian number written the international way is still textable
+  assert.deepEqual(channelsFor({ ...abroad, phone: '+2348030000000' }, 'usual', true), ['sms'])
+  assert.equal(canText('+447911123456'), false)
+  assert.equal(canText('2348030000000'), true)
+  assert.equal(canText(null), false)
+})
+
+test('where: parsed, defaults to all, and an abroad send drops Nigerian places', () => {
+  const base = { groups: ['agents'], channelMode: 'usual', smsText: 'Hi', emailSubject: 'Hi', emailBody: 'Hi', idemKey: 'abcdefgh-1234' }
+  const now = new Date()
+  const a = parseBulkRequest({ ...base, where: 'abroad', states: ['Lagos'], lgas: ['Ikeja'] }, now)
+  assert.ok(a.ok)
+  if (a.ok) { assert.equal(a.value.filters.where, 'abroad'); assert.deepEqual(a.value.filters.states, []); assert.deepEqual(a.value.filters.lgas, []) }
+  const b = parseBulkRequest({ ...base, where: 'mars' }, now)
+  assert.ok(b.ok && b.value.filters.where === 'all')
+  // an abroad send needs the email written even in the usual mode
+  const c = parseBulkRequest({ ...base, where: 'abroad', emailSubject: '', emailBody: '' }, now)
+  assert.ok(!c.ok && 'emailBody' in c.errors)
 })

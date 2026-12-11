@@ -11,6 +11,7 @@ export type Draft = {
   states: string[]
   lgas: string[]
   status: BulkFilters['status']
+  where: NonNullable<BulkFilters['where']>
   noSavingDays: string
   picked: Picked[]
   channelMode: ChannelMode
@@ -20,13 +21,13 @@ export type Draft = {
 }
 
 export const EMPTY_DRAFT: Draft = {
-  groups: [], agentIds: [], states: [], lgas: [], status: 'active', noSavingDays: '', picked: [],
+  groups: [], agentIds: [], states: [], lgas: [], status: 'active', where: 'all', noSavingDays: '', picked: [],
   channelMode: 'usual', smsText: '', emailSubject: '', emailBody: '',
 }
 
 export function requestBody(d: Draft, extra: { idemKey: string; scheduledAt: string | null }) {
   return {
-    groups: d.groups, agentIds: d.agentIds, states: d.states, lgas: d.lgas, status: d.status,
+    groups: d.groups, agentIds: d.agentIds, states: d.states, lgas: d.lgas, status: d.status, where: d.where,
     noSavingDays: d.noSavingDays.trim() === '' ? null : Number(d.noSavingDays),
     pickedCustomerIds: d.picked.filter(p => p.kind === 'customer').map(p => p.id),
     pickedAgentIds: d.picked.filter(p => p.kind === 'agent').map(p => p.id),

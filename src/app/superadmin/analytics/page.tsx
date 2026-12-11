@@ -6,10 +6,13 @@ import Link from 'next/link'
 import { useCountUp } from '@/components/ui/Amount'
 import { Empty, LoadError, PageHeader, Segmented, naira } from '../_components/admin-ui'
 import type { buildAnalytics } from '@/lib/analytics'
+import type { ResidenceSplit } from '@/lib/residence'
 
 // Blocks the actor may not see are absent from the response.
 type Full = ReturnType<typeof buildAnalytics>
-type Analytics = Pick<Full, 'days' | 'bucketDays' | 'buckets'> & Partial<Pick<Full, 'deposits' | 'savers' | 'plansBySource' | 'out' | 'earnings' | 'topAgents' | 'idleAgents' | 'loans' | 'growth'>>
+type Analytics = Pick<Full, 'days' | 'bucketDays' | 'buckets'> & Partial<Pick<Full, 'deposits' | 'savers' | 'plansBySource' | 'out' | 'earnings' | 'topAgents' | 'idleAgents' | 'loans' | 'growth'>> & {
+  residence?: { onlineCustomers?: ResidenceSplit; agents?: ResidenceSplit }
+}
 type Range = '7' | '30' | '90'
 
 const chartLoading = () => <div className="skel" style={{ height: 240 }} />
@@ -42,6 +45,26 @@ function FlowBar({ label, value, max, tone }: { label: string; value: number; ma
       <div className="an-bar-hd"><span className="an-bar-name">{label}</span><span className="an-bar-val">{naira(value)}</span></div>
       <div className="an-track"><div className={`an-fill is-${tone}`} style={{ width: `${w}%` }} /></div>
     </div>
+  )
+}
+
+/** Nigeria vs abroad for one group, then the countries abroad, largest first. */
+function ResidenceCard({ id, title, split }: { id: string; title: string; split: ResidenceSplit }) {
+  return (
+    <section className="card" aria-labelledby={id}>
+      <div className="card-hd"><h3 id={id}>{title}</h3></div>
+      <div className="stats-grid an-two">
+        <Stat label="In Nigeria" value={split.nigeria} />
+        <Stat label="Abroad" value={split.abroad} sub={split.total ? `${Math.round((split.abroad / split.total) * 100)}% of ${split.total}` : undefined} />
+      </div>
+      {split.countries.length === 0
+        ? <p className="an-bar-sub">No one abroad yet.</p>
+        : (
+          <ul className="an-list" aria-label={`${title} abroad by country`}>
+            {split.countries.map(c => <li key={c.iso}><span>{c.name}</span><span>{c.count}</span></li>)}
+          </ul>
+        )}
+    </section>
   )
 }
 
@@ -204,13 +227,23 @@ export default function AnalyticsPage() {
               <>
                 <h2 className="an-h">Growth</h2>
                 <div className="stats-grid an-two">
-                  <Stat label="New customers" value={data.growth.newCustomers} sub={`Joined in ${period}`} />
-                  <Stat label="New agents" value={data.growth.newAgents} sub={`Joined in ${period}`} />
+                  <Stat label="New customers" value={data.growth.newCustomers} sub={`Joined in ${period}${data.growth.newCustomersAbroad ? ` · ${data.growth.newCustomersAbroad} from abroad` : ''}`} />
+                  <Stat label="New agents" value={data.growth.newAgents} sub={`Joined in ${period}${data.growth.newAgentsAbroad ? ` · ${data.growth.newAgentsAbroad} from abroad` : ''}`} />
                 </div>
                 <section className="card ov-row" aria-labelledby="an-grow">
                   <div className="card-hd"><h3 id="an-grow">Sign-ups {weekly ? 'per week' : 'per day'}</h3></div>
                   {data.growth.newCustomers + data.growth.newAgents === 0 ? <Empty icon="customers" title="No sign-ups in this period" /> : <GrowthBars data={data.buckets} weekly={weekly} />}
                 </section>
+              </>
+            )}
+
+            {data.residence && (data.residence.onlineCustomers || data.residence.agents) && (
+              <>
+                <h2 className="an-h">Nigeria and abroad <span className="an-h-note">all time, not just this period</span></h2>
+                <div className="an-res">
+                  {data.residence.onlineCustomers && <ResidenceCard id="an-res-c" title="Online customers" split={data.residence.onlineCustomers} />}
+                  {data.residence.agents && <ResidenceCard id="an-res-a" title="Agents" split={data.residence.agents} />}
+                </div>
               </>
             )}
           </div>

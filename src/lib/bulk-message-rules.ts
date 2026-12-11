@@ -28,6 +28,8 @@ export function bulkSummary(f: BulkFilters): string {
   if (f.agentIds.length) s += ` of ${plural(f.agentIds.length, 'agent', 'agents')}`
   const places = [...f.states, ...f.lgas]
   if (places.length) s += ` in ${places.join(', ')}`
+  if (f.where === 'nigeria') s += ' living in Nigeria'
+  if (f.where === 'abroad') s += ' living abroad'
   if (f.noSavingDays) s += ` with no savings in ${f.noSavingDays} days`
   if (f.status === 'active') s += ', active'
   if (f.status === 'notActive') s += ', not active'

@@ -81,7 +81,7 @@ export default function BulkMessagesPage() {
       const d = await res.json() as { send: SendRow & { filters: BulkFilters; picked: Picked[]; emailBody: string | null } }
       const f = d.send.filters
       setDraftState({
-        groups: f.groups, agentIds: f.agentIds, states: f.states, lgas: f.lgas, status: f.status,
+        groups: f.groups, agentIds: f.agentIds, states: f.states, lgas: f.lgas, status: f.status, where: f.where ?? 'all',
         noSavingDays: f.noSavingDays ? String(f.noSavingDays) : '', picked: d.send.picked, channelMode: d.send.channelMode,
         smsText: d.send.smsText ?? '', emailSubject: d.send.emailSubject ?? '', emailBody: d.send.emailBody ?? '',
       })

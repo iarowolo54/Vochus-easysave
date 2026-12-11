@@ -163,6 +163,8 @@ export async function GET(req: NextRequest) {
       gender: c.gender,
       state: c.state,
       lga: c.lga,
+      country: c.country,
+      city: c.city,
       // A link, not the base64 photo: a page of customers would otherwise carry several MB.
       photoUrl: c.photoUrl ? `/api/customers/${c.id}/photo` : null,
       ...(({ status, rejectReason }) => ({ photoStatus: status, photoRejectReason: rejectReason }))(photoStatusOf(!!c.photoUrl, photoReqs.get(c.id) ?? null)),

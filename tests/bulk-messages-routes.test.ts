@@ -56,3 +56,8 @@ test('M5: contacts inside an error message are masked too', () => {
   assert.equal(maskText('No package attached to this service'), 'No package attached to this service')
   assert.equal(maskText(null), null)
 })
+
+test('bulkSummary names where people live', () => {
+  assert.equal(bulkSummary(f({ groups: ['agents'], where: 'abroad' })), 'Agents living abroad, active')
+  assert.equal(bulkSummary(f({ groups: ['online'], where: 'nigeria', status: 'any' })), 'Online customers living in Nigeria')
+})

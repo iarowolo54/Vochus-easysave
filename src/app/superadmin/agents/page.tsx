@@ -8,10 +8,12 @@ import {
   Avatar, ConfirmModal, Empty, Field, LoadError, Modal, PageHeader, Pager, RowMenu, SearchField, Segmented,
   TableSkeleton, naira, useDebounced, useToast,
 } from '../_components/admin-ui'
+import { AbroadTag } from '../_components/abroad-tag'
+import { livesAbroad, matchesWhere, type WhereFilter } from '@/lib/residence'
 
 interface Agent {
   id: string; agentId: string; name: string; phone: string
-  email: string | null; emailVerified: boolean; location: string
+  email: string | null; emailVerified: boolean; location: string; country?: string | null
   photoUrl?: string | null
   customerCount: number; walletBalance: number; commission: number
   status: string; lockedAt: string | null; createdAt: string; profileUnlocked: boolean
@@ -54,6 +56,7 @@ export default function AgentsPage() {
   const [search, setSearch] = useState('')
   const q = useDebounced(search.trim())
   const [filter, setFilter] = useState<Filter>('all')
+  const [where, setWhere] = useState<WhereFilter>('all')
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -105,7 +108,7 @@ export default function AgentsPage() {
   }, [q])
 
   useEffect(() => { load() }, [load])
-  useEffect(() => { setPage(1) }, [q, filter])
+  useEffect(() => { setPage(1) }, [q, filter, where])
 
   async function changeStatus() {
     if (!statusTarget) return
@@ -268,13 +271,16 @@ export default function AgentsPage() {
     }
   }
 
+  // The Nigeria / Abroad switch only shows once someone lives abroad.
+  const abroadCount = agents.filter(a => livesAbroad(a.country)).length
+  const placed = agents.filter(a => matchesWhere(a.country, where))
   const counts = {
-    all: agents.length,
-    action: agents.filter(needsAction).length,
-    active: agents.filter(a => a.status === 'Active' && !needsAction(a)).length,
-    suspended: agents.filter(a => a.status === 'Suspended').length,
+    all: placed.length,
+    action: placed.filter(needsAction).length,
+    active: placed.filter(a => a.status === 'Active' && !needsAction(a)).length,
+    suspended: placed.filter(a => a.status === 'Suspended').length,
   }
-  const shown = agents.filter(a =>
+  const shown = placed.filter(a =>
     filter === 'all' ? true : filter === 'action' ? needsAction(a) : filter === 'active' ? a.status === 'Active' && !needsAction(a) : a.status === 'Suspended')
   const paginated = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
@@ -300,6 +306,13 @@ export default function AgentsPage() {
 
       <div className="toolbar">
         <SearchField value={search} onChange={setSearch} placeholder="Name, agent ID or location" label="Search agents" />
+        {(abroadCount > 0 || where !== 'all') && (
+          <Segmented<WhereFilter> label="Where agents live" value={where} onChange={setWhere} options={[
+            { value: 'all', label: 'All places', count: agents.length },
+            { value: 'nigeria', label: 'Nigeria', count: agents.length - abroadCount },
+            { value: 'abroad', label: 'Abroad', count: abroadCount },
+          ]} />
+        )}
         <Segmented<Filter> label="Filter agents" value={filter} onChange={setFilter} options={[
           { value: 'all', label: 'All', count: failed && !agents.length ? undefined : counts.all },
           { value: 'action', label: 'Needs action', count: failed && !agents.length ? undefined : counts.action },
@@ -313,7 +326,7 @@ export default function AgentsPage() {
           : failed ? <LoadError what="agents" onRetry={load} />
           : shown.length === 0 ? (
             q ? <Empty icon="search" title={`No agents match “${q}”`} text="Check the spelling, or search by agent ID or location." />
-              : filter !== 'all' ? <Empty icon="check" title="Nothing here" text="No agents are in this group right now." />
+              : filter !== 'all' || where !== 'all' ? <Empty icon="check" title="Nothing here" text={where === 'abroad' && filter === 'all' ? 'No agents live abroad.' : 'No agents are in this group right now.'} />
               : <Empty icon="customers" title="No agents yet" text="Invite your first agent. They’ll show here once they’ve registered."
                   action={<button type="button" className="btn btn-green" onClick={openInvite}>Invite an agent</button>} />
           ) : (
@@ -345,7 +358,10 @@ export default function AgentsPage() {
                           {a.email && <div className="td-sub ag-email">{a.email}{!a.emailVerified && <span className="ag-unverified"> · not verified</span>}</div>}
                           </div>
                         </td>
-                        <td data-label="Location">{a.location || '—'}</td>
+                        <td data-label="Location">
+                          <div>{a.location || '—'}</div>
+                          {livesAbroad(a.country) && <div className="td-sub"><AbroadTag country={a.country} short /></div>}
+                        </td>
                         <td className="num" data-label="Customers">{a.customerCount.toLocaleString('en-NG')}</td>
                         <td className="num" data-label="Wallet">{naira(a.walletBalance)}</td>
                         <td data-label="Status"><StatusBadge a={a} /></td>

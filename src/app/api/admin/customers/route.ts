@@ -65,6 +65,8 @@ export async function GET(req: NextRequest) {
       gender: c.gender,
       state: c.state,
       lga: c.lga,
+      country: c.country,
+      city: c.city,
       type: asCustomerType(c.type),
       lastPaidAt: lastPaid.get(c.id)?.toISOString() ?? null,
       // Registration fee still owed from savings (src/lib/registration-fee.ts); 0 for everyone else.

@@ -31,7 +31,7 @@ test('totals, previous period, savers and quiet plans', () => {
   assert.equal(a.savers.active, 2)
   assert.equal(a.savers.quiet, 1)
   assert.deepEqual(a.plansBySource, { agent: 2, self: 1 })
-  assert.deepEqual(a.growth, { newCustomers: 1, newAgents: 1 })
+  assert.deepEqual(a.growth, { newCustomers: 1, newAgents: 1, newCustomersAbroad: 0, newAgentsAbroad: 0 })
   assert.equal(a.buckets.length, 7)
   assert.equal(a.buckets[6].deposits, 1000) // today is the last bucket
 })
@@ -85,4 +85,15 @@ test('platform keeps its own ledger rows only; agents, idle agents, loans and mo
   assert.equal(a.out.total, 1000)
   assert.equal(a.out.prevTotal, 500)
   assert.equal(a.out.net, 4000 - 1000)
+})
+
+test('sign-ups from abroad are counted inside the same period window', () => {
+  const a = buildAnalytics({
+    days: 7, now, deposits: [], activePlans: [],
+    customerDates: [new Date('2026-11-04T08:00:00Z'), new Date('2026-11-03T08:00:00Z')], agentDates: [new Date('2026-11-04T08:00:00Z')],
+    // one abroad customer inside the 7 days, one before it; one abroad agent inside
+    customerAbroadDates: [new Date('2026-11-04T08:00:00Z'), new Date('2026-10-20T08:00:00Z')],
+    agentAbroadDates: [new Date('2026-11-04T08:00:00Z')],
+  })
+  assert.deepEqual(a.growth, { newCustomers: 2, newAgents: 1, newCustomersAbroad: 1, newAgentsAbroad: 1 })
 })

@@ -5,6 +5,8 @@ import { useParams } from 'next/navigation'
 import Logo from '@/components/Logo'
 import CameraCapture from '@/components/ui/CameraCapture'
 import PhoneField from '@/components/ui/PhoneField'
+import CountryField from '@/components/ui/CountryField'
+import { countryName } from '@/lib/residence'
 import { formatPhoneForDisplay } from '@/lib/phone'
 
 const STEPS = ['Personal', 'Photo', 'Verify Email', 'Password']
@@ -22,7 +24,7 @@ const LOADER_STEPS = [
 
 const emptyForm = {
   firstName: '', lastName: '', phone: '', dob: '', gender: '', state: '',
-  lga: '', address: '', nin: '', nokName: '', nokPhone: '',
+  lga: '', address: '', nin: '', nokName: '', nokPhone: '', country: 'NG', city: '',
 }
 
 export default function AgentOnboardPage() {
@@ -94,6 +96,8 @@ export default function AgentOnboardPage() {
     tick()
   }
 
+  // Drafts saved before the country existed come back with '' — that's Nigeria.
+  const country = form.country || 'NG'
   const set = (k: keyof typeof emptyForm, v: string) => setForm(f => ({ ...f, [k]: v }))
 
   // Progress is kept against the invite, not in this browser: Gmail's in-app browser closes when the agent goes back
@@ -136,7 +140,7 @@ export default function AgentOnboardPage() {
       // A number that was typed but isn't valid yet is stored as '': say what's wrong with it, not just "fill all".
       if (!form.phone && phoneErr.phone && phoneErr.phone !== 'Enter your phone number.') { setError(`Phone number: ${phoneErr.phone}`); return false }
       if (!form.nokPhone && phoneErr.nokPhone && phoneErr.nokPhone !== 'Enter your phone number.') { setError(`Next of kin phone: ${phoneErr.nokPhone}`); return false }
-      if (!form.firstName || !form.lastName || !form.phone || !form.state || !form.address || !form.nokName || !form.nokPhone) {
+      if (!form.firstName || !form.lastName || !form.phone || (country === 'NG' ? !form.state : !form.city.trim()) || !form.address || !form.nokName || !form.nokPhone) {
         setError('Please fill all required fields'); return false
       }
       if (form.nokPhone === form.phone) { setError('Use a different number from your own for your next of kin.'); return false }
@@ -185,7 +189,7 @@ export default function AgentOnboardPage() {
     try {
       const res = await fetch(`/api/agent/onboard/${token}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, photoUrl: photo, password }),
+        body: JSON.stringify({ ...form, country, ...(country === 'NG' ? { city: '' } : { state: '', lga: '' }), photoUrl: photo, password }),
       })
       const d = await res.json()
       if (!res.ok) { setError(d.error ?? 'Submission failed'); return }
@@ -431,10 +435,12 @@ export default function AgentOnboardPage() {
           <>
             <div style={sectionLabel}>Personal Information</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ gridColumn: '1 / -1' }}><label style={lbl} htmlFor="ob-country">Country you live in *</label>
+                <CountryField id="ob-country" value={country} onChange={iso => set('country', iso)} style={{ ...phoneBox, padding: '0 12px' }} /></div>
               <div><label style={lbl}>First Name *</label><input style={inp} placeholder="e.g. Adebayo" value={form.firstName} onChange={e => set('firstName', e.target.value)} /></div>
               <div><label style={lbl}>Last Name *</label><input style={inp} placeholder="e.g. Okafor" value={form.lastName} onChange={e => set('lastName', e.target.value)} /></div>
               <div style={{ gridColumn: '1 / -1' }}><label style={lbl} htmlFor="ob-phone">Phone Number *</label>
-                <PhoneField id="ob-phone" value={form.phone} style={phoneBox} inputStyle={phoneInp}
+                <PhoneField id="ob-phone" value={form.phone} style={phoneBox} inputStyle={phoneInp} followCountry={country}
                   onChange={(stored, e) => { set('phone', stored); setPhoneErr(p => ({ ...p, phone: e })) }} /></div>
               <div><label style={lbl}>Date of Birth *</label><DatePicker ariaLabel="Date of birth" sheetTitle="Pick your date of birth" allowEmpty yearPicker
                 emptyViewIso={`${new Date().getFullYear() - 30}-01-01`} maxIso={new Date().toLocaleDateString('en-CA')} value={form.dob} onChange={iso => set('dob', iso)} /></div>
@@ -444,14 +450,18 @@ export default function AgentOnboardPage() {
                   <option value="">Select</option><option>Male</option><option>Female</option>
                 </select>
               </div>
-              <div>
-                <label style={lbl}>State *</label>
-                <select style={inp} value={form.state} onChange={e => set('state', e.target.value)}>
-                  <option value="">Select State</option>
-                  {STATES.map(s => <option key={s}>{s}</option>)}
-                </select>
-              </div>
-              <div><label style={lbl}>LGA / Area</label><input style={inp} placeholder="e.g. Lagos Mainland" value={form.lga} onChange={e => set('lga', e.target.value)} /></div>
+              {country === 'NG' ? <>
+                <div>
+                  <label style={lbl}>State *</label>
+                  <select style={inp} value={form.state} onChange={e => set('state', e.target.value)}>
+                    <option value="">Select State</option>
+                    {STATES.map(s => <option key={s}>{s}</option>)}
+                  </select>
+                </div>
+                <div><label style={lbl}>LGA / Area</label><input style={inp} placeholder="e.g. Lagos Mainland" value={form.lga} onChange={e => set('lga', e.target.value)} /></div>
+              </> : (
+                <div style={{ gridColumn: '1 / -1' }}><label style={lbl}>Town or City *</label><input style={inp} maxLength={80} autoComplete="address-level2" placeholder="e.g. London" value={form.city} onChange={e => set('city', e.target.value)} /></div>
+              )}
               <div style={{ gridColumn: '1 / -1' }}><label style={lbl}>Residential Address *</label><input style={inp} placeholder="Street, Area, State" value={form.address} onChange={e => set('address', e.target.value)} /></div>
               <div><label style={lbl}>NIN</label><input style={inp} placeholder="11-digit NIN" maxLength={11} value={form.nin} onChange={e => set('nin', e.target.value)} /></div>
               <div><label style={lbl}>Next of Kin Name *</label><input style={inp} placeholder="Full name" value={form.nokName} onChange={e => set('nokName', e.target.value)} /></div>
@@ -542,7 +552,9 @@ export default function AgentOnboardPage() {
                 <div>Name: <strong style={{ color: '#111' }}>{form.firstName} {form.lastName}</strong></div>
                 <div>Phone: <strong style={{ color: '#111' }}>{formatPhoneForDisplay(form.phone)}</strong></div>
                 <div>Email: <strong style={{ color: '#1a5c35' }}>{email} ✓</strong></div>
-                <div>State: <strong style={{ color: '#111' }}>{form.state}</strong></div>
+                {country === 'NG'
+                  ? <div>State: <strong style={{ color: '#111' }}>{form.state}</strong></div>
+                  : <div>Lives in: <strong style={{ color: '#111' }}>{form.city}, {countryName(country)}</strong></div>}
                 <div>Photo: <strong style={{ color: photo ? '#1a5c35' : '#e67e22' }}>{photo ? 'Taken' : 'Not taken'}</strong></div>
               </div>
             </div>

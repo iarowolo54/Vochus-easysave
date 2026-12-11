@@ -2901,3 +2901,6 @@ button.ui-cal-day:disabled:active { transform: none; }
 .phone-dial { font-variant-numeric: tabular-nums; }
 .phone-list-dial { color: var(--ui-ink-2, #6b7280); font-variant-numeric: tabular-nums; }
 .ag-bank-item.phone-list-break { border-top: 6px solid var(--ui-canvas, #f3f4f6); }
+.country-field { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0; margin: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--ui-ink, #111); text-align: left; cursor: pointer; }
+.country-field-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.country-field > svg { color: var(--ui-ink-2, #6b7280); flex-shrink: 0; }

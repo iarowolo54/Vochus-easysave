@@ -8,6 +8,8 @@ import DatePicker from '@/components/ui/DatePicker'
 import EndDateField, { endDateDays } from '@/components/ui/EndDateField'
 import BottomSheet from '@/components/ui/BottomSheet'
 import PhoneField from '@/components/ui/PhoneField'
+import CountryField from '@/components/ui/CountryField'
+import { residenceLine } from '@/lib/residence'
 import { formatPhoneForDisplay } from '@/lib/phone'
 import CodeBoxes from '@/components/ui/CodeBoxes'
 import EmptyState from '@/components/ui/EmptyState'
@@ -95,6 +97,9 @@ function EnrollContent() {
   const [address, setAddress] = useState('')
   const [state, setState] = useState('')
   const [lga, setLga] = useState('')
+  // Where they live: Nigeria uses state + LGA, anywhere else a town or city. The phone code follows it.
+  const [country, setCountry] = useState('NG')
+  const [city, setCity] = useState('')
   const [bvn, setBvn] = useState('')
   const [nokName, setNokName] = useState('')
   const [nokRelation, setNokRelation] = useState('Spouse')
@@ -229,18 +234,18 @@ function EnrollContent() {
     if (!draftReady.current || result || screen === 'intro') return
     const t = setTimeout(() => writeDraft({
       v: 1, savedAt: Date.now(), aid, ref, r: linkCode, screen,
-      firstName, lastName, phone, email, verifiedEmail: emailVerified ? email : '', verifiedAt: emailVerified ? verifiedAt : 0, dob, gender, address, state, lga,
+      firstName, lastName, phone, email, verifiedEmail: emailVerified ? email : '', verifiedAt: emailVerified ? verifiedAt : 0, dob, gender, address, state, lga, country, city,
       nokName, nokRelation, nokPhone, plans, plan: { daily, period, goal, cadence, start: planStart, ...(flexible ? { flexEnd } : {}) }, startGoal,
     }), 400)
     return () => clearTimeout(t)
-  }, [aid, ref, linkCode, screen, firstName, lastName, phone, email, emailVerified, verifiedAt, dob, gender, address, state, lga, nokName, nokRelation, nokPhone, plans, daily, period, goal, cadence, flexible, flexEnd, startGoal, result])
+  }, [aid, ref, linkCode, screen, firstName, lastName, phone, email, emailVerified, verifiedAt, dob, gender, address, state, lga, country, city, nokName, nokRelation, nokPhone, plans, daily, period, goal, cadence, flexible, flexEnd, startGoal, result])
 
   function continueDraft(d: Draft) {
     setFirstName(d.firstName); setLastName(d.lastName); setPhone(d.phone); setEmail(d.email)
     // A confirmation older than the server accepts would only fail at the last step, so ask for a new code instead.
     const stillConfirmed = !!d.verifiedEmail && d.verifiedEmail === d.email && !!d.verifiedAt && Date.now() - d.verifiedAt < CONFIRM_FRESH_MS
     setEmailVerified(stillConfirmed); setVerifiedAt(stillConfirmed ? d.verifiedAt ?? 0 : 0)
-    setDob(d.dob); setGender(d.gender === 'Female' || d.gender === 'Male' ? d.gender : ''); setAddress(d.address); setState(d.state ?? ''); setLga(d.lga ?? '')
+    setDob(d.dob); setGender(d.gender === 'Female' || d.gender === 'Male' ? d.gender : ''); setAddress(d.address); setState(d.state ?? ''); setLga(d.lga ?? ''); setCountry(d.country || 'NG'); setCity(d.city ?? '')
     setNokName(d.nokName); setNokRelation(d.nokRelation); setNokPhone(d.nokPhone)
     setPlans(d.plans); loadPlan(d.plan); setStartGoal(d.startGoal ?? '')
     setResume(null)
@@ -344,6 +349,7 @@ function EnrollContent() {
     addr: !address.trim() ? 'Enter your home address' : address.trim().length < 8 ? 'Add more detail, like the street and area' : '',
     st: state ? '' : 'Choose your state',
     lga: !state ? 'Choose your state first' : lga ? '' : 'Choose your local government',
+    city: !city.trim() ? 'Enter your town or city' : city.trim().length > 80 ? 'Use a shorter name' : '',
     dob: !dob ? 'Choose your date of birth' : new Date(dob) > new Date() ? 'Your date of birth can’t be in the future' : '',
     gd: gender ? '' : 'Choose your gender',
     bvn: bvn && bvn.length < 11 ? `A BVN has 11 digits. This has ${bvn.length}.` : '',
@@ -363,7 +369,7 @@ function EnrollContent() {
     'aria-describedby': err(k) ? `${k}-error` : undefined,
   })
   const FIELDS: Partial<Record<Screen, string[]>> = {
-    name: ['fn', 'ln'], contact: ['ph', 'em'], home: ['addr', 'st', 'lga', 'dob', 'gd'], bvn: ['bvn'], nok: ['nok', 'nokp'], password: ['pw', 'pw2'],
+    name: ['fn', 'ln'], contact: ['ph', 'em'], home: country === 'NG' ? ['addr', 'st', 'lga', 'dob', 'gd'] : ['addr', 'city', 'dob', 'gd'], bvn: ['bvn'], nok: ['nok', 'nokp'], password: ['pw', 'pw2'],
   }
 
   /** Checks the current screen; shows every problem on it instead of moving on. */
@@ -503,7 +509,7 @@ function EnrollContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ref, aid, r: linkCode || undefined, firstName, lastName, phone, email, dob, address, state, lga, gender, bvn,
+          ref, aid, r: linkCode || undefined, firstName, lastName, phone, email, dob, address, country, ...(country === 'NG' ? { state, lga } : { city }), gender, bvn,
           nokName, nokRelation, nokPhone, photoUrl: photo, password,
           // This API takes the amount per payment and divides weekly / monthly amounts itself. It reads the first
           // plan's length as days but the other plans' lengths in weeks or months, so send each the way it reads it.
@@ -761,8 +767,11 @@ function EnrollContent() {
             <h1 className="cu-q">How can we reach you?</h1>
             <p className="cu-lead">We’ll send a code to your email to check it’s yours.</p>
             <FormError message={error} />
+            <Field id="ctry" label="Country you live in">
+              <CountryField id="ctry" value={country} onChange={setCountry} />
+            </Field>
             <Field id="ph" label="Phone number" error={err('ph')} valid={ok('ph')}>
-              <PhoneField id="ph" inputClassName="ag-tf-input ag-tf-num" value={phone}
+              <PhoneField id="ph" inputClassName="ag-tf-input ag-tf-num" value={phone} followCountry={country}
                 inputProps={{ ...v('ph'), onBlur: () => { touch('ph')(); checkPhone(phone) } }}
                 onChange={(stored, e) => { setPhone(stored); setPhoneTyped(t => ({ ...t, ph: e })) }} />
             </Field>
@@ -793,7 +802,8 @@ function EnrollContent() {
               <input id="addr" className="ag-tf-input" placeholder="House number, street and area" autoComplete="street-address"
                 value={address} {...v('addr')} onChange={e => setAddress(e.target.value)} />
             </Field>
-            <div className="cu-grid-2">
+            {country === 'NG' ? (
+              <div className="cu-grid-2">
               <Field id="st" label="State" error={err('st')} valid={ok('st')}>
                 <select id="st" className="ag-tf-input ag-tf-select" value={state} {...v('st')}
                   onChange={e => { setState(e.target.value); setLga(''); setTouched(t => ({ ...t, st: true })) }}>
@@ -808,7 +818,13 @@ function EnrollContent() {
                   {lgasOf(state).map(l => <option key={l}>{l}</option>)}
                 </select>
               </Field>
-            </div>
+              </div>
+            ) : (
+              <Field id="city" label="Town or city" error={err('city')} valid={ok('city')}>
+                <input id="city" className="ag-tf-input" autoComplete="address-level2" maxLength={80}
+                  value={city} {...v('city')} onChange={e => setCity(e.target.value)} />
+              </Field>
+            )}
             <div className="ui-field">
               <label className="ui-label" htmlFor="dob">Date of birth</label>
               <DatePicker id="dob" ariaLabel="Date of birth" sheetTitle="Pick your date of birth" allowEmpty placeholder="Choose a date" yearPicker
@@ -1055,7 +1071,7 @@ function EnrollContent() {
             <dl className="cu-list">
               <Row k="Name" v={`${firstName} ${lastName}`.trim()} onEdit={() => editFromReview('name')} />
               <Row k="Phone and email" v={<>{formatPhoneForDisplay(phone)}<br />{email}</>} onEdit={() => editFromReview('contact')} />
-              <Row k="Home" v={<>{address}{state && <><br />{lga ? `${lga}, ` : ''}{state}</>}{(dob || gender) && <><br />{[dob && formatDate(dob), gender].filter(Boolean).join(' · ')}</>}</>} onEdit={() => editFromReview('home')} />
+              <Row k="Home" v={<>{address}{residenceLine({ country, state, lga, city }) && <><br />{residenceLine({ country, state, lga, city })}</>}{(dob || gender) && <><br />{[dob && formatDate(dob), gender].filter(Boolean).join(' · ')}</>}</>} onEdit={() => editFromReview('home')} />
               <Row k="BVN" v={bvn ? `•••••••${bvn.slice(-4)}` : 'Not added'} onEdit={() => editFromReview('bvn')} />
               <Row k="Emergency contact" v={<>{nokName} ({nokRelation}){nokPhone && <><br />{formatPhoneForDisplay(nokPhone)}</>}</>} onEdit={() => editFromReview('nok')} />
             </dl>
@@ -1120,7 +1136,7 @@ type Draft = {
   firstName: string; lastName: string; phone: string; email: string; verifiedEmail: string
   /** When the email was confirmed (ms); missing in drafts saved before this was kept, which then confirm again. */
   verifiedAt?: number
-  dob: string; gender: string; address: string; state?: string; lga?: string; nokName: string; nokRelation: string; nokPhone: string
+  dob: string; gender: string; address: string; state?: string; lga?: string; country?: string; city?: string; nokName: string; nokRelation: string; nokPhone: string
   plans: PlanDraft[]; plan: PlanDraft; startGoal?: string
 }
 

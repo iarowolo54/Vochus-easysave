@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import { residenceLine } from '@/lib/residence'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import BottomSheet from '@/components/ui/BottomSheet'
@@ -35,6 +36,8 @@ interface Customer {
   gender?: string | null
   state?: string | null
   lga?: string | null
+  country?: string | null
+  city?: string | null
   status: string
   savingsBalance: number
   planDays: number | null
@@ -667,7 +670,7 @@ function CustomerDetail({ c, txns, txnsLoading, expandedPlan, setExpandedPlan, g
       <h3 className="ag-profile-section">Details</h3>
       <dl className="ag-set-rows ag-profile-details">
         <div><dt>Gender</dt><dd>{c.gender || 'Not recorded'}</dd></div>
-        <div><dt>Address</dt><dd>{[c.address, c.lga, c.state].filter(Boolean).join(', ') || 'Not recorded'}</dd></div>
+        <div><dt>Address</dt><dd>{[c.address, residenceLine(c)].filter(Boolean).join(', ') || 'Not recorded'}</dd></div>
         {c.language && <div><dt>Language</dt><dd>{c.language}</dd></div>}
         <div><dt>Next of kin</dt><dd>{c.nokName ? <>{c.nokName}{c.nokRelation ? ` (${c.nokRelation})` : ''}{c.nokPhone ? <><br /><a className="ui-link" href={`tel:${c.nokPhone}`}>{c.nokPhone}</a></> : null}</> : 'Not recorded'}</dd></div>
       </dl>

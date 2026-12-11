@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { canonicalPhone } from '@/lib/phone'
+import { canonicalPhone, getCountries } from '@/lib/phone'
+import { countryName, MAX_CITY } from '@/lib/residence'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { logAudit } from '@/lib/audit'
@@ -32,9 +33,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (invite.expiresAt < new Date()) return NextResponse.json({ error: 'Invite expired' }, { status: 410 })
 
   const body = await req.json()
-  const { firstName, lastName, phone: rawPhone, dob, gender, state, lga, address, bvn, nin, nokName, nokPhone: rawNokPhone, photoUrl, requiredDocs, password } = body
+  const { firstName, lastName, phone: rawPhone, dob, gender, state, lga, country: rawCountry, city: rawCity, address, bvn, nin, nokName, nokPhone: rawNokPhone, photoUrl, requiredDocs, password } = body
 
-  if (!firstName || !lastName || !rawPhone || !state || !address || !nokName || !rawNokPhone || !password) {
+  if (!firstName || !lastName || !rawPhone || !address || !nokName || !rawNokPhone || !password) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
   }
   // One stored form per number (0… for Nigeria, +CC… elsewhere) so sign-in and duplicate checks match exactly.
@@ -43,6 +44,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const nokPhone = canonicalPhone(String(rawNokPhone))
   if (!nokPhone) return NextResponse.json({ error: 'Enter a valid phone number for your next of kin.' }, { status: 400 })
   if (nokPhone === phone) return NextResponse.json({ error: 'Use a different number from your own for your next of kin.' }, { status: 400 })
+  // Where they live: Nigeria keeps the state (+ optional area); anywhere else a town or city. Missing = Nigeria.
+  const country = typeof rawCountry === 'string' && rawCountry.trim() ? rawCountry.trim().toUpperCase() : 'NG'
+  if (!(getCountries() as string[]).includes(country)) return NextResponse.json({ error: 'Choose the country you live in.' }, { status: 400 })
+  const city = typeof rawCity === 'string' ? rawCity.trim().replace(/\s+/g, ' ') : ''
+  if (country === 'NG' && !state) return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+  if (country !== 'NG' && !city) return NextResponse.json({ error: 'Enter your town or city.' }, { status: 400 })
+  if (city.length > MAX_CITY) return NextResponse.json({ error: 'Town or city is too long.' }, { status: 400 })
+  const location = country === 'NG' ? `${state}${lga ? ', ' + lga : ''}` : `${city}, ${countryName(country)}`
   if (gender !== 'Male' && gender !== 'Female') {
     return NextResponse.json({ error: 'Please select your gender' }, { status: 400 })
   }
@@ -78,7 +87,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
           agentId,
           name: `${firstName} ${lastName}`.trim(),
           phone, email: invite.email,
-          location: `${state}${lga ? ', ' + lga : ''}`,
+          location, country,
           address, dob: dob || null, gender: gender || null,
           bvn: bvn || null, nin: nin || null,
           nokName, nokPhone,
