@@ -5,10 +5,10 @@
 // and until the office approves them the agent app only opens the Documents screen (src/app/dashboard/layout.tsx).
 // Everything that decides a request lives here so the agent and admin routes can't drift apart.
 import type { Prisma, PrismaClient } from '@prisma/client'
-import { validateLga, validateState } from '@/lib/customer-fields'
+import { countryName, validateResidence } from '@/lib/residence'
 import { findIdentityConflict } from '@/lib/identity'
 import { notifications, notify } from '@/lib/notifications'
-import { normalizePhone } from '@/lib/phone'
+import { canonicalPhone } from '@/lib/phone'
 import { AWAITING_ACTION_REDEMPTION_STATUSES, excludeExpiredPending } from '@/lib/redemption-statuses'
 import { ACTIVE_LOAN_STATUSES } from '@/lib/loan-eligibility'
 import { formatNaira } from '@/lib/format'
@@ -21,7 +21,8 @@ export const PLAN_CLOSED_ON_CONVERSION = 'Closed'
 
 export type UpgradeStatus = 'Pending' | 'Approved' | 'Denied' | 'Cancelled'
 
-export interface UpgradeFields { nin: string; bvn: string | null; state: string; lga: string; address: string; nokName: string; nokPhone: string }
+/** Nigeria: state + LGA, city null. Abroad: state and LGA '' (the columns are required) and a town or city. */
+export interface UpgradeFields { nin: string; bvn: string | null; state: string; lga: string; country: string; city: string | null; address: string; nokName: string; nokPhone: string }
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; status: number; error: string; blockers?: string[] }
@@ -32,25 +33,28 @@ const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slic
 const nameOf = (c: { firstName: string; lastName: string }) => `${c.firstName} ${c.lastName}`
 const EPS = 0.005
 
-/** The details the agent sends. No documents: those are the customer's own to upload after approval. */
-export function parseUpgradeBody(body: unknown): Parsed<UpgradeFields> {
+/**
+ * The details the agent sends. No documents: those are the customer's own to upload after approval.
+ * country is the customer's own (from their record, never the body): it decides state + LGA or a town or city.
+ */
+export function parseUpgradeBody(body: unknown, country: string = 'NG'): Parsed<UpgradeFields> {
   if (!body || typeof body !== 'object') return { ok: false, error: 'Fill in the form.' }
   const b = body as Record<string, unknown>
   const nin = text(b.nin, 20)
   if (!/^\d{11}$/.test(nin)) return { ok: false, error: 'Enter the 11-digit NIN.' }
   const bvn = text(b.bvn, 20)
   if (bvn && !/^\d{11}$/.test(bvn)) return { ok: false, error: 'The BVN has 11 digits. Leave it empty if they don’t have it.' }
-  const state = validateState(b.state)
-  if (!state.ok) return { ok: false, error: state.error }
-  const lga = validateLga(state.value, b.lga)
-  if (!lga.ok) return { ok: false, error: lga.error }
+  const where = validateResidence({ country, state: b.state, lga: b.lga, city: b.city })
+  if (!where.ok) return { ok: false, error: where.error }
   const address = text(b.address, 300)
   if (address.length < 5) return { ok: false, error: 'Enter their home address.' }
   const nokName = text(b.nokName, 100)
   if (nokName.length < 2) return { ok: false, error: 'Enter the next of kin’s name.' }
-  const nokPhone = normalizePhone(text(b.nokPhone, 20))
-  if (!/^0\d{10}$/.test(nokPhone)) return { ok: false, error: 'Enter the next of kin’s 11-digit phone number.' }
-  return { ok: true, value: { nin, bvn: bvn || null, state: state.value, lga: lga.value, address, nokName, nokPhone } }
+  // A Nigerian number (0…) or one from abroad (+CC…), as on the agent sign-up form
+  const nokPhone = canonicalPhone(text(b.nokPhone, 20))
+  if (!nokPhone) return { ok: false, error: 'Enter the next of kin’s phone number, like 08012345678.' }
+  const r = where.value
+  return { ok: true, value: { nin, bvn: bvn || null, state: r.state ?? '', lga: r.lga ?? '', country: r.country, city: r.city, address, nokName, nokPhone } }
 }
 
 /** Who can be converted at all. Online customers only; nothing locked, closed or already converted. */
@@ -243,7 +247,7 @@ export async function approveUpgradeRequest(client: PrismaClient, input: { id: s
       const newAgent = await tx.agent.create({
         data: {
           agentId: agentCode, name: customerName, phone: c.phone, email: c.email, emailVerified: !!c.emailVerifiedAt,
-          location: `${r.state}, ${r.lga}`, address: r.address, dob: c.dob ? c.dob.toISOString().slice(0, 10) : null, gender: c.gender,
+          location: r.country === 'NG' ? `${r.state}, ${r.lga}` : `${r.city ?? ''}, ${countryName(r.country)}`, country: r.country, address: r.address, dob: c.dob ? c.dob.toISOString().slice(0, 10) : null, gender: c.gender,
           bvn: r.bvn ?? c.bvn, nin: r.nin, nokName: r.nokName, nokPhone: r.nokPhone, photoUrl: c.photoUrl,
           password: c.password ?? '', walletBalance: 0, status: 'Active', requiredDocs: JSON.stringify(NEW_AGENT_REQUIRED_DOCS), fromCustomerId: c.id,
         },

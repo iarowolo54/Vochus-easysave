@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
   const { id } = await params
   const c = await prisma.customer.findFirst({
     where: { id, agentId: guard.agent.id },
-    select: { id: true, customerId: true, firstName: true, lastName: true, phone: true, email: true, address: true, state: true, lga: true, nokName: true, nokPhone: true, type: true, status: true, convertedToAgentId: true },
+    select: { id: true, customerId: true, firstName: true, lastName: true, phone: true, email: true, address: true, state: true, lga: true, country: true, city: true, nokName: true, nokPhone: true, type: true, status: true, convertedToAgentId: true },
   })
   if (!c) return NextResponse.json({ error: 'Customer not found.' }, { status: 404 })
   const open = await prisma.agentUpgradeRequest.findFirst({ where: { customerId: c.id, status: 'Pending' }, select: { id: true, status: true } })
@@ -31,7 +31,10 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   const guard = await requireAgent()
   if (!guard.ok) return guard.response
   const { id } = await params
-  const parsed = parseUpgradeBody(await req.json().catch(() => null))
+  // Where they live comes from their own record (only this agent's customers), not from the form.
+  const owned = await prisma.customer.findFirst({ where: { id, agentId: guard.agent.id }, select: { country: true } })
+  if (!owned) return NextResponse.json({ error: 'Customer not found.' }, { status: 404 })
+  const parsed = parseUpgradeBody(await req.json().catch(() => null), owned.country)
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
   const r = await submitUpgradeRequest(prisma, { agent: guard.agent, customerId: id, fields: parsed.value })
   if (!r.ok) return NextResponse.json({ error: r.error, blockers: r.blockers }, { status: r.status })

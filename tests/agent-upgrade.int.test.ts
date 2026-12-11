@@ -10,7 +10,7 @@ const admin = { id: 'admin-1', name: 'Boss', type: 'superadmin' as const }
 const rid = Math.random().toString(36).slice(2, 8)
 const digits = () => String(Math.floor(10_000_000 + Math.random() * 89_999_999))
 const fields: UpgradeFields = {
-  nin: '12345678901', bvn: null, state: 'Lagos', lga: 'Ikeja', address: '12 Allen Avenue', nokName: 'Ada Obi', nokPhone: '08031234567',
+  nin: '12345678901', bvn: null, state: 'Lagos', lga: 'Ikeja', country: 'NG', city: null, address: '12 Allen Avenue', nokName: 'Ada Obi', nokPhone: '08031234567',
 }
 const agents: string[] = []
 const customers: string[] = []
@@ -143,4 +143,16 @@ test('the agent can cancel a waiting or turned-down request, and send a new one 
   assert.ok((await cancelUpgradeRequest(prisma, { agent: requester, id: again.id })).ok) // abandoned instead of fixed
   assert.equal((await resubmitUpgradeRequest(prisma, { agent: requester, id: again.id, fields })).ok, false)
   assert.equal((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).status, 'Active')
+})
+
+test('an abroad customer becomes an agent abroad: "City, Country" location and their country kept', async () => {
+  const c = await onlineCustomer({ country: 'GB', city: 'London', state: null, lga: null })
+  const s = await submitUpgradeRequest(prisma, { agent: requester, customerId: c.id, fields: { ...fields, state: '', lga: '', country: 'GB', city: 'London' } })
+  assert.ok(s.ok, !s.ok ? s.error : '')
+  if (!s.ok) return
+  const a = await approveUpgradeRequest(prisma, { id: s.id, admin })
+  assert.ok(a.ok, !a.ok ? a.error : '')
+  const made = await prisma.agent.findFirstOrThrow({ where: { fromCustomerId: c.id }, select: { location: true, country: true } })
+  assert.equal(made.location, 'London, United Kingdom')
+  assert.equal(made.country, 'GB')
 })

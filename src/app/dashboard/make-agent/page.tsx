@@ -12,9 +12,12 @@ import { Icons } from '@/components/ui/icons'
 import { NG_STATES, lgasOf } from '@/lib/ng-lgas'
 import { blockNonDigit, digitsOnly } from '@/lib/numeric'
 import { displayName } from '@/lib/format'
+import { countryName, livesAbroad, MAX_CITY, residenceLine } from '@/lib/residence'
+import PhoneField from '@/components/ui/PhoneField'
+import type { CountryIso } from '@/lib/phone'
 
-type Form = { nin: string; bvn: string; state: string; lga: string; address: string; nokName: string; nokPhone: string }
-const EMPTY: Form = { nin: '', bvn: '', state: '', lga: '', address: '', nokName: '', nokPhone: '' }
+type Form = { nin: string; bvn: string; state: string; lga: string; city: string; address: string; nokName: string; nokPhone: string }
+const EMPTY: Form = { nin: '', bvn: '', state: '', lga: '', city: '', address: '', nokName: '', nokPhone: '' }
 
 export default function MakeAgentPage() {
   return <Suspense fallback={<div className="ag-page"><section className="ui-card ag-flow-block"><span className="ui-spinner" role="status" aria-label="Loading" /></section></div>}><MakeAgent /></Suspense>
@@ -35,6 +38,10 @@ function MakeAgent() {
   const [blockers, setBlockers] = useState<string[]>([])
   const [sending, setSending] = useState(false)
   const [fix, setFix] = useState<{ reason: string | null; fix: string | null } | null>(null)
+  // Where the customer lives, from their record (the server uses the same): Nigeria asks state + LGA, abroad a town or city.
+  const [country, setCountry] = useState('NG')
+  const [nokPhoneErr, setNokPhoneErr] = useState('')
+  const abroad = livesAbroad(country)
 
   const load = useCallback(async () => {
     setLoading(true); setFailed(false)
@@ -43,24 +50,26 @@ function MakeAgent() {
         const res = await fetch(`/api/agent-upgrade-requests/${encodeURIComponent(requestId)}`)
         if (res.status === 404) { setBlocked({ title: 'Request not found', text: 'Open it from Sign-ups & upgrades, then Upgrades.' }); return }
         if (!res.ok) throw new Error()
-        const d = await res.json() as { request: { status: string; nin: string; bvn: string | null; state: string; lga: string; address: string; nokName: string; nokPhone: string; denyReason: string | null; denyFix: string | null; customer: { firstName: string; lastName: string } }; blockers: string[] }
+        const d = await res.json() as { request: { status: string; nin: string; bvn: string | null; state: string; lga: string; country?: string; city?: string | null; address: string; nokName: string; nokPhone: string; denyReason: string | null; denyFix: string | null; customer: { firstName: string; lastName: string } }; blockers: string[] }
         const r = d.request
         setName(displayName(`${r.customer.firstName} ${r.customer.lastName}`))
         if (r.status !== 'Denied') setBlocked({ title: 'Nothing to fix', text: 'Only a request that wasn’t approved can be sent again.' })
         else if (d.blockers.length) setBlocked({ title: 'Finish these first', text: 'Their customer account must have nothing left open.', list: d.blockers })
-        setForm({ nin: r.nin, bvn: r.bvn ?? '', state: r.state, lga: r.lga, address: r.address, nokName: r.nokName, nokPhone: r.nokPhone })
+        setCountry(r.country || 'NG')
+        setForm({ nin: r.nin, bvn: r.bvn ?? '', state: r.state, lga: r.lga, city: r.city ?? '', address: r.address, nokName: r.nokName, nokPhone: r.nokPhone })
         setFix({ reason: r.denyReason, fix: r.denyFix })
       } else if (customerId) {
         const res = await fetch(`/api/customers/${encodeURIComponent(customerId)}/agent-upgrade`)
         if (res.status === 404) { setBlocked({ title: 'Customer not found', text: 'Open the customer from your list and try again.' }); return }
         if (!res.ok) throw new Error()
-        const d = await res.json() as { customer: { firstName: string; lastName: string; address: string; state: string | null; lga: string | null; nokName: string; nokPhone: string }; notEligible: string | null; blockers: string[]; open: { status: string } | null }
+        const d = await res.json() as { customer: { firstName: string; lastName: string; address: string; state: string | null; lga: string | null; country?: string; city?: string | null; nokName: string; nokPhone: string }; notEligible: string | null; blockers: string[]; open: { status: string } | null }
         const c = d.customer
         setName(displayName(`${c.firstName} ${c.lastName}`))
         if (d.notEligible) setBlocked({ title: 'They can’t become an agent', text: d.notEligible })
         else if (d.open) setBlocked({ title: 'An upgrade is already waiting', text: 'The office is reviewing it.' })
         else if (d.blockers.length) setBlocked({ title: 'Finish these first', text: 'They stop being a customer when they become an agent, so nothing can be left open on their account.', list: d.blockers })
-        setForm({ ...EMPTY, address: c.address ?? '', state: c.state ?? '', lga: c.lga ?? '', nokName: c.nokName ?? '', nokPhone: c.nokPhone ?? '' })
+        setCountry(c.country || 'NG')
+        setForm({ ...EMPTY, address: c.address ?? '', state: c.state ?? '', lga: c.lga ?? '', city: c.city ?? '', nokName: c.nokName ?? '', nokPhone: c.nokPhone ?? '' })
       } else {
         setBlocked({ title: 'Choose a customer', text: 'Open an online customer and tap Make agent.' })
       }
@@ -77,11 +86,12 @@ function MakeAgent() {
   const fieldErr: Partial<Record<keyof Form, string>> = {
     ...(!/^\d{11}$/.test(form.nin) && { nin: 'Enter the 11-digit NIN' }),
     ...(form.bvn && !/^\d{11}$/.test(form.bvn) && { bvn: 'The BVN has 11 digits' }),
-    ...(!form.state && { state: 'Choose their state' }),
-    ...(!form.lga && { lga: form.state ? 'Choose their LGA' : 'Choose a state first' }),
+    ...(!abroad && !form.state && { state: 'Choose their state' }),
+    ...(!abroad && !form.lga && { lga: form.state ? 'Choose their LGA' : 'Choose a state first' }),
+    ...(abroad && !form.city.trim() && { city: 'Enter their town or city' }),
     ...(form.address.trim().length < 5 && { address: 'Enter their home address' }),
     ...(form.nokName.trim().length < 2 && { nokName: 'Enter the next of kin’s name' }),
-    ...(!/^0\d{10}$/.test(form.nokPhone) && { nokPhone: 'Enter an 11-digit phone number' }),
+    ...((nokPhoneErr || !form.nokPhone) && { nokPhone: nokPhoneErr || 'Enter the phone number' }),
   }
   const show = (k: keyof Form) => (tried ? fieldErr[k] ?? '' : '')
 
@@ -99,7 +109,7 @@ function MakeAgent() {
       const res = await fetch(requestId ? `/api/agent-upgrade-requests/${encodeURIComponent(requestId)}` : `/api/customers/${encodeURIComponent(customerId ?? '')}/agent-upgrade`, {
         method: requestId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(abroad ? { ...form, state: '', lga: '' } : { ...form, city: '' }),
       })
       const d = await res.json().catch(() => ({})) as { error?: string; blockers?: string[] }
       if (!res.ok) { setError(d.error ?? 'It couldn’t be sent. Try again.'); setBlockers(d.blockers ?? []); return }
@@ -169,7 +179,11 @@ function MakeAgent() {
           <Field id="bvn" label="BVN" error={show('bvn')} hint="Optional">
             <input id="bvn" className="ag-tf-input ag-tf-num" inputMode="numeric" maxLength={11} value={form.bvn} onKeyDown={blockNonDigit} onChange={e => set('bvn', digitsOnly(e.target.value))} />
           </Field>
-          <div className="ag-grid-2">
+          {abroad ? (
+            <Field id="city" label={`Town or city in ${countryName(country)}`} required error={show('city')}>
+              <input id="city" className="ag-tf-input" value={form.city} maxLength={MAX_CITY} autoComplete="address-level2" onChange={e => set('city', e.target.value)} />
+            </Field>
+          ) : <div className="ag-grid-2">
             <Field id="st" label="State" required error={show('state')}>
               <select id="st" className="ag-tf-input ag-tf-select" value={form.state} onChange={e => setForm(f => ({ ...f, state: e.target.value, lga: '' }))}>
                 <option value="">Choose</option>
@@ -182,7 +196,7 @@ function MakeAgent() {
                 {lgasOf(form.state).map(l => <option key={l}>{l}</option>)}
               </select>
             </Field>
-          </div>
+          </div>}
           <Field id="addr" label="Home address" required error={show('address')}>
             <input id="addr" className="ag-tf-input" value={form.address} maxLength={300} onChange={e => set('address', e.target.value)} />
           </Field>
@@ -190,7 +204,8 @@ function MakeAgent() {
             <input id="nokn" className="ag-tf-input" value={form.nokName} maxLength={100} onChange={e => set('nokName', e.target.value)} />
           </Field>
           <Field id="nokp" label="Next of kin’s phone" required error={show('nokPhone')}>
-            <input id="nokp" className="ag-tf-input ag-tf-num" type="tel" inputMode="numeric" maxLength={11} placeholder="080 0000 0000" value={form.nokPhone} onKeyDown={blockNonDigit} onChange={e => set('nokPhone', digitsOnly(e.target.value))} />
+            <PhoneField id="nokp" value={form.nokPhone} inputClassName="ag-tf-input ag-tf-num" followCountry={country as CountryIso}
+              onChange={(stored, err) => { set('nokPhone', stored); setNokPhoneErr(err) }} />
           </Field>
         </section>
       )}
@@ -201,7 +216,7 @@ function MakeAgent() {
             <div><dt>Customer</dt><dd>{name}</dd></div>
             <div><dt>NIN</dt><dd>{form.nin}</dd></div>
             {form.bvn && <div><dt>BVN</dt><dd>{form.bvn}</dd></div>}
-            <div><dt>Address</dt><dd>{[form.address, form.lga, form.state].join(', ')}</dd></div>
+            <div><dt>Address</dt><dd>{[form.address, residenceLine({ country, state: form.state, lga: form.lga, city: form.city })].filter(Boolean).join(', ')}</dd></div>
             <div><dt>Next of kin</dt><dd>{form.nokName}<br />{form.nokPhone}</dd></div>
           </dl>
           <div className="ui-banner ui-banner--warn ag-upg-warn">

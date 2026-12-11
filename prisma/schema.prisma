@@ -243,8 +243,11 @@ model AgentUpgradeRequest {
   status            String    @default("Pending")
   nin               String
   bvn               String?
+  /// Nigeria: state + LGA. Abroad (country ≠ NG, taken from the customer): both '' and city is set.
   state             String
   lga               String
+  country           String    @default("NG")
+  city              String?
   address           String
   nokName           String
   nokPhone          String
