@@ -33,3 +33,14 @@ test('residenceLine and countryName', () => {
   assert.equal(residenceLine({ country: 'GB', state: null, lga: null, city: 'London' }), 'London, United Kingdom')
   assert.equal(residenceLine({ country: 'NG', state: null, lga: null, city: null }), '')
 })
+
+test('livesAbroad and matchesWhere: a missing country is Nigeria', async () => {
+  const { livesAbroad, matchesWhere } = await import('../src/lib/residence')
+  assert.equal(livesAbroad(null), false)
+  assert.equal(livesAbroad('NG'), false)
+  assert.equal(livesAbroad('GB'), true)
+  assert.equal(matchesWhere(undefined, 'nigeria'), true)
+  assert.equal(matchesWhere('GB', 'nigeria'), false)
+  assert.equal(matchesWhere('GB', 'abroad'), true)
+  assert.equal(matchesWhere('NG', 'all'), true)
+})

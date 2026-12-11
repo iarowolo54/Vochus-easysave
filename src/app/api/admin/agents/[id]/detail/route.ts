@@ -16,7 +16,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const row = await prisma.agent.findUnique({
     where: { id },
     select: {
-      id: true, agentId: true, name: true, phone: true, email: true, location: true,
+      id: true, agentId: true, name: true, phone: true, email: true, location: true, country: true,
       walletBalance: true, status: true, createdAt: true,
       bankName: true, accountNumber: true, accountName: true,
       boundDeviceId: true, // reduced to a boolean below, never returned

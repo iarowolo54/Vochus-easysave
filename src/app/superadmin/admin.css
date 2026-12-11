@@ -1867,3 +1867,6 @@
 /* Analytics: Nigeria and abroad — two cards side by side, stacked on narrow screens. */
 .admin-root .an-res { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 .admin-root .an-res .stats-grid { margin-bottom: 8px; }
+.admin-root .abroad-tag { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 4px; border-radius: 999px; background: var(--blue-lt); color: var(--blue); font-size: 12.5px; font-weight: 600; white-space: nowrap; line-height: 1.6; vertical-align: middle; }
+.admin-root .abroad-tag .phone-flag { width: 18px; height: 12px; }
+.admin-root .cm-cell-btn .cm-abroad { margin-top: 4px; }

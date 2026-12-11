@@ -5,6 +5,8 @@ import type { Prisma, PrismaClient } from '@prisma/client'
 import { ensureReferralCode } from '@/lib/referral-code'
 import { smsPages } from '@/lib/sms-pages'
 import { fillPlaceholders, usesReferralCode } from '@/lib/bulk-text'
+import { isNigerianPhone } from '@/lib/phone'
+import type { WhereFilter } from '@/lib/residence'
 
 export type Group = 'cash' | 'online' | 'agents'
 export type BulkFilters = {
@@ -16,6 +18,8 @@ export type BulkFilters = {
   noSavingDays: number | null
   pickedCustomerIds: string[]
   pickedAgentIds: string[]
+  /** Where the chosen groups live. Missing on sends saved before Dec 2026: everywhere. Hand-picked people always count. */
+  where?: WhereFilter
 }
 export type ChannelMode = 'usual' | 'sms' | 'email' | 'both'
 export type Channel = 'sms' | 'email'
@@ -37,8 +41,8 @@ function channelsInUse(f: BulkFilters, mode: ChannelMode): { sms: boolean; email
   if (mode === 'sms') return { sms: true, email: false }
   if (mode === 'email') return { sms: false, email: true }
   if (mode === 'both') return { sms: true, email: true }
-  // usual: only online customers can get email; anyone hand-picked might be online
-  return { sms: true, email: f.groups.includes('online') || f.pickedCustomerIds.length > 0 }
+  // usual: online customers can get email; anyone hand-picked might be online; people abroad may have a number we can't text
+  return { sms: true, email: f.groups.includes('online') || f.pickedCustomerIds.length > 0 || f.where === 'abroad' }
 }
 
 export function parseBulkRequest(raw: unknown, now: Date): { ok: true; value: BulkRequest } | { ok: false; errors: Record<string, string> } {
@@ -52,12 +56,14 @@ export function parseBulkRequest(raw: unknown, now: Date): { ok: true; value: Bu
   const filters: BulkFilters = {
     groups,
     agentIds: strList(b.agentIds),
-    states: strList(b.states, 50),
-    lgas: strList(b.lgas, 200),
+    // states and LGAs are Nigerian, so they mean nothing for a send to people abroad
+    states: b.where === 'abroad' ? [] : strList(b.states, 50),
+    lgas: b.where === 'abroad' ? [] : strList(b.lgas, 200),
     status,
     noSavingDays: days !== null && Number.isInteger(days) ? days : null,
     pickedCustomerIds: strList(b.pickedCustomerIds),
     pickedAgentIds: strList(b.pickedAgentIds),
+    where: b.where === 'nigeria' || b.where === 'abroad' ? b.where : 'all',
   }
   if (!groups.length && !filters.pickedCustomerIds.length && !filters.pickedAgentIds.length) errors.groups = 'Choose who to send to.'
 
@@ -104,15 +110,24 @@ export function parseBulkRequest(raw: unknown, now: Date): { ok: true; value: Bu
 
 export type Person = { kind: 'customer' | 'agent'; type?: string; phone: string | null; email: string | null; emailConfirmed: boolean }
 
-/** The channels one person gets. Usual = the app's existing rule; the admin can override it for the whole send. */
-export function channelsFor(p: Person, mode: ChannelMode): Channel[] {
-  const canSms = !!p.phone && normalizePhone(p.phone).length >= 10 // a number we can actually text
+/** Text messages only reach Nigerian numbers (the gateway refuses the rest), so a number from abroad can't be texted. */
+export function canText(phone: string | null): boolean {
+  return !!phone && isNigerianPhone(normalizePhone(phone))
+}
+
+/**
+ * The channels one person gets. Usual = the app's existing rule; the admin can override it for the whole send.
+ * emailWritten: this send has an email, so someone who can't be texted (a number from abroad) gets that instead.
+ */
+export function channelsFor(p: Person, mode: ChannelMode, emailWritten = false): Channel[] {
+  const canSms = canText(p.phone)
   const canEmail = !!p.email?.trim() && p.emailConfirmed
   if (mode === 'sms') return canSms ? ['sms'] : []
   if (mode === 'email') return canEmail ? ['email'] : []
   if (mode === 'both') return [...(canSms ? ['sms' as const] : []), ...(canEmail ? ['email' as const] : [])]
   if (p.kind === 'customer' && p.type === 'online' && canEmail) return ['email']
-  return canSms ? ['sms'] : []
+  if (canSms) return ['sms']
+  return emailWritten && canEmail ? ['email'] : []
 }
 
 export { fillPlaceholders, usesReferralCode }
@@ -127,7 +142,7 @@ export type Draft = {
   body: string
   pages: number
 }
-export type SkipReason = 'no phone' | 'no confirmed email' | 'duplicate number' | 'duplicate email'
+export type SkipReason = 'no phone' | 'number outside Nigeria' | 'no confirmed email' | 'duplicate number' | 'duplicate email'
 export type Skipped = { reason: SkipReason; name: string; displayId: string }
 
 export function estimate(recipients: Draft[], pricePerPage: number) {
@@ -152,6 +167,8 @@ function customerWhere(f: BulkFilters, now: Date): Prisma.CustomerWhereInput | n
     if (f.agentIds.length) and.push({ agentId: { in: f.agentIds } })
     if (f.states.length) and.push({ state: { in: f.states } })
     if (f.lgas.length) and.push({ lga: { in: f.lgas } })
+    if (f.where === 'nigeria') and.push({ country: 'NG' })
+    if (f.where === 'abroad') and.push({ country: { not: 'NG' } })
     if (f.status === 'active') and.push({ status: 'Active' })
     if (f.status === 'notActive') and.push({ status: { not: 'Active' } })
     if (f.noSavingDays) {
@@ -173,6 +190,8 @@ function agentWhere(f: BulkFilters): Prisma.AgentWhereInput | null {
     if (f.agentIds.length) and.push({ id: { in: f.agentIds } })
     if (f.status === 'active') and.push({ status: 'Active' })
     if (f.status === 'notActive') and.push({ status: { not: 'Active' } })
+    if (f.where === 'nigeria') and.push({ country: 'NG' })
+    if (f.where === 'abroad') and.push({ country: { not: 'NG' } })
     or.push({ AND: and })
   }
   if (f.pickedAgentIds.length) or.push({ id: { in: f.pickedAgentIds } })
@@ -234,10 +253,12 @@ export async function resolveAudience(
   const skipped: Skipped[] = []
   const seen = { sms: new Set<string>(), email: new Set<string>() }
 
+  const emailWritten = !!texts.emailBody
   for (const p of people) {
-    const chans = channelsFor(p, mode)
+    const chans = channelsFor(p, mode, emailWritten)
     if (!chans.length) {
-      skipped.push({ reason: mode === 'email' ? 'no confirmed email' : 'no phone', name: p.name, displayId: p.displayId })
+      const reason: SkipReason = mode === 'email' ? 'no confirmed email' : p.phone?.trim() && !canText(p.phone) ? 'number outside Nigeria' : 'no phone'
+      skipped.push({ reason, name: p.name, displayId: p.displayId })
       continue
     }
     let code = p.referralCode

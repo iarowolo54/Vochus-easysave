@@ -15,17 +15,17 @@ const GROUPS: { value: Group; label: string }[] = [
 ]
 
 const MODES: { value: ChannelMode; label: string; text: string }[] = [
-  { value: 'usual', label: 'The usual way', text: 'Cash customers and agents get a text. Online customers get an email if theirs is confirmed, otherwise a text.' },
-  { value: 'sms', label: 'Text everyone', text: 'Everyone with a phone number gets a text.' },
+  { value: 'usual', label: 'The usual way', text: 'Cash customers and agents get a text. Online customers get an email if theirs is confirmed, otherwise a text. Numbers from abroad can’t get texts: they get the email when there is one (choose Abroad, or Text and email).' },
+  { value: 'sms', label: 'Text everyone', text: 'Everyone with a Nigerian number gets a text.' },
   { value: 'email', label: 'Email everyone who has one', text: 'Only people with a confirmed email. Nobody gets a text.' },
-  { value: 'both', label: 'Text and email', text: 'A text to everyone, and an email too for those with a confirmed email.' },
+  { value: 'both', label: 'Text and email', text: 'A text to everyone with a Nigerian number, and an email too for those with a confirmed email.' },
 ]
 
 export function usesSms(d: Draft) { return d.channelMode !== 'email' }
 export function usesEmail(d: Draft) {
   if (d.channelMode === 'email' || d.channelMode === 'both') return true
   if (d.channelMode === 'sms') return false
-  return d.groups.includes('online') || d.picked.some(p => p.kind === 'customer')
+  return d.groups.includes('online') || d.picked.some(p => p.kind === 'customer') || d.where === 'abroad'
 }
 
 /** Put a placeholder where the cursor is in a text box. */
@@ -113,7 +113,7 @@ export default function Composer({ draft, setDraft, options, errors }: {
 }) {
   const smsRef = useRef<HTMLTextAreaElement>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
-  const [narrow, setNarrow] = useState(() => !!(draft.agentIds.length || draft.states.length || draft.lgas.length || draft.noSavingDays || draft.status !== 'active'))
+  const [narrow, setNarrow] = useState(() => !!(draft.agentIds.length || draft.states.length || draft.lgas.length || draft.noSavingDays || draft.status !== 'active' || draft.where !== 'all'))
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft(d => ({ ...d, [k]: v }))
   const toggleGroup = (g: Group) => set('groups', draft.groups.includes(g) ? draft.groups.filter(x => x !== g) : [...draft.groups, g])
 
@@ -152,7 +152,13 @@ export default function Composer({ draft, setDraft, options, errors }: {
               options={(options?.agents ?? []).filter(a => !draft.agentIds.includes(a.id)).map(a => ({ value: a.id, text: `${a.name} (${a.agentId})` }))}
               onAdd={v => set('agentIds', [...draft.agentIds, v])} />
             <ChipList label="Chosen agents" items={draft.agentIds.map(id => ({ id, text: agentName(id) }))} onRemove={id => set('agentIds', draft.agentIds.filter(x => x !== id))} />
-            {anyCustomers && <>
+            <div className="bm-field-row">
+              <span className="a-label" id="bm-where-l">Where they live</span>
+              <Segmented label="Where they live" value={draft.where}
+                onChange={v => setDraft(d => ({ ...d, where: v, ...(v === 'abroad' ? { states: [], lgas: [] } : {}) }))}
+                options={[{ value: 'all', label: 'Anywhere' }, { value: 'nigeria', label: 'Nigeria' }, { value: 'abroad', label: 'Abroad' }]} />
+            </div>
+            {anyCustomers && draft.where !== 'abroad' && <>
               <div className="am-2col">
                 <AddSelect id="bm-state" label="Customers in these states" placeholder="Add a state"
                   options={(options?.states ?? []).filter(s => !draft.states.includes(s)).map(s => ({ value: s, text: s }))}

@@ -6,7 +6,7 @@ import { isNight } from '@/lib/bulk-message-rules'
 import { DialogNote, Field, Ledger, LedgerRow, Modal, Segmented, nairaKobo } from '../../_components/admin-ui'
 import { NO_CONNECTION, errorOf, requestBody, type Draft, type Preview } from './types'
 
-const SKIP_TEXT = { 'no phone': 'no phone number', 'no confirmed email': 'no confirmed email', 'duplicate number': 'shares a number with someone above', 'duplicate email': 'shares an email with someone above' } as const
+const SKIP_TEXT = { 'no phone': 'no phone number', 'number outside Nigeria': 'number from abroad, which can’t get texts, and no email', 'no confirmed email': 'no confirmed email', 'duplicate number': 'shares a number with someone above', 'duplicate email': 'shares an email with someone above' } as const
 
 /** Lagos is UTC+1 all year. */
 const lagosParts = (d: Date) => { const l = new Date(d.getTime() + 3_600_000).toISOString(); return { day: l.slice(0, 10), time: l.slice(11, 16) } }

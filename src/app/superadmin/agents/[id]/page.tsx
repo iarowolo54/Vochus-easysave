@@ -8,6 +8,7 @@ import {
   Avatar, ConfirmModal, Empty, LoadError, Pager, Segmented, TableSkeleton, nairaKobo, shortDate, useToast,
 } from '../../_components/admin-ui'
 import { SendResetCodeModal } from '../../_components/send-reset-code'
+import { AbroadTag } from '../../_components/abroad-tag'
 import { EditProfileModal } from '../../_components/edit-profile-modal'
 import { AgentDocumentsTab } from '../../_components/agent-documents-tab'
 import { AgentPhotoPanel, AskAgentPhotoModal, useAgentPhoto } from '../../_components/agent-photo'
@@ -38,7 +39,7 @@ interface Customer {
 
 interface AgentDetail {
   id: string; agentId: string; name: string; phone: string; email: string | null
-  location: string; walletBalance: number; status: string; createdAt: string
+  location: string; country?: string | null; walletBalance: number; status: string; createdAt: string
   deviceBound?: boolean
   bankName?: string | null
   accountNumber?: string | null
@@ -217,6 +218,7 @@ export default function AgentDetailPage() {
           <div className="am-hero-title">
             <h1>{agent.name}</h1>
             <StatusBadge s={agent.status} />
+            <AbroadTag country={agent.country} short />
           </div>
           <p className="am-hero-meta">{[agent.agentId, agent.location, agent.phone].filter(Boolean).join(' · ')}</p>
           {agent.accountName && (

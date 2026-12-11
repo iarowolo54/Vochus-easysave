@@ -57,6 +57,7 @@ export async function GET(req: NextRequest) {
         agentId: a.agentId,
         name: a.name,
         location: a.location,
+        country: a.country,
         phone: a.phone,
         email: a.email,
         photoUrl: a.photoUrl,

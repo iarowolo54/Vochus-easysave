@@ -53,3 +53,15 @@ export function residenceSplit(rows: { country: string | null; count: number }[]
   const abroadTotal = countries.reduce((s, c) => s + c.count, 0)
   return { total: nigeria + abroadTotal, nigeria, abroad: abroadTotal, countries }
 }
+
+/** Lives outside Nigeria (a missing country is Nigeria: everyone before Dec 2026). */
+export function livesAbroad(country: string | null | undefined): boolean {
+  return !!country && country !== 'NG'
+}
+
+export type WhereFilter = 'all' | 'nigeria' | 'abroad'
+
+/** For the admin lists' "Nigeria / Abroad" switch. */
+export function matchesWhere(country: string | null | undefined, where: WhereFilter): boolean {
+  return where === 'all' || (where === 'abroad') === livesAbroad(country)
+}

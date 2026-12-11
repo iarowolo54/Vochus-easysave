@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { countryName } from '@/lib/residence'
+import { countryName, livesAbroad, matchesWhere, type WhereFilter } from '@/lib/residence'
+import { AbroadTag } from '../_components/abroad-tag'
 import { isFlexible } from '@/lib/flexible-savings'
 
 import { useState, useEffect, useCallback, type ReactNode } from 'react'
@@ -138,6 +139,7 @@ export default function CustomersPage() {
   const q = useDebounced(search.trim())
   const [filter, setFilter] = useState<Filter>('all')
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
+  const [where, setWhere] = useState<WhereFilter>('all')
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -187,7 +189,7 @@ export default function CustomersPage() {
       .catch(() => { if (live) setFullState('failed') })
     return () => { live = false }
   }, [detailId])
-  useEffect(() => { setPage(1) }, [q, filter, typeFilter])
+  useEffect(() => { setPage(1) }, [q, filter, typeFilter, where])
 
   function askLock(c: Customer) {
     setLockError(''); setLockTarget(c)
@@ -236,7 +238,10 @@ export default function CustomersPage() {
 
   // The split only appears once the API sends a type for each customer.
   const typed = customers.some(c => c.type !== undefined)
-  const ofType = typed && typeFilter !== 'all' ? customers.filter(c => c.type === typeFilter) : customers
+  // The Nigeria / Abroad switch only shows once someone lives abroad (online customers only can).
+  const abroadCount = customers.filter(c => livesAbroad(c.country)).length
+  const placed = customers.filter(c => matchesWhere(c.country, where))
+  const ofType = typed && typeFilter !== 'all' ? placed.filter(c => c.type === typeFilter) : placed
   const counts = {
     all: ofType.length,
     active: ofType.filter(c => c.status === 'Active').length,
@@ -270,6 +275,13 @@ export default function CustomersPage() {
             { value: 'online', label: 'Online', count: typeCounts.online },
           ]} />
         )}
+        {(abroadCount > 0 || where !== 'all') && (
+          <Segmented<WhereFilter> label="Where customers live" value={where} onChange={setWhere} options={[
+            { value: 'all', label: 'All places', count: customers.length },
+            { value: 'nigeria', label: 'Nigeria', count: customers.length - abroadCount },
+            { value: 'abroad', label: 'Abroad', count: abroadCount },
+          ]} />
+        )}
         <Segmented<Filter> label="Filter customers" value={filter} onChange={setFilter} options={[
           { value: 'all', label: 'All', count: failed && !customers.length ? undefined : counts.all },
           { value: 'active', label: 'Active', count: failed && !customers.length ? undefined : counts.active },
@@ -284,6 +296,7 @@ export default function CustomersPage() {
           : failed ? <LoadError what="customers" onRetry={load} />
           : shown.length === 0 ? (
             q ? <Empty icon="search" title={`No customers match “${q}”`} text="Check the spelling, or search by customer ID or phone number." />
+              : where === 'abroad' && filter === 'all' ? <Empty icon="check" title="Nothing here" text={typed && typeFilter === 'offline' ? 'Cash savers all live in Nigeria.' : 'No customers live abroad.'} />
               : filter !== 'all' ? <Empty icon="check" title="Nothing here" text={filter === 'locked' ? 'No customers are locked right now.' : filter === 'fee' ? 'Every registration fee is paid.' : 'No active customers right now.'} />
               : typed && typeFilter !== 'all' ? <Empty icon="customers" title={typeFilter === 'offline' ? 'No cash savers yet' : 'No online customers yet'}
                   text={typeFilter === 'offline' ? 'Customers an agent enrols and collects cash from show here.' : 'Customers who sign up from an agent’s invite show here.'} />
@@ -309,6 +322,7 @@ export default function CustomersPage() {
                             <span>
                               <span className="td-name">{c.name}</span>
                               <span className="td-sub">{c.customerId}{c.type && <> · <TypeBadge type={c.type} /></>}</span>
+                              {livesAbroad(c.country) && <span className="td-sub cm-abroad"><AbroadTag country={c.country} /></span>}
                             </span>
                           </button>
                         </td>
