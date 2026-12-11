@@ -7,7 +7,7 @@
 import { validatePhoto } from '@/lib/photo'
 
 export const DRAFT_FIELDS = [
-  'firstName', 'lastName', 'phone', 'dob', 'gender', 'state', 'lga', 'address', 'nokName', 'nokPhone',
+  'firstName', 'lastName', 'phone', 'dob', 'gender', 'state', 'lga', 'address', 'nokName', 'nokPhone', 'country', 'city',
 ] as const
 
 export type DraftField = typeof DRAFT_FIELDS[number]
