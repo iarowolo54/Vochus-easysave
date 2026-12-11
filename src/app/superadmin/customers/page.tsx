@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { countryName } from '@/lib/residence'
 import { isFlexible } from '@/lib/flexible-savings'
 
 import { useState, useEffect, useCallback, type ReactNode } from 'react'
@@ -31,6 +32,8 @@ interface Customer {
   gender?: string | null
   state?: string | null
   lga?: string | null
+  country?: string | null
+  city?: string | null
   /** Offline = agent-created cash saver; online = self-registered. Missing until the API sends it. */
   type?: CustomerType
   lastPaidAt?: string | null
@@ -389,8 +392,13 @@ export default function CustomersPage() {
               <h3 className="cm-sec-title">Profile</h3>
               <dl className="dlg-ledger">
                 <DlRow label="Gender">{orNotRecorded(detail.gender)}</DlRow>
-                <DlRow label="State">{orNotRecorded(detail.state)}</DlRow>
-                <DlRow label="LGA">{orNotRecorded(detail.lga)}</DlRow>
+                {detail.country && detail.country !== 'NG' ? <>
+                  <DlRow label="Country">{countryName(detail.country)}</DlRow>
+                  <DlRow label="Town or city">{orNotRecorded(detail.city)}</DlRow>
+                </> : <>
+                  <DlRow label="State">{orNotRecorded(detail.state)}</DlRow>
+                  <DlRow label="LGA">{orNotRecorded(detail.lga)}</DlRow>
+                </>}
               </dl>
             </div>
           )}
