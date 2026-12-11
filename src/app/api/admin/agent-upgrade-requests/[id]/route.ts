@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const r = await prisma.agentUpgradeRequest.findUnique({
     where: { id },
     select: {
-      id: true, status: true, nin: true, bvn: true, state: true, lga: true, address: true, nokName: true, nokPhone: true,
+      id: true, status: true, nin: true, bvn: true, state: true, lga: true, country: true, city: true, address: true, nokName: true, nokPhone: true,
       submittedAt: true, decidedAt: true, decidedBy: true, denyReason: true, denyFix: true, createdAgentId: true,
       agent: { select: { id: true, agentId: true, name: true, phone: true, location: true } },
       customer: {

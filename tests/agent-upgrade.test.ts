@@ -17,7 +17,7 @@ test('the agent sends details only: documents and stray fields are dropped', () 
   const r = parseUpgradeBody({ ...good, documents: [{ docType: 'id', fileName: 'x.pdf', fileData: 'data:,' }], status: 'Approved', agentId: 'other' })
   assert.ok(r.ok)
   if (!r.ok) return
-  assert.deepEqual(Object.keys(r.value).sort(), ['address', 'bvn', 'lga', 'nin', 'nokName', 'nokPhone', 'state'])
+  assert.deepEqual(Object.keys(r.value).sort(), ['address', 'bvn', 'city', 'country', 'lga', 'nin', 'nokName', 'nokPhone', 'state'])
 })
 
 test('NIN, BVN, state, LGA, address and next of kin are checked', () => {
@@ -69,4 +69,19 @@ test('the safety net rebuilds the decision notices, and the welcome only with th
   assert.deepEqual(keys([{ ...row, status: 'Pending', decidedAt: null, createdAgentId: null }]), [])
   assert.deepEqual(keys([{ ...row, status: 'Approved', decidedAt: t, createdAgentId: 'n1' }], new Map([['n1', 'AGT-00042']])), ['agent-upgrade-approved:r1', 'became-agent:r1'])
   assert.deepEqual(keys([{ ...row, status: 'Denied', decidedAt: t, createdAgentId: null }]), [`agent-upgrade-denied:r1:${t.getTime()}`])
+})
+
+test('abroad (country from the customer record): a town or city instead of state and LGA; next of kin may be abroad', () => {
+  const r = parseUpgradeBody({ ...good, state: 'Lagos', lga: 'Ikeja', city: '  London ', nokPhone: '+447911123456' }, 'GB')
+  assert.ok(r.ok, !r.ok ? r.error : '')
+  if (!r.ok) return
+  assert.equal(r.value.country, 'GB')
+  assert.equal(r.value.city, 'London')
+  assert.equal(r.value.state, '')
+  assert.equal(r.value.lga, '')
+  assert.equal(r.value.nokPhone, '+447911123456')
+  assert.equal(parseUpgradeBody({ ...good, city: '' }, 'GB').ok, false, 'town or city required abroad')
+  // a body can't move a Nigerian customer abroad: country isn't read from it
+  const ng = parseUpgradeBody({ ...good, country: 'GB', city: 'London' })
+  assert.ok(ng.ok && ng.value.country === 'NG' && ng.value.state === 'Lagos' && ng.value.city === null)
 })

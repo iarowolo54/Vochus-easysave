@@ -3,6 +3,7 @@
 // Customer → agent requests. The office sees the customer, their savings history, the details the agent sent and the
 // agent who asked, then approves (which converts the person: customer account closed, agent account opened) or turns it
 // down. Documents aren't part of the request: the new agent uploads their own, reviewed on the agent's page.
+import { residenceLine } from '@/lib/residence'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ConfirmModal, DialogAlert, DialogNote, Empty, Field, Ledger, LedgerRow, LoadError, Modal, PageHeader, Segmented, TableSkeleton,
@@ -20,7 +21,7 @@ interface Row {
 }
 interface Detail {
   request: {
-    id: string; status: Status; nin: string; bvnLast4: string | null; state: string; lga: string; address: string; nokName: string; nokPhone: string
+    id: string; status: Status; nin: string; bvnLast4: string | null; state: string; lga: string; country?: string; city?: string | null; address: string; nokName: string; nokPhone: string
     submittedAt: string; decidedAt: string | null; decidedBy: string | null
     denyReason: string | null; denyFix: string | null
     agent: { id: string; agentId: string; name: string; phone: string; location: string }
@@ -249,7 +250,7 @@ function RequestDialog({ id, onClose, onDone }: { id: string; onClose: () => voi
           <Ledger title="Agent details">
             <LedgerRow label="NIN">{r.nin}</LedgerRow>
             {r.bvnLast4 && <LedgerRow label="BVN">•••• {r.bvnLast4}</LedgerRow>}
-            <LedgerRow label="Address">{r.address}, {r.lga}, {r.state}</LedgerRow>
+            <LedgerRow label="Address">{[r.address, residenceLine(r)].filter(Boolean).join(', ')}</LedgerRow>
             <LedgerRow label="Next of kin">{r.nokName}, {r.nokPhone}</LedgerRow>
           </Ledger>
           <Ledger title="Asked by">
