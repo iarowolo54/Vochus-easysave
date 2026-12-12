@@ -1,0 +1,50 @@
+# Spin & Win — decisions taken while building (overnight, 2026-12-12)
+
+The user asked me to finish the feature overnight, take the decisions needed, fit them to this business, and record them.
+Design: `2026-12-12-spin-and-win-design.md`. Plan: `docs/superpowers/plans/2026-12-12-spin-and-win.md`.
+
+## Decided by the user (before going to bed)
+
+- A winner can withdraw the prize **straight away** after sign-up (no minimum saving first).
+- Winners join the house agent **AGT-00005** (super-admin setting).
+- Server-side spin; the prize is held until sign-up (approach 1).
+- Winners sign up with all the required details but **no savings plan**.
+
+## Decided by me, and why
+
+**Money and the pool**
+1. **The pool is a budget figure, not a bank account.** The office tops it up in super admin; the real money still leaves when staff pay a bonus withdrawal by hand, exactly as for referral bonuses. No new payout path, nothing new for staff to learn.
+2. **A prize is taken out of the pool when the winner enters their email, not when they spin.** People who spin and walk away don't tie up money. Once held, the prize is guaranteed: a real winner is never told "sorry, gone" after doing the whole sign-up.
+3. **Holds last 48 hours** (changeable 1–168). Unclaimed holds go back to the pool in the nightly run, each one audited.
+4. **A prize bigger than the free pool can't come up.** If no prize fits, the wheel closes itself ("Spin & Win is closed right now"). Super admin can't turn it on without a saved wheel and enough pool for at least one prize.
+5. **Top prize ₦100,000, whole naira** (same cap as the referral bonus).
+6. **Prizes are paid into the existing bonus balance** (`Customer.walletBalance`, entry type `spin_prize`), so the existing Bonus withdrawals screen pays them and business reports already count them as bonus owed. A winner's balance is titled "Bonus balance" (not "Referral bonus") once a prize is in it.
+
+**The wheel**
+7. **Starter wheel = the client's demo slices with sensible chances**: ₦2,000 30, ₦5,000 12, ₦10,000 4, ₦20,000 1, No prize 25, Better luck 15, Try again 13. About **₦1,800 paid per spin** on average if every win is claimed (the admin page shows this figure live as they edit). I renamed the demo's "NULL" and "0,0000" slices to "No prize" and "Better luck" — plain words. The admin must review and save it; nothing is live until then.
+8. **Chances are weights** (0–1000), shown to the admin as %; never sent to the public page.
+9. **"Try again" gives up to 3 spins in all**; on the last spin it can't come up.
+10. **Editing the wheel never changes a prize already won** (each play keeps its own copy of label and amount).
+
+**Who can play and claim (abuse limits)**
+11. **One spin per device** (an httpOnly cookie, 30 days) plus **20 spins per network per hour**. Generous per network because Nigerian mobile networks put many people behind one address.
+12. **The real "new users only" rule is the existing sign-up rule**: every account needs its own confirmed email and its own phone number, across all account types. An email that already has an account is refused at the claim step ("Spin & Win is for new users").
+13. **Only a *claimed* prize uses up an email.** An unconfirmed hold can't lock someone else's address out (security review finding).
+14. **Holds limited to 5 per network and 3 per email per day**, counting only holds that succeeded, so nobody can burn another person's limit. This also stops the claim email being sent to one address over and over. (Known small gap, accepted: two simultaneous requests could each pass the limit; each still needs its own winning spin.)
+15. **The claim link only works with the email it was held for** (the email field is locked at sign-up), so links can't be passed around or sold.
+16. **A link that ran out still lets them open an account**, just without the prize; the finish screen says so plainly.
+17. **The wheel closes while the house agent isn't active**, so a winner is never stuck at the last sign-up step.
+
+**Screens and wording**
+18. Public page at **`/spin`** on the app domain, in the app's own green branding (the client's demo was red). The marketing site or ads link to it. The app banner there offers the *customer* app.
+19. **Result shown in a card under the wheel, not a pop-up** — easier at 360px and with the keyboard open.
+20. **Claim email** written by the email-designer: "Claim your ₦X Spin & Win prize", one button "Sign up and claim", deadline in **Nigeria time (labelled)**, since customers can now live abroad.
+21. **In-app notification** "Your Spin & Win prize of ₦X is in", opening the bonus page; added to the nightly safety net.
+22. **Admin lives in Rewards → Spin & Win**, under the existing Rewards permission (view / manage).
+
+## Not done / for the owner
+
+- **Not merged into main and not deployed.** It needs a migration (`spin_and_win`, two new tables), which `deploy.sh` applies with `migrate deploy`. It ships **off**.
+- **Before switching it on:** in super admin, review and save the wheel, add money to the pool, check AGT-00005 is right, then turn it on.
+- **First real claim email not seen in an inbox yet.**
+- SMS: none added (winners are online customers, reached by email).
