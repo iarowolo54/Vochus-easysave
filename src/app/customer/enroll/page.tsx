@@ -66,7 +66,12 @@ const SECTIONS: { title: string; text: string; screens: Screen[] }[] = [
   { title: 'Review', text: 'Check everything, then open your account.', screens: ['review'] },
 ]
 const HUB_SECTION: Partial<Record<Screen, number>> = { intro: 0, 'hub-photo': 1, 'hub-plan': 2 }
-const sectionOf = (s: Screen) => SECTIONS.findIndex(sec => sec.screens.includes(s))
+/** A Spin & Win sign-up opens the account with no savings plan (they start one later), so that part is left out. */
+const SPIN_SECTIONS = SECTIONS.filter(sec => sec.title !== 'Savings plan')
+type SpinInfo = { email: string; amount: number; heldUntil: string; agentName: string | null }
+const spinDeadline = (iso: string) => new Date(iso).toLocaleString('en-GB', {
+  weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos',
+}) + ' (Nigeria time)'
 
 function EnrollContent() {
   const router = useRouter()
@@ -76,6 +81,10 @@ function EnrollContent() {
   // An online customer's own sign-up link: their referral code (the agent comes from them, on the server).
   const linkCode = searchParams.get('r') ?? ''
   const planParam = searchParams.get('plan')
+  // A Spin & Win prize link: the email is the one the prize was held for, and there is no plan step.
+  const spinToken = searchParams.get('spin') ?? ''
+  const sections = spinToken ? SPIN_SECTIONS : SECTIONS
+  const sectionOf = (s: Screen) => sections.findIndex(sec => sec.screens.includes(s))
 
   const parsedPlan = planParam?.match(/(\d+)x(\d+)d/)
   const initDaily = parsedPlan ? parseInt(parsedPlan[1]) : 500
@@ -163,7 +172,23 @@ function EnrollContent() {
   /** The link's agent is no longer active, so say so now rather than after the whole form. */
   const [inviteClosed, setInviteClosed] = useState(false)
   const [closedText, setClosedText] = useState('')
-  const [result, setResult] = useState<{ customerId: string; name: string; agentName: string; plan: unknown } | null>(null)
+  const [result, setResult] = useState<{ customerId: string; name: string; agentName: string; plan: unknown; spinPrize?: { claimed: boolean; amount?: number } | null } | null>(null)
+  const [spinInfo, setSpinInfo] = useState<SpinInfo | null>(null)
+  /** The prize link ran out, was used, or couldn't be checked. */
+  const [spinGone, setSpinGone] = useState<'' | 'gone' | 'error'>('')
+
+  useEffect(() => {
+    if (!spinToken) return
+    fetch(`/api/spin/claim-info?token=${encodeURIComponent(spinToken)}`, { cache: 'no-store' })
+      .then(async r => {
+        if (r.status === 410) { setSpinGone('gone'); return }
+        if (!r.ok) { setSpinGone('error'); return }
+        const d = await r.json() as SpinInfo
+        setSpinInfo(d)
+        setEmail(d.email)
+      })
+      .catch(() => setSpinGone('error'))
+  }, [spinToken])
 
   useEffect(() => () => { streamRef.current?.getTracks().forEach(t => t.stop()) }, [])
 
@@ -225,13 +250,14 @@ function EnrollContent() {
 
   useEffect(() => {
     const d = readDraft()
+    if (spinToken) { draftReady.current = true; return } // a prize sign-up starts fresh: its link and email are fixed
     if (d && d.aid === aid && d.ref === ref && (d.r ?? '') === linkCode) setResume(d)
     else if (d) clearDraft()
     draftReady.current = true
-  }, [aid, ref, linkCode])
+  }, [aid, ref, linkCode, spinToken])
 
   useEffect(() => {
-    if (!draftReady.current || result || screen === 'intro') return
+    if (!draftReady.current || result || screen === 'intro' || spinToken) return
     const t = setTimeout(() => writeDraft({
       v: 1, savedAt: Date.now(), aid, ref, r: linkCode, screen,
       firstName, lastName, phone, email, verifiedEmail: emailVerified ? email : '', verifiedAt: emailVerified ? verifiedAt : 0, dob, gender, address, state, lga, country, city,
@@ -282,14 +308,15 @@ function EnrollContent() {
   function advance() {
     if (returnToReview) { setReturnToReview(false); go('review'); return }
     if (resumeTo) { const t = resumeTo; setResumeTo(null); go(t); return }
-    go(SCREENS[SCREENS.indexOf(screen) + 1])
+    const next = SCREENS[SCREENS.indexOf(screen) + 1]
+    go(spinToken && next === 'hub-plan' ? 'review' : next)
   }
 
   function back() {
     if (screen === 'photo') stopCamera()
     if (returnToReview) { setReturnToReview(false); go('review'); return }
     if (screen === 'amount' && plans.length > 0) { setEditing(-1); go('review'); return }
-    if (screen === 'review') { editPlan(plans.length - 1, 'goal'); return }
+    if (screen === 'review') { if (spinToken) go('photo'); else editPlan(plans.length - 1, 'goal'); return }
     go(SCREENS[SCREENS.indexOf(screen) - 1])
   }
 
@@ -501,25 +528,29 @@ function EnrollContent() {
 
   async function createAccount() {
     if (!terms) { setError('Tick the box to agree to the terms.'); return }
-    if (plans.length === 0) { addPlan(); return }
+    if (!spinToken && plans.length === 0) { addPlan(); return }
     setLoading(true); setError(''); setAccountExists(false)
     try {
       const first = plans[0]
+      // A prize sign-up sends no plan: the account opens empty and they start a plan later.
+      const planFields = spinToken ? { spin: spinToken } : {
+        // This API takes the amount per payment and divides weekly / monthly amounts itself. It reads the first
+        // plan's length as days but the other plans' lengths in weeks or months, so send each the way it reads it.
+        ...(isFlexPlan(first)
+          ? { cadence: 'flexible', endDate: first.flexEnd, goal: first.goal }
+          : { dailyAmount: money2(perPayment(first)), periodDays: first.period * UNIT[first.cadence].days, goal: first.goal, cadence: first.cadence }),
+        startDate: first.start || undefined,
+        plans: plans.map(p => isFlexPlan(p)
+          ? { goal: p.goal, cadence: 'flexible', startDate: p.start || undefined, endDate: p.flexEnd }
+          : { daily: money2(perPayment(p)), period: p.period, goal: p.goal, cadence: p.cadence, startDate: p.start || undefined }),
+      }
       const res = await fetch('/api/customer/enroll', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ref, aid, r: linkCode || undefined, firstName, lastName, phone, email, dob, address, country, ...(country === 'NG' ? { state, lga } : { city }), gender, bvn,
           nokName, nokRelation, nokPhone, photoUrl: photo, password,
-          // This API takes the amount per payment and divides weekly / monthly amounts itself. It reads the first
-          // plan's length as days but the other plans' lengths in weeks or months, so send each the way it reads it.
-          ...(isFlexPlan(first)
-            ? { cadence: 'flexible', endDate: first.flexEnd, goal: first.goal }
-            : { dailyAmount: money2(perPayment(first)), periodDays: first.period * UNIT[first.cadence].days, goal: first.goal, cadence: first.cadence }),
-          startDate: first.start || undefined,
-          plans: plans.map(p => isFlexPlan(p)
-            ? { goal: p.goal, cadence: 'flexible', startDate: p.start || undefined, endDate: p.flexEnd }
-            : { daily: money2(perPayment(p)), period: p.period, goal: p.goal, cadence: p.cadence, startDate: p.start || undefined }),
+          ...planFields,
         }),
       })
       const data = await res.json()
@@ -542,6 +573,36 @@ function EnrollContent() {
   }
 
   // ── Done ──
+  if (result && spinToken) {
+    const won = result.spinPrize?.claimed ? result.spinPrize.amount ?? spinInfo?.amount ?? 0 : 0
+    return (
+      <div className="ui-screen cu-enroll">
+        <main className="cu-page cu-done">
+          <div className="cu-done-mark">
+            {photo
+              ? <><img src={photo} alt="" /><span className="cu-done-tick" aria-hidden="true"><Icons.check size={20} strokeWidth={3} /></span></>
+              : <span className="cu-done-blank" aria-hidden="true"><Icons.check size={48} strokeWidth={2.5} /></span>}
+          </div>
+          <h1 className="cu-q cu-center">You’re all set, {result.name.split(' ')[0]}</h1>
+          <p className="cu-lead cu-center">{won > 0
+            ? `Your ${formatNaira(won, { minor: false })} Spin & Win prize is in your account. You can send it to your bank now.`
+            : 'Your account is open. Your prize ran out of time before you finished, so it went back into the prize pool.'}</p>
+          <dl className="cu-receipt">
+            <div><dt>Customer ID</dt><dd className="ag-mono">{result.customerId}</dd></div>
+            {won > 0 && <div><dt>Spin &amp; Win prize</dt><dd>{formatNaira(won, { minor: false })}</dd></div>}
+            <div><dt>Your agent</dt><dd>{result.agentName}</dd></div>
+          </dl>
+          <div className="cu-actions">
+            {won > 0
+              ? <button type="button" className="ui-btn ui-btn--primary cu-cta" onClick={() => router.push('/customer/referral')}>Send my prize to my bank</button>
+              : <button type="button" className="ui-btn ui-btn--primary cu-cta" onClick={() => router.push('/customer/dashboard')}>Go to my account</button>}
+            {won > 0 && <button type="button" className="ui-btn ui-btn--plain cu-cta-2" onClick={() => router.push('/customer/dashboard')}>Go to my account</button>}
+          </div>
+        </main>
+      </div>
+    )
+  }
+
   if (result) {
     const p = plans[0]
     return (
@@ -580,6 +641,49 @@ function EnrollContent() {
       <div className="ui-screen cu-enroll">
         <main className="cu-page">
           <EmptyState icon="error" tone="danger" title="This link is no longer active" text={closedText || 'You can’t open an account with it. Please contact Vochus for help.'} />
+        </main>
+      </div>
+    )
+  }
+
+  if (spinToken && spinGone && !result) {
+    return (
+      <div className="ui-screen cu-enroll">
+        <main className="cu-page">
+          <EmptyState icon="error" tone="danger"
+            title={spinGone === 'gone' ? 'This prize link has run out' : 'We couldn’t check your prize'}
+            text={spinGone === 'gone' ? 'It was used already or not claimed in time. Prizes not claimed in time go back into the prize pool.' : 'Check your connection and open the link again.'} />
+          <div className="cu-actions"><a className="ui-btn ui-btn--primary cu-cta" href="/spin">Back to Spin &amp; Win</a></div>
+        </main>
+      </div>
+    )
+  }
+
+  if (screen === 'intro' && spinToken) {
+    return (
+      <div className="ui-screen cu-enroll">
+        <header className="cu-hello">
+          <div className="cu-hello-in">
+            <div className="cu-brandbar">
+              <span className="cu-brand"><Logo size={34} variant="mono" /><span>Vochus Easy Save</span></span>
+              <a className="cu-signin" href="/customer/login">Sign in</a>
+            </div>
+            <h1 className="cu-hello-title">{spinInfo ? `Claim your ${formatNaira(spinInfo.amount, { minor: false })} prize` : 'Claim your prize'}</h1>
+            <p className="cu-hello-text">Open your Vochus Easy Save account and the prize goes straight in. You can send it to your bank once you’re signed up.</p>
+          </div>
+        </header>
+        <main className="cu-page cu-page--welcome">
+          {!spinInfo ? <p className="cu-meta" aria-busy="true"><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> Checking your prize…</p> : (
+            <>
+              <dl className="cu-receipt">
+                <div><dt>Your prize</dt><dd>{formatNaira(spinInfo.amount, { minor: false })}</dd></div>
+                <div><dt>Sign up with</dt><dd>{spinInfo.email}</dd></div>
+                <div><dt>Claim by</dt><dd>{spinDeadline(spinInfo.heldUntil)}</dd></div>
+              </dl>
+              <div className="cu-actions">{cta0('Start', () => go('name'))}</div>
+              <p className="cu-meta cu-hello-foot"><Icons.pending size={16} aria-hidden="true" /> About 4 minutes. You’ll need a photo of your face. No savings plan needed now.</p>
+            </>
+          )}
         </main>
       </div>
     )
@@ -690,7 +794,7 @@ function EnrollContent() {
             <button type="button" className="cu-back" aria-label="Back" onClick={back}><Icons.back size={22} aria-hidden="true" /></button>
           </div>
           <h1 className="cu-q">{hub === 1 ? `Nice to meet you, ${firstName.trim()}` : startGoal && startGoal !== 'General Savings' ? `Now, your ${g.label.toLowerCase()} plan` : 'Now, your savings plan'}</h1>
-          <p className="cu-meta"><Icons.pending size={16} aria-hidden="true" /> {SECTIONS.length - hub} short parts left</p>
+          <p className="cu-meta"><Icons.pending size={16} aria-hidden="true" /> {sections.length - hub} short parts left</p>
           {hub === 1 && (
             <div className="cu-hub-art" aria-hidden="true"><span className="cu-hub-oval"><FaceOutline /></span></div>
           )}
@@ -705,7 +809,7 @@ function EnrollContent() {
             </div>
           )}
           <ol className="cu-steps">
-            {SECTIONS.map((s, i) => (
+            {sections.map((s, i) => (
               <li key={s.title} className={i < hub ? 'is-done' : i === hub ? 'is-now' : ''} aria-current={i === hub ? 'step' : undefined}>
                 <span className="cu-steps-mark" aria-hidden="true">{i < hub ? <Icons.check size={14} strokeWidth={3} /> : i + 1}</span>
                 <div className="cu-steps-body">
@@ -727,7 +831,7 @@ function EnrollContent() {
 
   // ── Question screens ──
   const sec = sectionOf(screen)
-  const inSec = SECTIONS[sec].screens.indexOf(screen)
+  const inSec = sections[sec].screens.indexOf(screen)
   const cta = (label: ReactNode, onClick: () => void, disabled = false) => (
     <button type="button" className="ui-btn ui-btn--primary cu-cta" disabled={disabled} onClick={onClick}>{label}</button>
   )
@@ -738,14 +842,14 @@ function EnrollContent() {
       <main className="cu-page">
         <header className="cu-top">
           <button type="button" className="cu-back" aria-label="Back" onClick={back}><Icons.back size={22} aria-hidden="true" /></button>
-          <div className="cu-progress" role="progressbar" aria-valuemin={1} aria-valuemax={SECTIONS.length} aria-valuenow={sec + 1} aria-label={`Part ${sec + 1} of ${SECTIONS.length}: ${SECTIONS[sec].title}`}>
-            {SECTIONS.map((s, i) => (
+          <div className="cu-progress" role="progressbar" aria-valuemin={1} aria-valuemax={sections.length} aria-valuenow={sec + 1} aria-label={`Part ${sec + 1} of ${sections.length}: ${sections[sec].title}`}>
+            {sections.map((s, i) => (
               <span key={s.title}><span style={{ width: i < sec ? '100%' : i > sec ? '0%' : `${((inSec + 1) / s.screens.length) * 100}%` }} /></span>
             ))}
           </div>
         </header>
 
-        <p className="cu-kicker">{SECTIONS[sec].title}</p>
+        <p className="cu-kicker">{sections[sec].title}</p>
 
         {screen === 'name' && (
           <>
@@ -779,8 +883,10 @@ function EnrollContent() {
             <Field id="em" label="Email" error={err('em')} valid={ok('em')}
               badge={emailVerified ? <span className="cu-ok"><Icons.check size={14} strokeWidth={3} aria-hidden="true" /> Confirmed</span> : undefined}>
               <input id="em" className="ag-tf-input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" placeholder="you@email.com"
-                value={email} {...v('em')} onChange={e => { setEmail(e.target.value); setEmailVerified(false) }} />
+                value={email} {...v('em')} readOnly={!!spinInfo} aria-readonly={!!spinInfo || undefined}
+                onChange={e => { if (spinInfo) return; setEmail(e.target.value); setEmailVerified(false) }} />
             </Field>
+            {spinInfo && <p className="cu-note">Your prize is held for this email, so it can’t be changed.</p>}
             {emailTaken === email && <p className="cu-note cu-taken"><a className="ui-link" href="/customer/login">Sign in instead</a> or use a different email.</p>}
             <div className="cu-actions">
               {cta(otpLoading || phoneChecking ? <><span className="ui-spinner ui-spinner--sm" aria-hidden="true" /> {phoneChecking ? 'Checking…' : 'Sending code…'}</> : emailVerified ? 'Continue' : 'Send code', async () => {
@@ -1076,6 +1182,15 @@ function EnrollContent() {
               <Row k="Emergency contact" v={<>{nokName} ({nokRelation}){nokPhone && <><br />{formatPhoneForDisplay(nokPhone)}</>}</>} onEdit={() => editFromReview('nok')} />
             </dl>
 
+            {spinToken ? (
+              <>
+                <h2 className="cu-h2">Spin &amp; Win prize</h2>
+                <dl className="cu-list">
+                  <div className="cu-row"><div className="cu-row-main"><dt>Goes into your account</dt><dd>{spinInfo ? formatNaira(spinInfo.amount, { minor: false }) : '—'}</dd></div></div>
+                </dl>
+                <p className="cu-note">You can start a savings plan any time after you sign up.</p>
+              </>
+            ) : (<>
             <h2 className="cu-h2">{plans.length > 1 ? `Savings plans (${plans.length})` : 'Savings plan'}</h2>
             <ul className="cu-plans">
               {plans.map((p, i) => (
@@ -1097,6 +1212,7 @@ function EnrollContent() {
 
 
             <OnlineFeeNote />
+            </>)}
 
             <button type="button" role="checkbox" aria-checked={terms} className={`ag-agree cu-agree${terms ? ' is-on' : ''}`} onClick={() => { setTerms(t => !t); setError('') }}>
               <span className="ag-agree-box" aria-hidden="true">{terms && <Icons.check size={16} />}</span>
