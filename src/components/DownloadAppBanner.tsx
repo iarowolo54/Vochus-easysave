@@ -12,7 +12,7 @@ const APK: Record<Variant, { href: string; label: string }> = {
 
 export default function DownloadAppBanner({ variant: forced }: { variant?: Variant } = {}) {
   const pathname = usePathname() || ''
-  const variant: Variant = forced ?? (pathname.startsWith('/customer') ? 'customer' : 'agent')
+  const variant: Variant = forced ?? (pathname.startsWith('/customer') || pathname.startsWith('/spin') ? 'customer' : 'agent')
   const [show, setShow] = useState(false)
 
   const [isAndroid, setIsAndroid] = useState(false)
