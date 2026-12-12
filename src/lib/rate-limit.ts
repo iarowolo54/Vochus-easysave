@@ -92,3 +92,6 @@ export const AJO_PAY_LIMIT = { perCustomer: 6, windowMs: 10 * 60_000 }
 export const spinRateLimiter = createRateLimiter()
 export const SPIN_LIMIT = { perIp: 20, windowMs: 60 * 60_000 }
 export const SPIN_CLAIM_LIMIT = { perIp: 10, windowMs: 60 * 60_000 }
+// Holding a prize takes money out of the pool for up to the claim time, so holds are capped per network and per email
+// (which also stops the claim email being sent to someone over and over).
+export const SPIN_HOLD_LIMIT = { perIp: 5, perEmail: 3, windowMs: 24 * 60 * 60_000 }

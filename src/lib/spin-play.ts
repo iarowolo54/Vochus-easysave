@@ -123,7 +123,9 @@ export async function holdPrize(client: PrismaClient, token: string, rawEmail: s
   const d = holdDecision(play, pool.free)
   if (d !== 'ok' || !play) return { ok: false, reason: d === 'ok' ? 'not_won' : d }
   if (await findIdentityConflict(client, { email })) return { ok: false, reason: 'email_taken' }
-  const other = await client.spinPlay.findFirst({ where: { email, status: { in: ['Held', 'Claimed'] } }, select: { id: true } })
+  // Only a claimed prize (its email confirmed at sign-up) uses up an email: an unconfirmed hold can't lock someone
+  // else's address out. A second hold for the same email just runs out, because only one account can use it.
+  const other = await client.spinPlay.findFirst({ where: { email, status: 'Claimed' }, select: { id: true } })
   if (other) return { ok: false, reason: 'email_used' }
   const heldUntil = new Date(now.getTime() + settings.holdHours * 3_600_000)
   try {
@@ -132,10 +134,6 @@ export async function holdPrize(client: PrismaClient, token: string, rawEmail: s
       if (taken.count !== 1) throw new HoldFailed('pool_empty')
       const held = await tx.spinPlay.updateMany({ where: { id: play.id, status: 'Won' }, data: { status: 'Held', email, heldAt: now, heldUntil } })
       if (held.count !== 1) throw new HoldFailed('already_held')
-      // Checked again after our own write: SQLite runs writes one at a time, so a second hold for this email made at the
-      // same moment sees ours here and rolls back.
-      const sameEmail = await tx.spinPlay.count({ where: { email, status: { in: ['Held', 'Claimed'] } } })
-      if (sameEmail > 1) throw new HoldFailed('email_used')
       const after = await tx.platformWallet.findUniqueOrThrow({ where: { type: SPIN_POOL }, select: { balance: true } })
       await tx.auditLog.create({
         data: {
@@ -152,7 +150,7 @@ export async function holdPrize(client: PrismaClient, token: string, rawEmail: s
 }
 
 class HoldFailed extends Error {
-  constructor(readonly reason: 'pool_empty' | 'already_held' | 'email_used') { super(reason) }
+  constructor(readonly reason: 'pool_empty' | 'already_held') { super(reason) }
 }
 
 export type ClaimResult = { claimed: true; amount: number } | { claimed: false; reason: 'expired' | 'not_held' | 'wrong_email' }

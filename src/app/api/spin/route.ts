@@ -3,24 +3,28 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { clientIp, spinRateLimiter, SPIN_LIMIT } from '@/lib/rate-limit'
 import { SPIN_COOKIE } from '@/lib/spin'
-import { getWheel, spin, spinOpen } from '@/lib/spin-play'
+import { getSpinSettings, getWheel, spin, spinOpen } from '@/lib/spin-play'
 
 // Public Spin & Win wheel (no sign-in). The server picks every result; the page only animates to it.
 const COOKIE_DAYS = 30
 
-function playView(p: { status: string; label: string; kind: string; amount: number; heldUntil: Date | null; sliceId: string | null } | null) {
-  return p ? { status: p.status, label: p.label, kind: p.kind, amount: p.amount, heldUntil: p.heldUntil, sliceId: p.sliceId } : null
+function playView(token: string | null, p: { status: string; label: string; kind: string; amount: number; heldUntil: Date | null; sliceId: string | null } | null) {
+  if (!p || !token) return null
+  // The sign-up link only goes back to the device that holds the play's cookie.
+  const link = p.status === 'Held' ? `/customer/enroll?spin=${encodeURIComponent(token)}` : null
+  return { status: p.status, label: p.label, kind: p.kind, amount: p.amount, heldUntil: p.heldUntil, sliceId: p.sliceId, link }
 }
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get(SPIN_COOKIE)?.value ?? null
-  const [open, wheel, play] = await Promise.all([
+  const [open, wheel, settings, play] = await Promise.all([
     spinOpen(prisma),
     getWheel(prisma),
+    getSpinSettings(prisma),
     token ? prisma.spinPlay.findUnique({ where: { token }, select: { status: true, label: true, kind: true, amount: true, heldUntil: true, sliceId: true } }) : null,
   ])
   // Chances stay on the server: the page shows the slices, never the odds.
-  return NextResponse.json({ open, slices: wheel.map(s => ({ id: s.id, label: s.label, kind: s.kind, color: s.color })), play: playView(play) })
+  return NextResponse.json({ open, slices: wheel.map(s => ({ id: s.id, label: s.label, kind: s.kind, color: s.color })), holdHours: settings.holdHours, play: playView(token, play) })
 }
 
 export async function POST(req: NextRequest) {

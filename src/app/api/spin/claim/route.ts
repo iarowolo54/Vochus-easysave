@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { sendMail } from '@/lib/mail'
-import { clientIp, spinRateLimiter, SPIN_CLAIM_LIMIT } from '@/lib/rate-limit'
+import { clientIp, spinRateLimiter, SPIN_CLAIM_LIMIT, SPIN_HOLD_LIMIT } from '@/lib/rate-limit'
+import { normalizeEmail } from '@/lib/email'
 import { SPIN_COOKIE } from '@/lib/spin'
 import { holdPrize } from '@/lib/spin-play'
 import { spinClaimEmail } from '@/lib/spin-email'
@@ -24,6 +25,11 @@ export async function POST(req: NextRequest) {
   const email = typeof body?.email === 'string' ? body.email.trim() : ''
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 200) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 })
 
+  const ip = clientIp(req)
+  if (!spinRateLimiter.check(`spin-hold-ip:${ip}`, SPIN_HOLD_LIMIT.perIp, SPIN_HOLD_LIMIT.windowMs).allowed
+    || !spinRateLimiter.check(`spin-hold-email:${normalizeEmail(email)}`, SPIN_HOLD_LIMIT.perEmail, SPIN_HOLD_LIMIT.windowMs).allowed) {
+    return NextResponse.json({ error: 'Too many prizes claimed from here today. Try again tomorrow.' }, { status: 429 })
+  }
   const r = await holdPrize(prisma, token, email, new Date())
   if (!r.ok) return NextResponse.json({ error: MESSAGES[r.reason], code: r.reason }, { status: r.reason === 'pool_empty' ? 410 : 409 })
 
