@@ -290,18 +290,21 @@ export default function SpinAndWin() {
                   <input aria-label={`Slice ${i + 1} colour`} type="color" className="sw-color" value={w.color} onChange={e => editRow(i, { color: e.target.value })} />
                 </div>
                 <div className="sw-edit-bottom">
-                  <select aria-label={`Slice ${i + 1} result`} className="a-input" value={w.kind} onChange={e => editRow(i, { kind: e.target.value as SpinKind })}>
-                    <option value="prize">Prize</option><option value="none">No prize</option><option value="again">Try again</option>
-                  </select>
+                  <label className="sw-mini"><span>Result</span>
+                    <select aria-label={`Slice ${i + 1} result`} className="a-input" value={w.kind} onChange={e => editRow(i, { kind: e.target.value as SpinKind })}>
+                      <option value="prize">Prize</option><option value="none">No prize</option><option value="again">Try again</option>
+                    </select>
+                  </label>
                   {w.kind === 'prize' && (
-                    <input aria-label={`Slice ${i + 1} prize in naira`} className="a-input" inputMode="numeric" placeholder="₦ prize" value={w.amount} onKeyDown={blockMinus}
-                      onChange={e => editRow(i, { amount: digits(e.target.value).slice(0, 6) })} />
+                    <label className="sw-mini"><span>Prize (₦)</span>
+                      <input aria-label={`Slice ${i + 1} prize in naira`} className="a-input" inputMode="numeric" value={w.amount} onKeyDown={blockMinus}
+                        onChange={e => editRow(i, { amount: digits(e.target.value).slice(0, 6) })} />
+                    </label>
                   )}
-                  <span className="sw-chance">
+                  <label className="sw-mini"><span>Chance · {editPct[i]}%</span>
                     <input aria-label={`Slice ${i + 1} chance`} className="a-input" inputMode="numeric" value={w.chance} onKeyDown={blockMinus}
                       onChange={e => editRow(i, { chance: digits(e.target.value).slice(0, 4) })} />
-                    <span className="am-muted">{editPct[i]}%</span>
-                  </span>
+                  </label>
                   <span className="sw-edit-acts">
                     <button type="button" className="btn btn-sm btn-outline" aria-label={`Move slice ${i + 1} up`} disabled={i === 0} onClick={() => moveRow(i, -1)}><span aria-hidden="true">↑</span></button>
                     <button type="button" className="btn btn-sm btn-outline" aria-label={`Move slice ${i + 1} down`} disabled={i === wheel.length - 1} onClick={() => moveRow(i, 1)}><span aria-hidden="true">↓</span></button>

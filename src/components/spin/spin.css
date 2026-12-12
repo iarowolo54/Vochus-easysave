@@ -53,12 +53,11 @@
 .sw-edit-row { border: 1px solid #e3ebe5; border-radius: 12px; padding: 10px; display: grid; gap: 8px; }
 .sw-edit-top, .sw-edit-bottom { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .sw-edit-top .a-input { flex: 1; min-width: 0; }
-.sw-edit-bottom select.a-input { width: auto; min-width: 110px; }
-.sw-edit-bottom > .a-input { width: 110px; }
 .sw-edit-n { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #eef3ef; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
 .sw-color { width: 44px; height: 40px; padding: 2px; border: 1px solid #d8e8dd; border-radius: 10px; background: #fff; flex: none; }
-.sw-chance { display: inline-flex; align-items: center; gap: 6px; }
-.sw-chance .a-input { width: 72px; }
+.sw-mini { display: grid; gap: 4px; font-size: 12px; color: #6b8070; font-weight: 600; }
+.sw-mini .a-input { width: 110px; }
+.sw-edit-bottom { align-items: flex-end; }
 .sw-edit-acts { display: inline-flex; gap: 6px; margin-left: auto; }
 .sw-edit-acts .btn { min-width: 40px; min-height: 40px; }
 .am-row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
