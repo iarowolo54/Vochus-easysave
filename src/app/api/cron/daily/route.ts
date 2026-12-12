@@ -9,6 +9,7 @@ import { isSummaryDay } from '@/lib/summary-day'
 import { getFundingMode } from '@/lib/funding-mode'
 import { runNotificationSweep } from '@/lib/notification-sweep'
 import { payMissedReferralBonuses } from '@/lib/referral-bonus'
+import { releaseExpiredHolds } from '@/lib/spin-play'
 import { reconcileAwards } from '@/lib/agent-award'
 import { settleMonthEnd } from '@/lib/agent-award-winner'
 import { writeSnapshot, checkDrift } from '@/lib/reports/funds'
@@ -111,6 +112,14 @@ export async function GET(req: Request) {
     console.error('[cron/daily] referral bonus catch-up failed', err instanceof Error ? err.message : 'unknown')
   }
 
+  // Pass 5a2: Spin & Win prizes not claimed in time go back into the prize pool (each release is audited on its own).
+  let spinHoldsReleased = 0
+  try {
+    spinHoldsReleased = await releaseExpiredHolds(prisma, now)
+  } catch (err) {
+    console.error('[cron/daily] spin & win release failed', err instanceof Error ? err.message : 'unknown')
+  }
+
   // Pass 5b: funds held at the end of yesterday, for the business reports; then check an older day's rebuild still
   // matches what was saved, so drift in the rebuild shows up in the audit log instead of in a report.
   let fundsSnapshot: string | null = null
@@ -136,5 +145,5 @@ export async function GET(req: Request) {
     console.error('[cron/daily] notification sweep failed', err instanceof Error ? err.message : 'unknown')
   }
 
-  return NextResponse.json({ accrued, failed, charged, skipped, debitFailed, pending, settled, emailed, smsed, summarySkipped, summaryFailed, notesBackfilled, notesScheduled, awardsPaid, winner, fundsSnapshot, referralBonusesCaughtUp })
+  return NextResponse.json({ accrued, failed, charged, skipped, debitFailed, pending, settled, emailed, smsed, summarySkipped, summaryFailed, notesBackfilled, notesScheduled, awardsPaid, winner, fundsSnapshot, referralBonusesCaughtUp, spinHoldsReleased })
 }

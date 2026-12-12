@@ -11,6 +11,7 @@ import { bankByCode } from '@/lib/banks'
 import { cleanAccountName } from '@/lib/payout-account'
 import { notifications, notify } from '@/lib/notifications'
 import { confirmBonusPayoutCode } from '@/lib/bonus-payout-code'
+import { bankUsedByOtherWinner, blockWinnerDevice } from '@/lib/spin-device'
 
 export type BonusResult<T = object> = ({ ok: true } & T) | { ok: false; status: number; error: string }
 
@@ -36,6 +37,10 @@ export function withdrawalAmountError(balance: number, amount: number): string |
 export { accountNameMatches } from '@/lib/account-name-match'
 
 class Short extends Error {}
+class SharedBank extends Error {}
+
+/** Shown when a Spin & Win winner uses a bank account another winner already used (one prize per bank account). */
+export const SHARED_BANK_ERROR = 'This bank account has already received a Spin & Win prize for another Vochus account. Use a bank account in your own name.'
 const SHORT = (balance: number) => ({ ok: false as const, status: 409, error: `You have ${naira(money(balance))} in your referral bonus.` })
 
 /** Take `amount` off the balance only if it's all there; returns the balance after, or throws Short. */
@@ -64,6 +69,8 @@ export async function requestBonusWithdrawal(
 
   try {
     return await client.$transaction(async tx => {
+      // Checked inside the transaction so two winners asking at the same moment can't both get through.
+      if (await bankUsedByOtherWinner(tx, c.id, bank.code, accountNumber, ['Pending', 'Paid'])) throw new SharedBank()
       const after = await debit(tx, c.id, amount)
       const ref = genTxnRef('RBW')
       // notify: none — the office acts next; the customer sees it as Waiting on their referral page
@@ -79,6 +86,16 @@ export async function requestBonusWithdrawal(
     })
   } catch (e) {
     if (e instanceof Short) return SHORT((await client.customer.findUnique({ where: { id: c.id }, select: { walletBalance: true } }))?.walletBalance ?? 0)
+    if (e instanceof SharedBank) {
+      await blockWinnerDevice(client, c.id, `${c.firstName} ${c.lastName} asked to send bonus money to ${bank.name} ****${accountNumber.slice(-4)}, which another Spin & Win winner already used`)
+      await client.auditLog.create({
+        data: {
+          action: 'spin_bank_shared_refused', entity: 'Customer', entityId: c.id, actorType: 'customer', actorId: c.id, actorName: `${c.firstName} ${c.lastName}`,
+          details: `Bonus withdrawal of ${naira(amount)} refused: ${bank.name} ****${accountNumber.slice(-4)} already received another Spin & Win winner's prize`,
+        },
+      })
+      return { ok: false, status: 409, error: SHARED_BANK_ERROR }
+    }
     throw e
   }
 }
@@ -86,12 +103,16 @@ export async function requestBonusWithdrawal(
 export async function decideBonusWithdrawal(
   client: PrismaClient, input: { id: string; decision: 'Paid' | 'Rejected'; note?: string; admin: { id?: string; name: string; type: string } },
 ): Promise<BonusResult> {
-  const w = await client.bonusWithdrawal.findUnique({ where: { id: input.id }, select: { id: true, ref: true, customerId: true, amount: true, status: true, customer: { select: { firstName: true, lastName: true } } } })
+  const w = await client.bonusWithdrawal.findUnique({ where: { id: input.id }, select: { id: true, ref: true, customerId: true, amount: true, status: true, bankCode: true, accountNumber: true, customer: { select: { firstName: true, lastName: true } } } })
   if (!w) return { ok: false, status: 404, error: 'Withdrawal not found.' }
   if (w.status !== 'Pending') return { ok: false, status: 409, error: 'This withdrawal has already been decided.' }
   const note = (input.note ?? '').trim().slice(0, 300)
   if (input.decision === 'Rejected' && !note) return { ok: false, status: 400, error: 'Say why it was rejected.' }
   const who = `${w.customer.firstName} ${w.customer.lastName}`
+  // Second check for one prize per bank account: two requests could have been waiting at once.
+  if (input.decision === 'Paid' && await bankUsedByOtherWinner(client, w.customerId, w.bankCode, w.accountNumber, ['Paid'])) {
+    return { ok: false, status: 409, error: 'Another Spin & Win winner has already been paid to this bank account. Reject this one instead.' }
+  }
 
   return client.$transaction(async tx => {
     // only when this call claimed it:

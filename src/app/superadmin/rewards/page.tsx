@@ -8,6 +8,7 @@ import {
 } from '../_components/admin-ui'
 import MonthlyAward from './MonthlyAward'
 import ReferralBonus from './ReferralBonus'
+import SpinAndWin from './SpinAndWin'
 
 interface RewardPromo {
   id: string; name: string; startDate: string; endDate: string
@@ -58,7 +59,7 @@ export default function RewardsPage() {
   const [failed, setFailed] = useState(false)
   const [histPage, setHistPage] = useState(1)
   const [toastNode, toast] = useToast()
-  const [tab, setTab] = useState<'customer' | 'monthly' | 'referral'>('customer')
+  const [tab, setTab] = useState<'customer' | 'monthly' | 'referral' | 'spin'>('customer')
 
   // Create / edit: form, then a review step
   const [showForm, setShowForm] = useState(false)
@@ -179,16 +180,19 @@ export default function RewardsPage() {
           ? 'While a promo is on, an agent earns a reward when a customer they registered makes their first deposit. No deposit, no reward.'
           : tab === 'monthly'
             ? 'A bonus for agents who reach a number of new savers in a month, and an Agent of the Month.'
-            : 'A bonus for customers who bring in a friend.'}
+            : tab === 'spin'
+              ? 'A prize wheel that brings in people new to Vochus.'
+              : 'A bonus for customers who bring in a friend.'}
         actions={tab === 'customer' ? <button type="button" className="btn btn-green" onClick={openNew}><Icons.add size={18} aria-hidden="true" /> New promo</button> : undefined}
       />
       <div className="ma-tabs">
-        <Segmented<'customer' | 'monthly' | 'referral'> label="Reward type" value={tab} onChange={setTab} options={[
+        <Segmented<'customer' | 'monthly' | 'referral' | 'spin'> label="Reward type" value={tab} onChange={setTab} options={[
           { value: 'customer', label: 'Per customer' }, { value: 'monthly', label: 'Monthly bonus' }, { value: 'referral', label: 'Referral bonus' },
+          { value: 'spin', label: 'Spin & Win' },
         ]} />
       </div>
 
-      {tab === 'monthly' ? <MonthlyAward /> : tab === 'referral' ? <ReferralBonus /> : failed && !loaded ? (
+      {tab === 'monthly' ? <MonthlyAward /> : tab === 'referral' ? <ReferralBonus /> : tab === 'spin' ? <SpinAndWin /> : failed && !loaded ? (
         <section className="card"><LoadError what="rewards" onRetry={load} /></section>
       ) : (
         <>

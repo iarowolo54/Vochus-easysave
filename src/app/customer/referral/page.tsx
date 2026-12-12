@@ -134,7 +134,7 @@ export default function ReferralPage() {
         <section className="ui-card ui-card--list">
           <dl className="ui-summary">
             <div className="ui-row">
-              <dt className="ui-row-main"><span className="ui-row-title ui-block">Referral bonus</span><span className="ui-row-sub ui-block">Ready to use</span></dt>
+              <dt className="ui-row-main"><span className="ui-row-title ui-block">{data.entries.some(e => e.type === 'spin_prize') ? 'Bonus balance' : 'Referral bonus'}</span><span className="ui-row-sub ui-block">Ready to use</span></dt>
               <dd className="ui-row-value rf-balance">{formatNaira(data.balance)}</dd>
             </div>
             <div className="ui-row">

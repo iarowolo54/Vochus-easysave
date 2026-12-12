@@ -23,6 +23,8 @@ import { validateDob, validateGender } from '@/lib/customer-fields'
 import { referralOnApproval, REFERRER_SELECT, linkReferrerError, LINK_CLOSED } from '@/lib/referral'
 import { newReferralCode, normalizeReferralCode } from '@/lib/referral-code'
 import { inviteClosedMessage, referralInviteState } from '@/lib/referral-invite'
+import { spinEnrolRules } from '@/lib/spin'
+import { claimSpinPrize, getSpinSettings, type ClaimResult } from '@/lib/spin-play'
 
 const RESUME_WINDOW_MS = 24 * 60 * 60 * 1000
 
@@ -74,6 +76,9 @@ export async function POST(req: NextRequest) {
   const body = await req.json()
   const { ref, aid, r: rawLinkCode, firstName, lastName, phone: rawPhone, email, dob, address, gender, state, lga, country, city, bvn,
           nokName, nokRelation, nokPhone: rawNokPhone, photoUrl, dailyAmount, periodDays, goal, password, cadence, plans, startDate, endDate } = body
+  // A Spin & Win claim (src/lib/spin-play.ts): the winner signs up with no savings plan, under the house agent, and the
+  // held prize is paid into their bonus balance once the account exists. Any agent or referral link is ignored.
+  const spinToken = typeof body.spin === 'string' && body.spin ? body.spin : null
 
   // One stored form per number (0… for Nigeria, +CC… elsewhere) so sign-in and duplicate checks match exactly.
   const phone = rawPhone ? canonicalPhone(String(rawPhone)) : ''
@@ -126,9 +131,9 @@ export async function POST(req: NextRequest) {
   }
 
   // Plan types, and flexible plans' dates, are checked before anything is created.
-  const mainCadence = parseCadence(cadence)
+  const mainCadence = spinToken ? 'daily' : parseCadence(cadence)
   if (!mainCadence) return NextResponse.json({ error: BAD_CADENCE }, { status: 400 })
-  const extraPlans: unknown[] = Array.isArray(plans) && plans.length > 1 ? plans.slice(1) : []
+  const extraPlans: unknown[] = !spinToken && Array.isArray(plans) && plans.length > 1 ? plans.slice(1) : []
   const flexSettings = await getFlexibleSettings(prisma)
   let mainFlex: FlexiblePlanData | null = null
   if (isFlexible(mainCadence)) {
@@ -153,11 +158,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'BVN must be 11 digits' }, { status: 400 })
   }
 
-  const invite = typeof ref === 'string' && ref ? await prisma.customerInvite.findUnique({ where: { token: ref } }) : null
+  // The prize link must still match this email. One that ran out still lets them sign up, just without the prize.
+  if (spinToken) {
+    const play = await prisma.spinPlay.findUnique({ where: { token: spinToken }, select: { status: true, email: true, heldUntil: true } })
+    const rule = spinEnrolRules(play, String(email), new Date())
+    if (rule === 'missing') return NextResponse.json({ error: 'This prize link has already been used or doesn’t exist.', code: 'spin_missing' }, { status: 410 })
+    if (rule === 'mismatch') return NextResponse.json({ error: 'Use the email you claimed the prize with.', code: 'spin_mismatch' }, { status: 400 })
+  }
+  const spinSettings = spinToken ? await getSpinSettings(prisma) : null
+
+  const invite = !spinToken && typeof ref === 'string' && ref ? await prisma.customerInvite.findUnique({ where: { token: ref } }) : null
 
   // An online customer's own link (?r=CODE, src/lib/referral.ts): the agent is the referrer's agent right now — never
   // anything from the request — so the link follows the customer if they move and can't be edited to point elsewhere.
-  const linkCode = !invite && typeof rawLinkCode === 'string' ? normalizeReferralCode(rawLinkCode) : null
+  const linkCode = !spinToken && !invite && typeof rawLinkCode === 'string' ? normalizeReferralCode(rawLinkCode) : null
   const linkReferrer = linkCode ? await prisma.customer.findUnique({ where: { referralCode: linkCode }, select: REFERRER_SELECT }) : null
   if (linkCode) {
     const owner = linkReferrer ? await prisma.agent.findUnique({ where: { id: linkReferrer.agentId }, select: { status: true } }) : null
@@ -165,7 +179,9 @@ export async function POST(req: NextRequest) {
     if (closed) return NextResponse.json({ error: closed, code: closed === LINK_CLOSED ? 'invite_closed' : 'own_link' }, { status: closed === LINK_CLOSED ? 410 : 400 })
   }
 
-  const agent = linkReferrer
+  const agent = spinSettings
+    ? await prisma.agent.findFirst({ where: { agentId: spinSettings.houseAgentCode } })
+    : linkReferrer
     ? await prisma.agent.findUnique({ where: { id: linkReferrer.agentId } })
     : invite
     ? await prisma.agent.findUnique({ where: { id: invite.agentId } })
@@ -173,7 +189,7 @@ export async function POST(req: NextRequest) {
       ? await prisma.agent.findFirst({ where: { agentId: aid } })
       : null
 
-  const agentDbId = linkReferrer?.agentId ?? invite?.agentId ?? agent?.id
+  const agentDbId = spinSettings ? agent?.id : linkReferrer?.agentId ?? invite?.agentId ?? agent?.id
 
   if (!agent || !agentDbId) {
     return NextResponse.json({ error: 'Invalid invite link — ask your agent for a new link' }, { status: 400 })
@@ -243,7 +259,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Optional start date (today or later) for the first plan; defaults to today.
-  const started = resolvePlanStartDate(startDate)
+  const started = resolvePlanStartDate(spinToken ? undefined : startDate)
   if ('error' in started) return NextResponse.json({ error: started.error }, { status: 400 })
   const planStart = started.date
   const rawAmt = Number(dailyAmount ?? 500)
@@ -294,7 +310,7 @@ export async function POST(req: NextRequest) {
       photoUrl,
       password: hashed,
       inviteToken: null,
-      savingsPlans: {
+      savingsPlans: spinToken ? undefined : {
         create: {
           ...(mainFlex ?? { dailyAmount: actualDailyAmount, periodDays: days, cadence: mainCadence, startDate: planStart, maturityDate }),
           goal: goal ?? 'General Savings',
@@ -311,7 +327,7 @@ export async function POST(req: NextRequest) {
   // Only the verified row, so the daily send count onboarding shares isn't reset.
   await prisma.emailOTP.deleteMany({ where: { email: normEmail, verified: true } })
 
-  if (Array.isArray(plans) && plans.length > 1) {
+  if (!spinToken && Array.isArray(plans) && plans.length > 1) {
     for (let i = 0; i < plans.length - 1; i++) {
       const p = plans[i + 1]
       const flex = extraFlex.get(i)
@@ -356,6 +372,16 @@ export async function POST(req: NextRequest) {
     })
   }
 
+  // notify: spinPrizeWon (inside claimSpinPrize)
+  let spinPrize: ClaimResult | null = null
+  if (spinToken && customer.email) {
+    const who = { id: customer.id, email: customer.email, firstName: customer.firstName, lastName: customer.lastName }
+    spinPrize = await prisma.$transaction(tx => claimSpinPrize(tx, spinToken, who, new Date())).catch((e: unknown) => {
+      console.error('[enroll] Spin & Win prize could not be paid', e instanceof Error ? e.message : e)
+      return { claimed: false, reason: 'not_held' } as const
+    })
+  }
+
   const token = await signCustomerToken(
     {
       id: customer.id,
@@ -382,7 +408,9 @@ export async function POST(req: NextRequest) {
         rows: [
           ['Customer ID', customer.customerId],
           ['Agent', agent.name],
-          mainFlex ? ['Plan', `Flexible, until ${shortDate(mainFlex.maturityDate)}`] : ['Saving', `${formatNaira(rawAmt)} ${mainCadence}`],
+          ...(spinToken
+            ? (spinPrize?.claimed ? [['Spin & Win prize', `${formatNaira(spinPrize.amount, { minor: false })} in your bonus balance`] as [string, string]] : [])
+            : [mainFlex ? ['Plan', `Flexible, until ${shortDate(mainFlex.maturityDate)}`] as [string, string] : ['Saving', `${formatNaira(rawAmt)} ${mainCadence}`] as [string, string]]),
         ],
       }),
     }).catch(() => {})
@@ -392,7 +420,7 @@ export async function POST(req: NextRequest) {
     action: 'customer_self_enrol',
     entity: 'Customer',
     entityId: customer.id,
-    details: `Self-enrolment: ${customer.firstName} ${customer.lastName} (${customer.customerId}) via agent ${agent.name} — plan ${mainFlex ? `flexible, ${shortDate(mainFlex.startDate)} to ${shortDate(mainFlex.maturityDate)}` : `₦${actualDailyAmount}/${mainCadence} x ${days} days`}${referral.referredBy && referrer ? ` — referred by ${referrer.firstName} ${referrer.lastName}` : ''}${referral.dropped ? ` — ${referral.dropped}` : ''}`,
+    details: `Self-enrolment: ${customer.firstName} ${customer.lastName} (${customer.customerId}) via agent ${agent.name} — ${spinToken ? `Spin & Win, no plan${spinPrize?.claimed ? `, prize ${formatNaira(spinPrize.amount, { minor: false })} paid` : ', prize not paid (ran out of time)'}` : ''}plan ${mainFlex ? `flexible, ${shortDate(mainFlex.startDate)} to ${shortDate(mainFlex.maturityDate)}` : `₦${actualDailyAmount}/${mainCadence} x ${days} days`}${referral.referredBy && referrer ? ` — referred by ${referrer.firstName} ${referrer.lastName}` : ''}${referral.dropped ? ` — ${referral.dropped}` : ''}`,
     actorType: 'customer',
     actorId: customer.id,
     actorName: `${customer.firstName} ${customer.lastName}`,
@@ -401,8 +429,9 @@ export async function POST(req: NextRequest) {
   const res = NextResponse.json({
     customerId: customer.customerId,
     name: `${customer.firstName} ${customer.lastName}`,
-    plan: customer.savingsPlans[0],
+    plan: customer.savingsPlans[0] ?? null,
     agentName: agent.name,
+    spinPrize,
   })
   res.cookies.set(customerCookieOptions(token))
   return res

@@ -34,6 +34,7 @@ export type NotificationKind =
   | 'withdrawal_requested' | 'transfer_in_review' | 'transfer_not_received' | 'auto_debit_failed'
   | 'document_approved' | 'document_rejected' | 'registration_fee_paid' | 'registration_fee_paid_agent'
   | 'referral_bonus_earned' | 'bonus_withdrawal_paid' | 'bonus_withdrawal_rejected' | 'bonus_paid_out' | 'bonus_paid_out_agent'
+  | 'spin_prize_won'
 
 export interface NotificationEvent {
   recipient: Recipient
@@ -296,6 +297,14 @@ export const notifications = {
     }, {
       recipient: agent(f.agentId), kind: 'registration_fee_paid_agent', title: `${name(f.customerName)}’s registration fee is fully paid`,
       href: '/dashboard/customers', dedupeKey: `reg-fee-paid-agent:${f.customerId}`,
+    }]
+  },
+
+  /** A Spin & Win prize, paid into the bonus balance when the winner signed up. */
+  spinPrizeWon(f: { playId: string; customerId: string; amount: number }): NotificationEvent[] {
+    return [{
+      recipient: customer(f.customerId), kind: 'spin_prize_won', title: `Your Spin & Win prize of ${naira(f.amount)} is in`,
+      body: 'You can send it to your bank now.', href: '/customer/referral', dedupeKey: `spin-prize:${f.playId}`,
     }]
   },
 
