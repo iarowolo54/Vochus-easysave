@@ -27,6 +27,7 @@ export const NOTIFICATION_TONE: Record<NotificationKind, [Tone, IconName]> = {
   registration_fee_paid: ['in', 'check'], registration_fee_paid_agent: ['in', 'check'],
   referral_bonus_earned: ['in', 'gift'], bonus_withdrawal_paid: ['in', 'cash'],
   bonus_withdrawal_rejected: ['attention', 'error'], bonus_paid_out: ['out', 'cash'], bonus_paid_out_agent: ['in', 'wallet'],
+  spin_prize_won: ['in', 'gift'],
 }
 
 export function toneOf(kind: string): [Tone, IconName] {

@@ -49,6 +49,8 @@ export interface SweepRows {
   referralBonuses?: { id: string; referrerId: string; amount: number; createdAt: Date; referredFirstName: string }[]
   bonusEntries?: { ref: string; type: string; customerId: string; agentId: string | null; amount: number; createdAt: Date; planGoal: string | null; customerName: string }[]
   bonusWithdrawals?: { id: string; customerId: string; amount: number; status: string; adminNote: string | null; decidedAt: Date | null }[]
+  /** Spin & Win prizes paid into a new customer's bonus balance. */
+  spinPrizes?: { id: string; customerId: string; amount: number; claimedAt: Date }[]
 }
 
 const nameOf = (c: Cust) => `${c.firstName} ${c.lastName}`
@@ -160,6 +162,9 @@ export function backfillEvents(rows: SweepRows, opts: { since: Date; agentCodes?
     if (inWindow(f.createdAt)) out.push(...at(N.registrationFeePaid({ customerId: f.customer.id, agentId: f.customer.agentId, customerName: nameOf(f.customer) }), f.createdAt))
   }
 
+  for (const p of rows.spinPrizes ?? []) {
+    if (inWindow(p.claimedAt)) out.push(...at(N.spinPrizeWon({ playId: p.id, customerId: p.customerId, amount: p.amount }), p.claimedAt))
+  }
   for (const b of rows.referralBonuses ?? []) {
     if (inWindow(b.createdAt)) out.push(...at(N.referralBonusEarned({ bonusId: b.id, referrerId: b.referrerId, referredFirstName: b.referredFirstName, amount: b.amount }), b.createdAt))
   }
@@ -268,14 +273,15 @@ async function gapRows(client: PrismaClient, since: Date): Promise<Partial<Sweep
   }
 }
 
-async function referralRows(client: PrismaClient, since: Date): Promise<Pick<SweepRows, 'referralBonuses' | 'bonusEntries' | 'bonusWithdrawals'>> {
-  const [bonuses, entries, withdrawals] = await Promise.all([
+async function referralRows(client: PrismaClient, since: Date): Promise<Pick<SweepRows, 'referralBonuses' | 'bonusEntries' | 'bonusWithdrawals' | 'spinPrizes'>> {
+  const [bonuses, entries, withdrawals, spins] = await Promise.all([
     client.referralBonus.findMany({ where: { createdAt: { gte: since } }, select: { id: true, referrerId: true, amount: true, createdAt: true, referred: { select: { firstName: true } } } }),
     client.customerWalletEntry.findMany({
       where: { type: 'cash_payout', createdAt: { gte: since } },
       select: { ref: true, type: true, customerId: true, agentId: true, amount: true, createdAt: true, planId: true, customer: { select: { firstName: true, lastName: true } } },
     }),
     client.bonusWithdrawal.findMany({ where: { decidedAt: { gte: since } }, select: { id: true, customerId: true, amount: true, status: true, adminNote: true, decidedAt: true } }),
+    client.spinPlay.findMany({ where: { status: 'Claimed', claimedAt: { gte: since } }, select: { id: true, customerId: true, amount: true, claimedAt: true } }),
   ])
   const planIds = [...new Set(entries.flatMap(e => (e.planId ? [e.planId] : [])))]
   const plans = planIds.length ? await client.savingsPlan.findMany({ where: { id: { in: planIds } }, select: { id: true, goal: true } }) : []
@@ -287,6 +293,7 @@ async function referralRows(client: PrismaClient, since: Date): Promise<Pick<Swe
       planGoal: e.planId ? goalOf.get(e.planId) ?? null : null, customerName: `${e.customer.firstName} ${e.customer.lastName}`,
     })),
     bonusWithdrawals: withdrawals,
+    spinPrizes: spins.flatMap(p => (p.customerId && p.claimedAt ? [{ id: p.id, customerId: p.customerId, amount: p.amount, claimedAt: p.claimedAt }] : [])),
   }
 }
 
