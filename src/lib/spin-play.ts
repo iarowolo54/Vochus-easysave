@@ -99,7 +99,7 @@ export type SpinResult =
 export async function spin(client: PrismaClient, token: string | null, rand: number, keys: DeviceKeys, now = new Date()): Promise<SpinResult> {
   const play = token ? await client.spinPlay.findUnique({ where: { token } }) : null
   if (play && play.status !== 'Again') return { ok: false, reason: 'used' }
-  if (await activeBlock(client, keys)) return { ok: false, reason: 'blocked' }
+  if (await activeBlock(client, keys, now)) return { ok: false, reason: 'blocked' }
   const [settings, wheel, pool] = await Promise.all([getSpinSettings(client), getWheel(client), poolState(client)])
   if (!settings.enabled || !(await houseAgentActive(client, settings.houseAgentCode))) return { ok: false, reason: 'closed' }
   // No cookie (or a different one) but this device has spun before: the browser was cleared or a private window opened.

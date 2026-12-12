@@ -14,8 +14,13 @@ import type { SpinBlockReason } from '@/lib/spin'
 export const SPIN_DEVICE_HEADER = 'x-spin-device'
 /** How far back a stored browser id counts as the same device (it lasts until the browser's data is cleared). */
 export const LOCAL_LOOKBACK_DAYS = 365
-/** How far back a fingerprint on the same network counts (networks change, so keep it short). */
-export const FP_LOOKBACK_DAYS = 30
+/**
+ * How long a fingerprint on the same network counts, both to spot a repeat and to keep a block on it. Short on
+ * purpose: identical phones on one mobile network can share a fingerprint, so a cheater must never shut out
+ * everyone with the same phone for long. It still catches the usual trick: spin, then open a private window.
+ * A block on the stored browser id has no time limit.
+ */
+export const FP_LOOKBACK_DAYS = 1
 /** Claims refused for one play (emails that already have an account or a prize) before its device is blocked. */
 export const MAX_CLAIM_REFUSALS = 3
 
@@ -57,8 +62,15 @@ function keyFilter(keys: DeviceKeys) {
   return [{ localKey: keys.localKey }, ...(keys.fpKey ? [{ fpKey: keys.fpKey }] : [])]
 }
 
-export async function activeBlock(client: Db, keys: DeviceKeys) {
-  return client.spinBlock.findFirst({ where: { liftedAt: null, OR: keyFilter(keys) }, select: { id: true, reason: true } })
+export async function activeBlock(client: Db, keys: DeviceKeys, now = new Date()) {
+  const fpSince = new Date(now.getTime() - FP_LOOKBACK_DAYS * DAY)
+  return client.spinBlock.findFirst({
+    where: {
+      liftedAt: null,
+      OR: [{ localKey: keys.localKey }, ...(keys.fpKey ? [{ fpKey: keys.fpKey, createdAt: { gte: fpSince } }] : [])],
+    },
+    select: { id: true, reason: true },
+  })
 }
 
 /**
@@ -86,8 +98,10 @@ export async function findRepeatPlay(client: Db, keys: DeviceKeys, now: Date, ex
 export async function blockDevice(
   client: Db, keys: { localKey: string | null; fpKey: string | null }, reason: SpinBlockReason, details: string, playId?: string | null,
 ): Promise<boolean> {
-  const or = [...(keys.localKey ? [{ localKey: keys.localKey }] : []), ...(keys.fpKey ? [{ fpKey: keys.fpKey }] : [])]
-  if (!or.length) return false
+  if (!keys.localKey && !keys.fpKey) return false
+  // Already blocked by a block that still applies (a fingerprint block only lasts FP_LOOKBACK_DAYS).
+  const fpSince = new Date(Date.now() - FP_LOOKBACK_DAYS * DAY)
+  const or = [...(keys.localKey ? [{ localKey: keys.localKey }] : []), ...(keys.fpKey ? [{ fpKey: keys.fpKey, createdAt: { gte: fpSince } }] : [])]
   if (await client.spinBlock.findFirst({ where: { liftedAt: null, OR: or }, select: { id: true } })) return false
   const b = await client.spinBlock.create({ data: { localKey: keys.localKey, fpKey: keys.fpKey, reason, details, playId: playId ?? null } })
   await client.auditLog.create({
