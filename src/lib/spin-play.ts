@@ -14,7 +14,8 @@ import {
   type Slice, type SliceInput, type SpinKind, type SpinSettings,
 } from '@/lib/spin'
 
-type Actor = { actorId?: string; actorName: string }
+type Actor = { id?: string; name: string; type?: string }
+const by = (a: Actor) => ({ actorType: a.type ?? 'admin', actorId: a.id, actorName: a.name })
 const naira = (n: number) => formatNaira(n, { minor: !Number.isInteger(n) })
 
 export async function getSpinSettings(client: Pick<PrismaClient, 'platformSetting'>): Promise<SpinSettings> {
@@ -39,7 +40,7 @@ export async function saveSpinSettings(client: PrismaClient, next: SpinSettings,
     client.platformSetting.upsert({ where: { key: SPIN_SETTINGS_KEY }, create: { key: SPIN_SETTINGS_KEY, value }, update: { value } }),
     client.auditLog.create({
       data: {
-        action: 'spin_settings_changed', entity: 'PlatformSetting', entityId: SPIN_SETTINGS_KEY, actorType: 'admin', ...actor,
+        action: 'spin_settings_changed', entity: 'PlatformSetting', entityId: SPIN_SETTINGS_KEY, ...by(actor),
         details: `Spin & Win ${next.enabled ? 'on' : 'off'} (was ${before.enabled ? 'on' : 'off'}); house agent ${next.houseAgentCode}; ${next.holdHours} h to claim`,
       },
     }),
@@ -58,7 +59,7 @@ export async function saveWheel(client: PrismaClient, slices: SliceInput[], acto
     client.spinSlice.createMany({ data: slices.map((s, i) => ({ ...s, position: i })) }),
     client.auditLog.create({
       data: {
-        action: 'spin_wheel_changed', entity: 'SpinSlice', actorType: 'admin', ...actor,
+        action: 'spin_wheel_changed', entity: 'SpinSlice', ...by(actor),
         details: `Wheel: ${slices.map(s => `${s.label} (${s.kind === 'prize' ? naira(s.amount) : s.kind}, chance ${s.chance})`).join('; ')}`,
       },
     }),
@@ -223,7 +224,7 @@ export async function adjustPool(client: PrismaClient, delta: number, note: stri
       const after = await tx.platformWallet.findUniqueOrThrow({ where: { type: SPIN_POOL }, select: { balance: true } })
       await tx.auditLog.create({
         data: {
-          action: delta > 0 ? 'spin_pool_topup' : 'spin_pool_takeout', entity: 'PlatformWallet', entityId: SPIN_POOL, actorType: 'admin', ...actor,
+          action: delta > 0 ? 'spin_pool_topup' : 'spin_pool_takeout', entity: 'PlatformWallet', entityId: SPIN_POOL, ...by(actor),
           details: `${delta > 0 ? 'Added' : 'Took out'} ${naira(Math.abs(delta))} ${delta > 0 ? 'to' : 'from'} the Spin & Win pool — ${why}. Free now ${naira(money(after.balance))}`,
         },
       })
