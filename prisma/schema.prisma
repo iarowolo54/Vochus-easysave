@@ -1328,3 +1328,42 @@ model BulkMessageRecipient {
   @@unique([bulkMessageId, channel, to])
   @@index([bulkMessageId, status])
 }
+
+/// One slice of the Spin & Win wheel, edited in super admin (src/lib/spin.ts). kind: prize | none | again.
+/// chance is a whole-number weight; a slice's odds are its chance over the total of the slices that can be won now.
+model SpinSlice {
+  id        String   @id @default(cuid())
+  position  Int
+  label     String
+  kind      String
+  amount    Float    @default(0)
+  chance    Int
+  color     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// One person's Spin & Win play (src/lib/spin-play.ts). The label and amount are copied at spin time, so editing the
+/// wheel never changes a prize already won. status: Lost | Again | Won | Held | Claimed | Expired.
+/// A Held prize has been taken out of the pool (PlatformWallet spin_pool) until heldUntil.
+model SpinPlay {
+  id         String    @id @default(cuid())
+  token      String    @unique
+  sliceId    String?
+  label      String
+  kind       String
+  amount     Float     @default(0)
+  status     String
+  spinsUsed  Int       @default(1)
+  email      String?
+  heldAt     DateTime?
+  heldUntil  DateTime?
+  customerId String?   @unique
+  claimedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([status, heldUntil])
+  @@index([email])
+  @@index([createdAt])
+}
