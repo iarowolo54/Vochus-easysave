@@ -95,3 +95,12 @@
   background: #fff; color: #17783a; font: 700 16px 'Plus Jakarta Sans', sans-serif; text-decoration: none; }
 .sw-gone-kicker--expired { color: #b4541f; }
 .sw-gone-kicker--error { color: #4d5f52; }
+
+/* A device stopped for cheating: the wheel fades and a clear notice replaces the Spin button. */
+.sw-wheel-off { filter: grayscale(1); opacity: .45; pointer-events: none; }
+.sw-blocked { margin-top: 18px; padding: 18px 16px; border-radius: 16px; background: #fdf1ee; border: 1px solid #f3d2c9; text-align: center; }
+.sw-blocked-icon { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #b3261e; margin-bottom: 8px; }
+.sw-blocked-icon svg { width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
+.sw-blocked h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 19px; font-weight: 800; margin: 0 0 6px; color: #5c1a14; }
+.sw-blocked p { margin: 0; font-size: 14px; line-height: 1.5; color: #6b3a33; }
+.sw-blocked p + p { margin-top: 8px; }

@@ -14,6 +14,7 @@ const MESSAGES = {
   pool_empty: 'Sorry, the prizes have all gone.',
   email_taken: 'This email already has a Vochus account. Spin & Win is for new users.',
   email_used: 'This email has already claimed a prize.',
+  blocked: 'This device can’t take part in Spin & Win. If you think this is a mistake, contact Vochus support.',
 } as const
 
 export async function POST(req: NextRequest) {
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Too many prizes claimed from here today. Try again tomorrow.' }, { status: 429 })
   }
   const r = await holdPrize(prisma, token, email, new Date())
-  if (!r.ok) return NextResponse.json({ error: MESSAGES[r.reason], code: r.reason }, { status: r.reason === 'pool_empty' ? 410 : 409 })
+  if (!r.ok) return NextResponse.json({ error: MESSAGES[r.reason], code: r.reason }, { status: r.reason === 'pool_empty' ? 410 : r.reason === 'blocked' ? 403 : 409 })
   spinRateLimiter.check(ipKey, SPIN_HOLD_LIMIT.perIp, SPIN_HOLD_LIMIT.windowMs)
   spinRateLimiter.check(emailKey, SPIN_HOLD_LIMIT.perEmail, SPIN_HOLD_LIMIT.windowMs)
 

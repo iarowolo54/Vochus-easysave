@@ -3,6 +3,7 @@
 // Rewards → Spin & Win: on/off, house agent and time to claim; the prize pool; the wheel; every spin.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Wheel from '@/components/spin/Wheel'
+import SpinBlockedDevices from './SpinBlockedDevices'
 import { blockMinus } from '@/lib/numeric'
 import { Icons } from '@/components/ui/icons'
 import { chancePercents, expectedPrizePerSpin, MAX_SLICES, MIN_SLICES, type SpinKind } from '@/lib/spin'
@@ -228,6 +229,7 @@ export default function SpinAndWin() {
             </>
           )}
       </section>
+      <SpinBlockedDevices toast={toast} />
       {failed && data && <p className="a-alert a-alert-a am-refresh-err" role="status">We couldn’t refresh Spin &amp; Win. <button type="button" className="card-link" onClick={load}>Try again</button></p>}
 
       {setForm && (

@@ -5,9 +5,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Wheel, { type WheelSlice } from '@/components/spin/Wheel'
 import { formatNaira } from '@/lib/format'
+import { spinDeviceHeader } from '@/components/spin/device'
 
 type Play = { status: string; label: string; kind: string; amount: number; heldUntil: string | null; sliceId: string | null; link: string | null }
-type State = { open: boolean; slices: (WheelSlice & { kind: string })[]; holdHours: number; play: Play | null }
+type State = { open: boolean; slices: (WheelSlice & { kind: string })[]; holdHours: number; play: Play | null; blocked?: boolean }
 type SpinReply = { sliceId: string; label: string; kind: string; amount: number; status: string }
 
 const naira = (n: number) => formatNaira(n, { minor: false })
@@ -30,7 +31,7 @@ export default function SpinPage() {
   const load = useCallback(async () => {
     setFailed(false)
     try {
-      const res = await fetch('/api/spin', { cache: 'no-store' })
+      const res = await fetch('/api/spin', { cache: 'no-store', headers: { 'x-spin-device': await spinDeviceHeader() } })
       if (!res.ok) throw new Error()
       setState(await res.json() as State)
     } catch { setFailed(true) }
@@ -41,8 +42,9 @@ export default function SpinPage() {
     if (spinning) return
     setError(''); setSpinning(true)
     try {
-      const res = await fetch('/api/spin', { method: 'POST' })
-      const d = await res.json().catch(() => ({})) as SpinReply & { error?: string }
+      const res = await fetch('/api/spin', { method: 'POST', headers: { 'x-spin-device': await spinDeviceHeader() } })
+      const d = await res.json().catch(() => ({})) as SpinReply & { error?: string; code?: string }
+      if (res.status === 403 && d.code === 'blocked') { setSpinning(false); if (state) setState({ ...state, blocked: true }); return }
       if (!res.ok) { setError(d.error ?? 'We couldn’t spin the wheel. Try again.'); setSpinning(false); load(); return }
       setPending(d)
       setTarget({ sliceId: d.sliceId, nonce: Date.now() })
@@ -66,7 +68,7 @@ export default function SpinPage() {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { setClaimErr('Enter a valid email address.'); return }
     setClaiming(true); setClaimErr('')
     try {
-      const res = await fetch('/api/spin/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: v }) })
+      const res = await fetch('/api/spin/claim', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-spin-device': await spinDeviceHeader() }, body: JSON.stringify({ email: v }) })
       const d = await res.json().catch(() => ({})) as { error?: string; code?: string; link?: string; heldUntil?: string; amount?: number }
       if (!res.ok) {
         setClaimErr(d.error ?? 'We couldn’t hold your prize. Try again.')
@@ -88,7 +90,8 @@ export default function SpinPage() {
   if (!state) return <div className="sw-page"><Top /><div className="sw-center" aria-busy="true"><p>Loading…</p></div></div>
 
   const play = state.play
-  const canSpin = state.open && (!play || play.status === 'Again') && !spinning
+  const blocked = !!state.blocked && (!play || play.status === 'Again')
+  const canSpin = state.open && !blocked && (!play || play.status === 'Again') && !spinning
   const showResult = !spinning && !!play && play.status !== 'Again'
 
   return (
@@ -103,8 +106,18 @@ export default function SpinPage() {
 
         {state.slices.length > 0 && (
           <div className="sw-card">
-            <Wheel slices={state.slices} target={target} onDone={landed} />
-            {(!play || play.status === 'Again') && (
+            <div className={blocked ? 'sw-wheel-off' : undefined}><Wheel slices={state.slices} target={target} onDone={landed} /></div>
+            {blocked && (
+              <div className="sw-blocked" role="alert">
+                <span className="sw-blocked-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>
+                </span>
+                <h2>This device can’t spin</h2>
+                <p>We noticed more than one try from this device, so Spin &amp; Win is closed for it. It’s one spin per person.</p>
+                <p className="sw-small">If you think this is a mistake, contact Vochus support.</p>
+              </div>
+            )}
+            {!blocked && (!play || play.status === 'Again') && (
               <>
                 <button type="button" className="sw-spin" onClick={doSpin} disabled={!canSpin}>
                   {spinning ? 'Spinning…' : play?.status === 'Again' ? 'Spin again' : 'Spin the wheel'}
@@ -129,7 +142,7 @@ export default function SpinPage() {
             <li><b>2</b><span>If you win, enter your email to hold your prize for {state.holdHours} hours.</span></li>
             <li><b>3</b><span>Sign up with that email. The prize goes into your account and you can send it to your bank straight away.</span></li>
           </ol>
-          <p className="sw-small">For people new to Vochus Easy Save. One prize per person: each account needs its own phone number and email. A prize not claimed in time goes back into the prize pool.</p>
+          <p className="sw-small">For people new to Vochus Easy Save. One prize per person: each account needs its own phone number, email and bank account. More than one try from the same device closes Spin &amp; Win for it. A prize not claimed in time goes back into the prize pool.</p>
         </section>
       </main>
     </div>

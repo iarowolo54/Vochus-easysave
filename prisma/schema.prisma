@@ -1360,10 +1360,36 @@ model SpinPlay {
   heldUntil  DateTime?
   customerId String?   @unique
   claimedAt  DateTime?
+  /// Hashes of the device that spun (src/lib/spin-device.ts): its stored browser id, and its fingerprint on its network.
+  localKey   String?
+  fpKey      String?
+  /// Claims refused for this play (an email that already has an account or a prize). Too many blocks the device.
+  refusals   Int       @default(0)
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
   @@index([status, heldUntil])
   @@index([email])
   @@index([createdAt])
+  @@index([localKey])
+  @@index([fpKey])
+}
+
+/// A device stopped from Spin & Win because it tried to cheat (src/lib/spin-device.ts). Active while liftedAt is empty.
+/// Holds the device's two hashes (never raw values): its stored browser id and its fingerprint on its network.
+/// reason: repeat_device | email_tries | bank_shared
+model SpinBlock {
+  id        String    @id @default(cuid())
+  localKey  String?
+  fpKey     String?
+  reason    String
+  details   String
+  playId    String?
+  createdAt DateTime  @default(now())
+  liftedAt  DateTime?
+  liftedBy  String?
+
+  @@index([localKey])
+  @@index([fpKey])
+  @@index([liftedAt, createdAt])
 }

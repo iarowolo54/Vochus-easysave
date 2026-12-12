@@ -13,6 +13,7 @@ import {
   SPIN_DEFAULTS, SPIN_POOL, SPIN_SETTINGS_KEY, holdDecision, isOpen, pickSlice,
   type Slice, type SliceInput, type SpinKind, type SpinSettings,
 } from '@/lib/spin'
+import { activeBlock, blockDevice, findRepeatPlay, recordClaimRefusal, type DeviceKeys } from '@/lib/spin-device'
 
 type Actor = { id?: string; name: string; type?: string }
 const by = (a: Actor) => ({ actorType: a.type ?? 'admin', actorId: a.id, actorName: a.name })
@@ -92,14 +93,22 @@ export async function spinOpen(client: PrismaClient): Promise<boolean> {
 
 export type SpinResult =
   | { ok: true; token: string; sliceId: string; label: string; kind: SpinKind; amount: number; status: 'Lost' | 'Again' | 'Won'; spinsUsed: number }
-  | { ok: false; reason: 'closed' | 'used' }
+  | { ok: false; reason: 'closed' | 'used' | 'blocked' }
 
 /** One spin. A token whose last result was "try again" spins again on the same play; any other token has used its spin. */
-export async function spin(client: PrismaClient, token: string | null, rand: number): Promise<SpinResult> {
+export async function spin(client: PrismaClient, token: string | null, rand: number, keys: DeviceKeys, now = new Date()): Promise<SpinResult> {
   const play = token ? await client.spinPlay.findUnique({ where: { token } }) : null
   if (play && play.status !== 'Again') return { ok: false, reason: 'used' }
+  if (await activeBlock(client, keys)) return { ok: false, reason: 'blocked' }
   const [settings, wheel, pool] = await Promise.all([getSpinSettings(client), getWheel(client), poolState(client)])
   if (!settings.enabled || !(await houseAgentActive(client, settings.houseAgentCode))) return { ok: false, reason: 'closed' }
+  // No cookie (or a different one) but this device has spun before: the browser was cleared or a private window opened.
+  const repeat = await findRepeatPlay(client, keys, now, play?.id)
+  if (repeat) {
+    const first = repeat.createdAt.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' })
+    await blockDevice(client, keys, 'repeat_device', `tried a new spin without its spin cookie; it first spun on ${first}`, repeat.id)
+    return { ok: false, reason: 'blocked' }
+  }
   const before = play?.spinsUsed ?? 0
   const slice = pickSlice(wheel, pool.free, rand, before)
   if (!slice) return { ok: false, reason: 'closed' }
@@ -112,13 +121,13 @@ export async function spin(client: PrismaClient, token: string | null, rand: num
     return { ok: true, token: play.token, ...data, kind: slice.kind, status }
   }
   const fresh = randomBytes(24).toString('base64url')
-  await client.spinPlay.create({ data: { token: fresh, ...data } })
+  await client.spinPlay.create({ data: { token: fresh, ...data, localKey: keys.localKey, fpKey: keys.fpKey } })
   return { ok: true, token: fresh, ...data, kind: slice.kind, status }
 }
 
 export type HoldResult =
   | { ok: true; heldUntil: Date; amount: number; label: string }
-  | { ok: false; reason: 'not_won' | 'already_held' | 'pool_empty' | 'email_taken' | 'email_used' }
+  | { ok: false; reason: 'not_won' | 'already_held' | 'pool_empty' | 'email_taken' | 'email_used' | 'blocked' }
 
 /** The winner gave their email: take the prize out of the pool and keep it for them until heldUntil. */
 export async function holdPrize(client: PrismaClient, token: string, rawEmail: string, now: Date): Promise<HoldResult> {
@@ -128,11 +137,18 @@ export async function holdPrize(client: PrismaClient, token: string, rawEmail: s
   ])
   const d = holdDecision(play, pool.free)
   if (d !== 'ok' || !play) return { ok: false, reason: d === 'ok' ? 'not_won' : d }
-  if (await findIdentityConflict(client, { email })) return { ok: false, reason: 'email_taken' }
+  if (play.localKey && await activeBlock(client, { localKey: play.localKey, fpKey: play.fpKey })) return { ok: false, reason: 'blocked' }
+  if (await findIdentityConflict(client, { email })) {
+    await recordClaimRefusal(client, play.id, email)
+    return { ok: false, reason: 'email_taken' }
+  }
   // Only a claimed prize (its email confirmed at sign-up) uses up an email: an unconfirmed hold can't lock someone
   // else's address out. A second hold for the same email just runs out, because only one account can use it.
   const other = await client.spinPlay.findFirst({ where: { email, status: 'Claimed' }, select: { id: true } })
-  if (other) return { ok: false, reason: 'email_used' }
+  if (other) {
+    await recordClaimRefusal(client, play.id, email)
+    return { ok: false, reason: 'email_used' }
+  }
   const heldUntil = new Date(now.getTime() + settings.holdHours * 3_600_000)
   try {
     await client.$transaction(async tx => {

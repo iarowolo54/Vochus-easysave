@@ -131,3 +131,11 @@ export const STARTER_WHEEL: SliceInput[] = [
   { label: '₦20,000', kind: 'prize', amount: 20000, chance: 1, color: '#2876c7' },
   { label: 'Try again', kind: 'again', amount: 0, chance: 13, color: '#f07835' },
 ]
+
+/** Why a device was stopped from Spin & Win, in the words staff see. */
+export type SpinBlockReason = 'repeat_device' | 'email_tries' | 'bank_shared'
+export const SPIN_BLOCK_REASON: Record<SpinBlockReason, string> = {
+  repeat_device: 'Spun again after clearing the browser or in a private window',
+  email_tries: 'Tried several emails that already have an account or a prize',
+  bank_shared: 'Prize sent to a bank account another winner used',
+}

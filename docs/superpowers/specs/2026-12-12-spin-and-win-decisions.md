@@ -42,9 +42,18 @@ Design: `2026-12-12-spin-and-win-design.md`. Plan: `docs/superpowers/plans/2026-
 21. **In-app notification** "Your Spin & Win prize of ₦X is in", opening the bonus page; added to the nightly safety net.
 22. **Admin lives in Rewards → Spin & Win**, under the existing Rewards permission (view / manage).
 
+**Anti-cheat (owner asked 12 Dec: one prize per bank account; flag and block cheating devices)**
+23. **One Spin & Win prize per bank account.** A winner can't send bonus money to a bank account that another Spin & Win winner has already used (pending or paid). Checked when they ask (inside the transaction) and again when staff mark it paid. The same winner can use their own account as often as they like. Referral-only customers aren't affected.
+24. **A device is recognised by two things, stored only as hashes:** a random id kept in the browser's storage, and a fingerprint of the phone joined to its network (first part of the IP). Joining the fingerprint to the network stops two identical cheap phones in different places looking like one device.
+25. **Blocked automatically (no staff action needed) when a device:** spins again without its spin cookie (cleared the browser or opened a private window); has 3 claims refused for emails that already have an account or a prize; or its winner tries a bank account another winner used.
+26. **A blocked device can't spin or hold a prize**, and sees "This device can't spin" with a contact-support line. **A prize already held stays claimable** (the money rules still protect it) so a wrong block never takes away a real winner's prize.
+27. **Staff can unblock** in Rewards → Spin & Win → Blocked devices (audited). Unblocking gives one more chance; cheating again blocks it again.
+28. **Spin cookie now lasts a year** (was 30 days), so an honest returning visitor isn't mistaken for a cheat.
+29. **Limits, stated honestly:** a determined person with several phones, emails, phone numbers and bank accounts can still win more than once; a script can fake the device details. The blocks stop the everyday cheats; the money is protected by new-account, verified-email, one-prize-per-email and one-prize-per-bank-account rules plus staff approving every withdrawal.
+
 ## Not done / for the owner
 
-- **Not merged into main and not deployed.** It needs a migration (`spin_and_win`, two new tables), which `deploy.sh` applies with `migrate deploy`. It ships **off**.
+- **Not merged into main and not deployed.** It needs three migrations (`spin_and_win`, `spin_device_blocks`, `spin_block_both_keys`), which `deploy.sh` applies with `migrate deploy`. It ships **off**.
 - **Before switching it on:** in super admin, review and save the wheel, add money to the pool, check AGT-00005 is right, then turn it on.
 - **First real claim email not seen in an inbox yet.**
 - SMS: none added (winners are online customers, reached by email).
