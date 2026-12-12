@@ -1,0 +1,46 @@
+/* Spin & Win: the public page (/spin) and the wheel shared with the super admin preview. */
+.sw-wheel { position: relative; width: min(100%, 420px); aspect-ratio: 1; margin: 0 auto; }
+.sw-wheel canvas { display: block; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(17, 26, 20, .16)); }
+.sw-pointer {
+  position: absolute; top: -6px; left: 50%; transform: translateX(-50%); z-index: 2; width: 0; height: 0;
+  border-left: 15px solid transparent; border-right: 15px solid transparent; border-top: 30px solid #111a14;
+}
+.sw-hub {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 20%; aspect-ratio: 1; border-radius: 50%;
+  display: grid; place-items: center; background: #fff; border: 6px solid #fff; box-shadow: 0 3px 12px rgba(0, 0, 0, .18);
+  font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; color: #17783a; font-size: clamp(9px, 2.6vw, 14px); letter-spacing: .3px;
+}
+
+.sw-page { min-height: 100dvh; background: #f2f5f2; color: #111a14; font-family: 'Inter', sans-serif; }
+.sw-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: #17783a; color: #fff; }
+.sw-brand { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 17px; letter-spacing: -.2px; color: #fff; text-decoration: none; }
+.sw-top a.sw-signin { color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; padding: 10px 4px; }
+.sw-main { max-width: 480px; margin: 0 auto; padding: 22px 20px 40px; }
+.sw-intro { text-align: center; margin-bottom: 18px; }
+.sw-kicker { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #17783a; }
+.sw-intro h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 32px; font-weight: 800; letter-spacing: -.6px; margin: 6px 0; }
+.sw-intro p { margin: 0; color: #4d5f52; font-size: 15px; line-height: 1.5; }
+.sw-card { background: #fff; border: 1px solid #d8e8dd; border-radius: 18px; padding: 20px; margin-top: 16px; }
+.sw-spin { display: block; width: 100%; min-height: 52px; margin-top: 18px; border: 0; border-radius: 14px; background: #17783a; color: #fff;
+  font: 700 16px 'Plus Jakarta Sans', sans-serif; cursor: pointer; }
+.sw-spin:disabled { opacity: .55; cursor: not-allowed; }
+.sw-hint { text-align: center; color: #6b8070; font-size: 13px; margin: 10px 0 0; }
+.sw-result { text-align: center; }
+.sw-result h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 22px; font-weight: 800; margin: 0 0 4px; }
+.sw-amount { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 38px; font-weight: 800; color: #17783a; margin: 6px 0; letter-spacing: -.8px; }
+.sw-result p { color: #4d5f52; font-size: 14.5px; line-height: 1.55; margin: 6px 0 0; }
+.sw-form { text-align: left; margin-top: 16px; }
+.sw-form label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.sw-form input { width: 100%; min-height: 50px; border: 1px solid #c9d9ce; border-radius: 12px; padding: 0 14px; font: 16px 'Inter', sans-serif; background: #fff; color: #111a14; }
+.sw-form input:focus { outline: 2px solid #17783a; outline-offset: 1px; border-color: #17783a; }
+.sw-err { color: #c0392b; font-size: 13.5px; margin: 8px 0 0; line-height: 1.45; }
+.sw-link-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin-top: 16px; border-radius: 14px;
+  background: #17783a; color: #fff; font: 700 16px 'Plus Jakarta Sans', sans-serif; text-decoration: none; }
+.sw-deadline { display: inline-block; margin-top: 10px; padding: 6px 12px; border-radius: 999px; background: #e7f3ea; color: #125e2d; font-size: 13px; font-weight: 600; }
+.sw-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.sw-steps li { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.45; color: #34443a; }
+.sw-steps b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #e7f3ea; color: #17783a; font-size: 13px; }
+.sw-card h3 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; font-weight: 700; margin: 0 0 12px; }
+.sw-small { color: #6b8070; font-size: 12.5px; line-height: 1.5; margin: 14px 0 0; }
+.sw-center { display: grid; place-items: center; min-height: 50dvh; text-align: center; color: #4d5f52; gap: 12px; }
+.sw-retry { min-height: 46px; padding: 0 20px; border-radius: 12px; border: 1px solid #c9d9ce; background: #fff; font: 600 15px 'Inter', sans-serif; cursor: pointer; }
