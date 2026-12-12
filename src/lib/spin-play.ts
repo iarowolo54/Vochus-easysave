@@ -79,9 +79,15 @@ export async function poolState(client: PrismaClient): Promise<{ free: number; h
   return { free: money(row.balance), held: money(held._sum.amount ?? 0), paidOut: money(paid._sum.amount ?? 0) }
 }
 
+/** Winners sign up under the house agent, so the wheel closes while that agent isn't active (sign-up would refuse them). */
+async function houseAgentActive(client: PrismaClient, code: string): Promise<boolean> {
+  const a = await client.agent.findFirst({ where: { agentId: code }, select: { status: true } })
+  return a?.status === 'Active'
+}
+
 export async function spinOpen(client: PrismaClient): Promise<boolean> {
   const [settings, wheel, pool] = await Promise.all([getSpinSettings(client), getWheel(client), poolState(client)])
-  return isOpen(settings, wheel, pool.free)
+  return isOpen(settings, wheel, pool.free) && houseAgentActive(client, settings.houseAgentCode)
 }
 
 export type SpinResult =
@@ -93,7 +99,7 @@ export async function spin(client: PrismaClient, token: string | null, rand: num
   const play = token ? await client.spinPlay.findUnique({ where: { token } }) : null
   if (play && play.status !== 'Again') return { ok: false, reason: 'used' }
   const [settings, wheel, pool] = await Promise.all([getSpinSettings(client), getWheel(client), poolState(client)])
-  if (!settings.enabled) return { ok: false, reason: 'closed' }
+  if (!settings.enabled || !(await houseAgentActive(client, settings.houseAgentCode))) return { ok: false, reason: 'closed' }
   const before = play?.spinsUsed ?? 0
   const slice = pickSlice(wheel, pool.free, rand, before)
   if (!slice) return { ok: false, reason: 'closed' }
