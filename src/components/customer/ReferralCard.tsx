@@ -8,7 +8,9 @@ import Link from 'next/link'
 import { Icons } from '@/components/ui/icons'
 import { formatNaira } from '@/lib/format'
 
-type Info = { on: boolean; amount: number; code: string; balance: number }
+type Info = { on: boolean; amount: number; code: string; balance: number; entries?: { type: string }[] }
+/** A Spin & Win prize shares the bonus balance, so it isn't only a referral bonus then. */
+const balanceTitle = (i: Info) => (i.entries?.some(e => e.type === 'spin_prize') ? 'Bonus balance' : 'Referral bonus')
 
 function useReferral(): Info | null {
   const [info, setInfo] = useState<Info | null>(null)
@@ -30,7 +32,7 @@ export function ReferralBalanceRow({ hideAmounts }: { hideAmounts: boolean }) {
     <Link href="/customer/referral" className="rf-row">
       <Icons.gift size={20} className="rf-row-icon" aria-hidden="true" />
       <span className="rf-row-main">
-        <span className="rf-row-title">Referral bonus</span>
+        <span className="rf-row-title">{balanceTitle(info)}</span>
         <span className="rf-row-sub">Share your link</span>
       </span>
       <span className="rf-row-amount">{hideAmounts ? '₦ ••••' : formatNaira(info.balance)}</span>

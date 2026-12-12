@@ -9,6 +9,7 @@ export type ReferralData = {
 
 export const ENTRY_LABEL: Record<string, { label: string; sign: '+' | '−' }> = {
   referral_bonus: { label: 'Referral bonus', sign: '+' },
+  spin_prize: { label: 'Spin & Win prize', sign: '+' },
   bank_withdrawal: { label: 'Sent to bank', sign: '−' },
   withdrawal_returned: { label: 'Withdrawal returned', sign: '+' },
   cash_payout: { label: 'Paid in cash', sign: '−' },
