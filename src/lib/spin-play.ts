@@ -170,6 +170,8 @@ export async function claimSpinPrize(
     if (p.email !== email) return { claimed: false, reason: 'wrong_email' }
     return { claimed: false, reason: 'expired' }
   }
+  // One paid prize per email, checked again inside the transaction (sign-up already makes emails unique).
+  if (await tx.spinPlay.count({ where: { email, status: 'Claimed' } }) > 1) throw new Error('A Spin & Win prize was already paid to this email')
   const play = await tx.spinPlay.findUniqueOrThrow({ where: { token }, select: { id: true, amount: true } })
   const after = await tx.customer.update({ where: { id: customer.id }, data: { walletBalance: { increment: play.amount } }, select: { walletBalance: true } })
   const ref = genTxnRef('SW')

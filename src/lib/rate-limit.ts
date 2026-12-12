@@ -46,6 +46,10 @@ export function createRateLimiter() {
       hits.set(key, { times: recent, windowMs })
       return { allowed: true, remaining: limit - recent.length, retryAfterMs: 0 }
     },
+    // Whether `key` is still within `limit`, without recording a hit (pair with `check` once the thing succeeded).
+    peek(key: string, limit: number, windowMs: number, now: number = Date.now()): boolean {
+      return (hits.get(key)?.times ?? []).filter((t) => t > now - windowMs).length < limit
+    },
     reset() {
       hits.clear()
     },

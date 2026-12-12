@@ -25,13 +25,17 @@ export async function POST(req: NextRequest) {
   const email = typeof body?.email === 'string' ? body.email.trim() : ''
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 200) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 })
 
-  const ip = clientIp(req)
-  if (!spinRateLimiter.check(`spin-hold-ip:${ip}`, SPIN_HOLD_LIMIT.perIp, SPIN_HOLD_LIMIT.windowMs).allowed
-    || !spinRateLimiter.check(`spin-hold-email:${normalizeEmail(email)}`, SPIN_HOLD_LIMIT.perEmail, SPIN_HOLD_LIMIT.windowMs).allowed) {
+  // Only holds that went through count, so nobody can use up someone else's email (or network) with failed tries.
+  const ipKey = `spin-hold-ip:${clientIp(req)}`
+  const emailKey = `spin-hold-email:${normalizeEmail(email)}`
+  if (!spinRateLimiter.peek(ipKey, SPIN_HOLD_LIMIT.perIp, SPIN_HOLD_LIMIT.windowMs)
+    || !spinRateLimiter.peek(emailKey, SPIN_HOLD_LIMIT.perEmail, SPIN_HOLD_LIMIT.windowMs)) {
     return NextResponse.json({ error: 'Too many prizes claimed from here today. Try again tomorrow.' }, { status: 429 })
   }
   const r = await holdPrize(prisma, token, email, new Date())
   if (!r.ok) return NextResponse.json({ error: MESSAGES[r.reason], code: r.reason }, { status: r.reason === 'pool_empty' ? 410 : 409 })
+  spinRateLimiter.check(ipKey, SPIN_HOLD_LIMIT.perIp, SPIN_HOLD_LIMIT.windowMs)
+  spinRateLimiter.check(emailKey, SPIN_HOLD_LIMIT.perEmail, SPIN_HOLD_LIMIT.windowMs)
 
   const path = `/customer/enroll?spin=${encodeURIComponent(token)}`
   sendMail({ to: email, ...spinClaimEmail({ amount: r.amount, path, heldUntil: r.heldUntil }) }).catch(() => {})
