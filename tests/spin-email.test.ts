@@ -13,8 +13,8 @@ test('subject names the prize in whole naira', () => {
   assert.equal(spinClaimEmail({ amount: 5000, path, heldUntil }).subject, 'Claim your ₦5,000 Spin & Win prize')
 })
 
-test('deadline is in Nigerian time with no label', () => {
-  assert.equal(spinDeadline(heldUntil), 'Monday 14 December, 9:30 pm')
+test('deadline is in Nigerian time, labelled for people abroad', () => {
+  assert.equal(spinDeadline(heldUntil), 'Monday 14 December, 9:30 pm (Nigeria time)')
   const m = spinClaimEmail({ amount: 5000, path, heldUntil })
   assert.ok(m.html.includes('Monday 14 December, 9:30 pm'))
   assert.doesNotMatch(m.html, /Lagos|WAT/)
