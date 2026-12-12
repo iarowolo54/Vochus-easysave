@@ -1,0 +1,43 @@
+import { randomInt } from 'node:crypto'
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+import { clientIp, spinRateLimiter, SPIN_LIMIT } from '@/lib/rate-limit'
+import { SPIN_COOKIE } from '@/lib/spin'
+import { getWheel, spin, spinOpen } from '@/lib/spin-play'
+
+// Public Spin & Win wheel (no sign-in). The server picks every result; the page only animates to it.
+const COOKIE_DAYS = 30
+
+function playView(p: { status: string; label: string; kind: string; amount: number; heldUntil: Date | null; sliceId: string | null } | null) {
+  return p ? { status: p.status, label: p.label, kind: p.kind, amount: p.amount, heldUntil: p.heldUntil, sliceId: p.sliceId } : null
+}
+
+export async function GET(req: NextRequest) {
+  const token = req.cookies.get(SPIN_COOKIE)?.value ?? null
+  const [open, wheel, play] = await Promise.all([
+    spinOpen(prisma),
+    getWheel(prisma),
+    token ? prisma.spinPlay.findUnique({ where: { token }, select: { status: true, label: true, kind: true, amount: true, heldUntil: true, sliceId: true } }) : null,
+  ])
+  // Chances stay on the server: the page shows the slices, never the odds.
+  return NextResponse.json({ open, slices: wheel.map(s => ({ id: s.id, label: s.label, kind: s.kind, color: s.color })), play: playView(play) })
+}
+
+export async function POST(req: NextRequest) {
+  const limit = spinRateLimiter.check(`spin:${clientIp(req)}`, SPIN_LIMIT.perIp, SPIN_LIMIT.windowMs)
+  if (!limit.allowed) return NextResponse.json({ error: 'Too many spins from this network. Try again later.' }, { status: 429 })
+  const token = req.cookies.get(SPIN_COOKIE)?.value ?? null
+  const r = await spin(prisma, token, randomInt(0, 1_000_000_000) / 1_000_000_000)
+  if (!r.ok) {
+    return NextResponse.json(
+      { error: r.reason === 'used' ? 'You have already used your spin.' : 'Spin & Win is closed right now.', code: r.reason },
+      { status: 409 },
+    )
+  }
+  const res = NextResponse.json({ sliceId: r.sliceId, label: r.label, kind: r.kind, amount: r.amount, status: r.status })
+  res.cookies.set({
+    name: SPIN_COOKIE, value: r.token, httpOnly: true, sameSite: 'lax', path: '/',
+    secure: process.env.NODE_ENV === 'production', maxAge: COOKIE_DAYS * 86_400,
+  })
+  return res
+}

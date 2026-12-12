@@ -86,3 +86,9 @@ export function clientIp(req: Request): string {
 export const ajoCodeRateLimiter = createRateLimiter()
 export const AJO_CODE_LIMIT = { perCustomer: 10, windowMs: 10 * 60_000 }
 export const AJO_PAY_LIMIT = { perCustomer: 6, windowMs: 10 * 60_000 }
+
+// Spin & Win: the public wheel and its claim form. Generous per IP because Nigerian mobile networks put many
+// people behind one address; the real limit is one claimed prize per verified new account.
+export const spinRateLimiter = createRateLimiter()
+export const SPIN_LIMIT = { perIp: 20, windowMs: 60 * 60_000 }
+export const SPIN_CLAIM_LIMIT = { perIp: 10, windowMs: 60 * 60_000 }

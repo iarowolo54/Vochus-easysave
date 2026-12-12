@@ -131,6 +131,10 @@ export async function holdPrize(client: PrismaClient, token: string, rawEmail: s
       if (taken.count !== 1) throw new HoldFailed('pool_empty')
       const held = await tx.spinPlay.updateMany({ where: { id: play.id, status: 'Won' }, data: { status: 'Held', email, heldAt: now, heldUntil } })
       if (held.count !== 1) throw new HoldFailed('already_held')
+      // Checked again after our own write: SQLite runs writes one at a time, so a second hold for this email made at the
+      // same moment sees ours here and rolls back.
+      const sameEmail = await tx.spinPlay.count({ where: { email, status: { in: ['Held', 'Claimed'] } } })
+      if (sameEmail > 1) throw new HoldFailed('email_used')
       const after = await tx.platformWallet.findUniqueOrThrow({ where: { type: SPIN_POOL }, select: { balance: true } })
       await tx.auditLog.create({
         data: {
@@ -147,7 +151,7 @@ export async function holdPrize(client: PrismaClient, token: string, rawEmail: s
 }
 
 class HoldFailed extends Error {
-  constructor(readonly reason: 'pool_empty' | 'already_held') { super(reason) }
+  constructor(readonly reason: 'pool_empty' | 'already_held' | 'email_used') { super(reason) }
 }
 
 export type ClaimResult = { claimed: true; amount: number } | { claimed: false; reason: 'expired' | 'not_held' | 'wrong_email' }
