@@ -13,6 +13,7 @@ import { residenceLine } from '@/lib/residence'
 import { formatPhoneForDisplay } from '@/lib/phone'
 import CodeBoxes from '@/components/ui/CodeBoxes'
 import EmptyState from '@/components/ui/EmptyState'
+import SpinLinkGone, { type SpinGoneReason } from '@/components/spin/SpinLinkGone'
 import { FieldError, FormError } from '@/components/ui/FormErrors'
 import { Icons, type IconName } from '@/components/ui/icons'
 import { formatDate, formatNaira } from '@/lib/format'
@@ -175,13 +176,16 @@ function EnrollContent() {
   const [result, setResult] = useState<{ customerId: string; name: string; agentName: string; plan: unknown; spinPrize?: { claimed: boolean; amount?: number } | null } | null>(null)
   const [spinInfo, setSpinInfo] = useState<SpinInfo | null>(null)
   /** The prize link ran out, was used, or couldn't be checked. */
-  const [spinGone, setSpinGone] = useState<'' | 'gone' | 'error'>('')
+  const [spinGone, setSpinGone] = useState<'' | SpinGoneReason>('')
 
   useEffect(() => {
     if (!spinToken) return
     fetch(`/api/spin/claim-info?token=${encodeURIComponent(spinToken)}`, { cache: 'no-store' })
       .then(async r => {
-        if (r.status === 410) { setSpinGone('gone'); return }
+        if (r.status === 410) {
+          const d = await r.json().catch(() => ({})) as { code?: string }
+          setSpinGone(d.code === 'claimed' ? 'claimed' : 'expired'); return
+        }
         if (!r.ok) { setSpinGone('error'); return }
         const d = await r.json() as SpinInfo
         setSpinInfo(d)
@@ -646,18 +650,7 @@ function EnrollContent() {
     )
   }
 
-  if (spinToken && spinGone && !result) {
-    return (
-      <div className="ui-screen cu-enroll">
-        <main className="cu-page">
-          <EmptyState icon="error" tone="danger"
-            title={spinGone === 'gone' ? 'This prize link has run out' : 'We couldn’t check your prize'}
-            text={spinGone === 'gone' ? 'It was used already or not claimed in time. Prizes not claimed in time go back into the prize pool.' : 'Check your connection and open the link again.'} />
-          <div className="cu-actions"><a className="ui-btn ui-btn--primary cu-cta" href="/spin">Back to Spin &amp; Win</a></div>
-        </main>
-      </div>
-    )
-  }
+  if (spinToken && spinGone && !result) return <SpinLinkGone reason={spinGone} />
 
   if (screen === 'intro' && spinToken) {
     return (
