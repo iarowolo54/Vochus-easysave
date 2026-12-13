@@ -192,21 +192,141 @@ export async function claimSpinPrize(
     if (p.email !== email) return { claimed: false, reason: 'wrong_email' }
     return { claimed: false, reason: 'expired' }
   }
-  // One paid prize per email, checked again inside the transaction (sign-up already makes emails unique).
-  if (await tx.spinPlay.count({ where: { email, status: 'Claimed' } }) > 1) throw new Error('A Spin & Win prize was already paid to this email')
   const play = await tx.spinPlay.findUniqueOrThrow({ where: { token }, select: { id: true, amount: true } })
+  await payPrize(tx, play, { ...customer, email }, 'at sign-up')
+  return { claimed: true, amount: play.amount }
+}
+
+// ---- Signed-in online customers -------------------------------------------------------------------------------------
+// An online customer already has an account, so there's nothing to hold: a win comes out of the pool and goes into their
+// bonus balance at once. One play per account (SpinPlay.customerId is unique) and, as for new users, one per device.
+// Cash savers are left out: an agent registered them, and Spin & Win is for people who signed up themselves.
+
+type SpinCustomer = { id: string; email: string | null; firstName: string; lastName: string; type: string; status: string }
+
+export async function findSpinCustomer(client: Pick<PrismaClient, 'customer'>, id: string): Promise<SpinCustomer | null> {
+  return client.customer.findUnique({ where: { id }, select: { id: true, email: true, firstName: true, lastName: true, type: true, status: true } })
+}
+
+export const canSpinAsCustomer = (c: Pick<SpinCustomer, 'type' | 'status'>) => c.type === 'online' && c.status.toLowerCase() === 'active'
+
+/** A prize this device won before signing in, still unpaid and not tied to an account: the signed-in customer may collect it. */
+export async function collectablePlay(client: Pick<PrismaClient, 'spinPlay'>, token: string | null) {
+  if (!token) return null
+  const p = await client.spinPlay.findUnique({ where: { token }, select: { id: true, status: true, amount: true, customerId: true, label: true, kind: true, sliceId: true, heldUntil: true, localKey: true, fpKey: true } })
+  return p && !p.customerId && (p.status === 'Won' || p.status === 'Held') ? p : null
+}
+
+export type CustomerSpinResult =
+  | { ok: true; sliceId: string; label: string; kind: SpinKind; amount: number; status: 'Lost' | 'Again' | 'Claimed' }
+  | { ok: false; reason: 'closed' | 'used' | 'blocked' | 'not_online' | 'device_used' | 'collect_first' }
+
+export async function spinAsCustomer(
+  client: PrismaClient, customer: SpinCustomer, rand: number, keys: DeviceKeys, guestToken: string | null, now = new Date(),
+): Promise<CustomerSpinResult> {
+  if (!canSpinAsCustomer(customer)) return { ok: false, reason: 'not_online' }
+  const own = await client.spinPlay.findUnique({ where: { customerId: customer.id } })
+  if (own && own.status !== 'Again') return { ok: false, reason: 'used' }
+  // A prize won on this device before signing in is collected, not added to with another spin.
+  if (!own && await collectablePlay(client, guestToken)) return { ok: false, reason: 'collect_first' }
+  if (await activeBlock(client, keys, now)) return { ok: false, reason: 'blocked' }
+  const [settings, wheel, pool] = await Promise.all([getSpinSettings(client), getWheel(client), poolState(client)])
+  if (!settings.enabled || !(await houseAgentActive(client, settings.houseAgentCode))) return { ok: false, reason: 'closed' }
+  // One spin per device, also for signed-in customers (agreed: two people sharing a phone get one spin between them).
+  // Refused, not blocked: signing into a second account isn't cheating the way clearing the browser is.
+  if (await findRepeatPlay(client, keys, now, own?.id)) return { ok: false, reason: 'device_used' }
+  const before = own?.spinsUsed ?? 0
+  const slice = pickSlice(wheel, pool.free, rand, before)
+  if (!slice) return { ok: false, reason: 'closed' }
+  const won = slice.kind === 'prize'
+  const status = won ? 'Claimed' : slice.kind === 'again' ? 'Again' : 'Lost'
+  const data = {
+    sliceId: slice.id, label: slice.label, kind: slice.kind, amount: won ? slice.amount : 0, status, spinsUsed: before + 1,
+    ...(won ? { email: customer.email ? normalizeEmail(customer.email) : null, claimedAt: now } : {}),
+  }
+  try {
+    await client.$transaction(async tx => {
+      if (won) {
+        const taken = await tx.platformWallet.updateMany({ where: { type: SPIN_POOL, balance: { gte: slice.amount } }, data: { balance: { decrement: slice.amount } } })
+        if (taken.count !== 1) throw new SpinFailed('closed')
+      }
+      let playId: string
+      if (own) {
+        // Conditional, so two taps at once can't both re-spin.
+        const r = await tx.spinPlay.updateMany({ where: { id: own.id, status: 'Again', spinsUsed: before }, data })
+        if (r.count !== 1) throw new SpinFailed('used')
+        playId = own.id
+      } else {
+        // customerId is unique: a second spin racing this one fails here.
+        const p = await tx.spinPlay.create({ data: { token: randomBytes(24).toString('base64url'), ...data, customerId: customer.id, localKey: keys.localKey, fpKey: keys.fpKey } })
+        playId = p.id
+      }
+      if (won) await payPrize(tx, { id: playId, amount: slice.amount }, customer, 'from a spin in their account')
+    })
+  } catch (e) {
+    if (e instanceof SpinFailed) return { ok: false, reason: e.reason === 'used' ? 'used' : 'closed' }
+    if (isUniqueViolation(e)) return { ok: false, reason: 'used' }
+    throw e
+  }
+  return { ok: true, sliceId: slice.id, label: slice.label, kind: slice.kind, amount: data.amount, status }
+}
+
+export type CollectResult = { ok: true; amount: number } | { ok: false; reason: 'not_online' | 'used' | 'nothing' | 'pool_empty' | 'blocked' }
+
+/** The customer won on this device before signing in: pay that prize into their account. */
+export async function collectGuestPrize(client: PrismaClient, customer: SpinCustomer, guestToken: string | null, now = new Date()): Promise<CollectResult> {
+  if (!canSpinAsCustomer(customer)) return { ok: false, reason: 'not_online' }
+  if (await client.spinPlay.findUnique({ where: { customerId: customer.id }, select: { id: true } })) return { ok: false, reason: 'used' }
+  const play = await collectablePlay(client, guestToken)
+  if (!play) return { ok: false, reason: 'nothing' }
+  if (play.localKey && await activeBlock(client, { localKey: play.localKey, fpKey: play.fpKey }, now)) return { ok: false, reason: 'blocked' }
+  try {
+    await client.$transaction(async tx => {
+      // A Held prize already came out of the pool when the email was given; a Won one comes out now.
+      if (play.status === 'Won') {
+        const taken = await tx.platformWallet.updateMany({ where: { type: SPIN_POOL, balance: { gte: play.amount } }, data: { balance: { decrement: play.amount } } })
+        if (taken.count !== 1) throw new SpinFailed('pool_empty')
+      }
+      const r = await tx.spinPlay.updateMany({
+        where: { id: play.id, status: play.status, customerId: null },
+        data: { status: 'Claimed', customerId: customer.id, email: customer.email ? normalizeEmail(customer.email) : null, claimedAt: now },
+      })
+      if (r.count !== 1) throw new SpinFailed('nothing')
+      await payPrize(tx, play, customer, 'after signing in (won before signing in)')
+    })
+  } catch (e) {
+    if (e instanceof SpinFailed) return { ok: false, reason: e.reason === 'pool_empty' ? 'pool_empty' : 'nothing' }
+    if (isUniqueViolation(e)) return { ok: false, reason: 'used' }
+    throw e
+  }
+  return { ok: true, amount: play.amount }
+}
+
+class SpinFailed extends Error {
+  constructor(readonly reason: 'closed' | 'used' | 'pool_empty' | 'nothing') { super(reason) }
+}
+const isUniqueViolation = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'P2002'
+
+/** Pays a Claimed play into the customer's bonus balance: balance, wallet entry, audit and notice, inside the caller's transaction. */
+async function payPrize(
+  tx: Prisma.TransactionClient, play: { id: string; amount: number },
+  customer: { id: string; email: string | null; firstName: string; lastName: string }, how: string,
+): Promise<void> {
+  // One paid prize per email, checked again inside the transaction (emails are unique per account).
+  if (customer.email && await tx.spinPlay.count({ where: { email: customer.email, status: 'Claimed' } }) > 1) {
+    throw new Error('A Spin & Win prize was already paid to this email')
+  }
   const after = await tx.customer.update({ where: { id: customer.id }, data: { walletBalance: { increment: play.amount } }, select: { walletBalance: true } })
   const ref = genTxnRef('SW')
   await tx.customerWalletEntry.create({ data: { customerId: customer.id, type: 'spin_prize', amount: play.amount, balanceAfter: money(after.walletBalance), ref } })
   await tx.auditLog.create({
     data: {
       action: 'spin_prize_claimed', entity: 'SpinPlay', entityId: play.id, actorType: 'customer', actorId: customer.id, actorName: `${customer.firstName} ${customer.lastName}`,
-      details: `${naira(play.amount)} Spin & Win prize (${ref}) paid into ${customer.firstName} ${customer.lastName}’s bonus balance at sign-up`,
+      details: `${naira(play.amount)} Spin & Win prize (${ref}) paid into ${customer.firstName} ${customer.lastName}’s bonus balance ${how}`,
     },
   })
   // notify: spinPrizeWon
   await notify(tx, notifications.spinPrizeWon({ playId: play.id, customerId: customer.id, amount: play.amount }))
-  return { claimed: true, amount: play.amount }
 }
 
 /** Nightly: prizes not claimed in time go back to the pool. */

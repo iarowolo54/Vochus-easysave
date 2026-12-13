@@ -34,6 +34,7 @@ import NotificationBell from '@/components/ui/NotificationBell'
 import { useFundingMode } from '@/lib/use-funding-mode'
 import { buildSlots, currentSlot, dateKey, dayDeposits, hasEnded, isWeekly } from '@/lib/savings-card'
 import ReferralCard, { ReferralBalanceRow } from '@/components/customer/ReferralCard'
+import SpinCard from '@/components/customer/SpinCard'
 
 type Plan = {
   id: string; dailyAmount: number; periodDays: number; cadence?: string; goal: string
@@ -371,6 +372,8 @@ export default function CustomerDashboard() {
 
         {/* The referral bonus sits in the balance card; with no balance card (plan ended) it gets its own card here. */}
         {!offline && plan && finished && <ReferralCard hideAmounts={hideBalance} />}
+
+        {!offline && <SpinCard />}
 
         <button type="button" className="ui-card ui-card-link ag-ajo-home" onClick={() => router.push('/customer/ajo')}>
           <span className="ui-row-icon" aria-hidden="true"><Icons.team size={22} /></span>

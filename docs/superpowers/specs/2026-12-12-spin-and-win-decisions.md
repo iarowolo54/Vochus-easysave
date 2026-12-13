@@ -57,3 +57,11 @@ Design: `2026-12-12-spin-and-win-design.md`. Plan: `docs/superpowers/plans/2026-
 - **Before switching it on:** in super admin, review and save the wheel, add money to the pool, check AGT-00005 is right, then turn it on.
 - **First real claim email not seen in an inbox yet.**
 - SMS: none added (winners are online customers, reached by email).
+
+## Online customers (2026-12-13, approved by the owner)
+
+30. Signed-in **online** customers can spin with no sign-up. A win comes out of the pool and goes into their bonus balance at once (no hold). Cash savers can't spin: an agent registered them.
+31. One spin per account ever (SpinPlay.customerId is unique). Anyone who joined through Spin & Win has already had theirs.
+32. One spin per phone, also when signed in. A second account on the same phone is **refused, not blocked** ("This phone has already been used"), because signing into another account isn't cheating the way clearing the browser is. Couples sharing a phone get one spin between them (agreed).
+33. A visitor who won before signing in can sign in and add the prize from Home ("Add your ₦X prize") or the spin page. Until they do, a new spin is refused on that account.
+34. Same wheel, pool, on/off switch and one-prize-per-bank-account rule. Entry points: a Home card for online customers (shown only while the wheel is open or a prize is waiting) and /spin itself, which recognises a signed-in customer.

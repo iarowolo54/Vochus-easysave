@@ -12,7 +12,7 @@ const MESSAGES = {
   not_won: 'There’s no prize to claim on this device.',
   already_held: 'Your prize is already waiting for you. Use the sign-up link.',
   pool_empty: 'Sorry, the prizes have all gone.',
-  email_taken: 'This email already has a Vochus account. Spin & Win is for new users.',
+  email_taken: 'This email already has a Vochus account. Sign in and add the prize to it.',
   email_used: 'This email has already claimed a prize.',
   blocked: 'This device can’t take part in Spin & Win. If you think this is a mistake, contact Vochus support.',
 } as const
