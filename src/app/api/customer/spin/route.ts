@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   if (await prisma.spinPlay.findFirst({ where: { customerId: customer.id, status: { not: 'Again' } }, select: { id: true } })) {
     return NextResponse.json({ show: null })
   }
-  const guest = await collectablePlay(prisma, req.cookies.get(SPIN_COOKIE)?.value ?? null)
+  const guest = await collectablePlay(prisma, req.cookies.get(SPIN_COOKIE)?.value ?? null, customer.email)
   if (guest) return NextResponse.json({ show: 'collect', amount: guest.amount })
   return NextResponse.json({ show: (await spinOpen(prisma)) ? 'spin' : null })
 }

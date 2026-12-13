@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
     const own = await prisma.spinPlay.findUnique({ where: { customerId: customer.id }, select: PLAY_SELECT })
     if (own) play = playView(null, own)
     else if (me.eligible) {
-      const guest = await collectablePlay(prisma, token)
+      const guest = await collectablePlay(prisma, token, customer.email)
       if (guest) { play = playView(null, guest); collect = true }
     }
   } else if (token) {

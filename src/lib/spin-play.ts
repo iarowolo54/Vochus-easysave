@@ -210,11 +210,18 @@ export async function findSpinCustomer(client: Pick<PrismaClient, 'customer'>, i
 
 export const canSpinAsCustomer = (c: Pick<SpinCustomer, 'type' | 'status'>) => c.type === 'online' && c.status.toLowerCase() === 'active'
 
-/** A prize this device won before signing in, still unpaid and not tied to an account: the signed-in customer may collect it. */
-export async function collectablePlay(client: Pick<PrismaClient, 'spinPlay'>, token: string | null) {
+/**
+ * A prize this device won before signing in, still unpaid and not tied to an account: the signed-in customer may collect it.
+ * A Held prize was promised to one email (and its link, which carries the token, was emailed there), so only the account
+ * with that email may collect it, and only before the hold runs out — a forwarded link can't move it to someone else.
+ */
+export async function collectablePlay(client: Pick<PrismaClient, 'spinPlay'>, token: string | null, customerEmail: string | null, now = new Date()) {
   if (!token) return null
-  const p = await client.spinPlay.findUnique({ where: { token }, select: { id: true, status: true, amount: true, customerId: true, label: true, kind: true, sliceId: true, heldUntil: true, localKey: true, fpKey: true } })
-  return p && !p.customerId && (p.status === 'Won' || p.status === 'Held') ? p : null
+  const p = await client.spinPlay.findUnique({ where: { token }, select: { id: true, status: true, amount: true, customerId: true, email: true, label: true, kind: true, sliceId: true, heldUntil: true, localKey: true, fpKey: true } })
+  if (!p || p.customerId) return null
+  if (p.status === 'Won') return p
+  const email = customerEmail ? normalizeEmail(customerEmail) : null
+  return p.status === 'Held' && email && p.email === email && p.heldUntil && p.heldUntil > now ? p : null
 }
 
 export type CustomerSpinResult =
@@ -228,7 +235,7 @@ export async function spinAsCustomer(
   const own = await client.spinPlay.findUnique({ where: { customerId: customer.id } })
   if (own && own.status !== 'Again') return { ok: false, reason: 'used' }
   // A prize won on this device before signing in is collected, not added to with another spin.
-  if (!own && await collectablePlay(client, guestToken)) return { ok: false, reason: 'collect_first' }
+  if (!own && await collectablePlay(client, guestToken, customer.email, now)) return { ok: false, reason: 'collect_first' }
   if (await activeBlock(client, keys, now)) return { ok: false, reason: 'blocked' }
   const [settings, wheel, pool] = await Promise.all([getSpinSettings(client), getWheel(client), poolState(client)])
   if (!settings.enabled || !(await houseAgentActive(client, settings.houseAgentCode))) return { ok: false, reason: 'closed' }
@@ -277,7 +284,7 @@ export type CollectResult = { ok: true; amount: number } | { ok: false; reason: 
 export async function collectGuestPrize(client: PrismaClient, customer: SpinCustomer, guestToken: string | null, now = new Date()): Promise<CollectResult> {
   if (!canSpinAsCustomer(customer)) return { ok: false, reason: 'not_online' }
   if (await client.spinPlay.findUnique({ where: { customerId: customer.id }, select: { id: true } })) return { ok: false, reason: 'used' }
-  const play = await collectablePlay(client, guestToken)
+  const play = await collectablePlay(client, guestToken, customer.email, now)
   if (!play) return { ok: false, reason: 'nothing' }
   if (play.localKey && await activeBlock(client, { localKey: play.localKey, fpKey: play.fpKey }, now)) return { ok: false, reason: 'blocked' }
   try {
@@ -288,7 +295,7 @@ export async function collectGuestPrize(client: PrismaClient, customer: SpinCust
         if (taken.count !== 1) throw new SpinFailed('pool_empty')
       }
       const r = await tx.spinPlay.updateMany({
-        where: { id: play.id, status: play.status, customerId: null },
+        where: { id: play.id, status: play.status, customerId: null, ...(play.status === 'Held' ? { email: play.email, heldUntil: { gt: now } } : {}) },
         data: { status: 'Claimed', customerId: customer.id, email: customer.email ? normalizeEmail(customer.email) : null, claimedAt: now },
       })
       if (r.count !== 1) throw new SpinFailed('nothing')
