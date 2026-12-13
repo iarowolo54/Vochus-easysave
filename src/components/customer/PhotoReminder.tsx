@@ -5,7 +5,7 @@ import BottomSheet from '@/components/ui/BottomSheet'
 import { takePopupSlot } from '@/lib/popup-slot'
 import CameraCapture from '@/components/ui/CameraCapture'
 import { Icons } from '@/components/ui/icons'
-import { customerPhotoCopy, type CustomerPhoto } from '@/lib/photo-copy'
+import { customerPhotoCopy, FINISH_ACCOUNT_PATH, type CustomerPhoto } from '@/lib/photo-copy'
 
 /** Pages listen for this to reload their data once the customer has added their photo. */
 export const PHOTO_UPDATED = 'vochus:photo-updated'
@@ -17,11 +17,12 @@ export function PhotoNotice({ photo, onTake }: { photo: CustomerPhoto | null | u
   if (!copy) return null
   return (
     <div className={`photo-remind photo-remind--${copy.tone}`} role={copy.tone === 'red' ? 'alert' : 'status'}>
-      <Icons.camera size={20} aria-hidden="true" />
+      {copy.finish ? <Icons.enrol size={20} aria-hidden="true" /> : <Icons.camera size={20} aria-hidden="true" />}
       <div className="photo-remind-body">
         <p className="photo-remind-title">{copy.title}</p>
         <p className="photo-remind-text">{copy.text}</p>
         {copy.camera && <button type="button" className="ui-btn ui-btn--primary ui-btn--sm photo-remind-btn" onClick={onTake}>Take my photo</button>}
+        {copy.finish && <a className="ui-btn ui-btn--primary ui-btn--sm photo-remind-btn" href={FINISH_ACCOUNT_PATH}>Finish my account</a>}
       </div>
     </div>
   )
@@ -90,7 +91,8 @@ export default function PhotoReminderPopup({ skip = [] }: { skip?: string[] }) {
     fetch('/api/customer/photo', { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then((d: { photo?: CustomerPhoto } | null) => {
-        if (!alive || !d?.photo || !customerPhotoCopy(d.photo)) return
+        // A slim account (Spin & Win) isn't nagged on every open: the Home banner and the Save screen ask instead.
+        if (!alive || !d?.photo || !customerPhotoCopy(d.photo) || d.photo.detailsPending) return
         setPhoto(d.photo); takePopupSlot().then(r => { if (!alive) { r(); return } release.current = r; setOpen(true) })
       })
       .catch(() => {})
@@ -139,6 +141,7 @@ export function PhotoNoticeWithCamera({ photo, onChanged }: { photo: CustomerPho
 
 /** True when a save would be refused: no photo and the deadline has passed. */
 export function photoPaused(photo: CustomerPhoto | null | undefined): boolean {
+  if (photo?.detailsPending) return true
   return !!photo && photo.status !== 'ok' && photo.phase === 'paused'
 }
 

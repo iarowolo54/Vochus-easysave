@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCustomerSession } from '@/lib/customer-auth'
+import { detailsNeededMessage } from '@/lib/photo-deadline'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
 import { asCustomerType, planCreationBlock } from '@/lib/customer-type'
@@ -15,6 +16,8 @@ export async function POST(req: NextRequest) {
   // Offline (agent-registered) customers have their plans opened by their agent.
   const blocked = planCreationBlock('customer', asCustomerType(customer.type))
   if (blocked) return NextResponse.json({ error: blocked }, { status: 403 })
+  // A Spin & Win winner's slim account gives the saver details first (src/app/customer/finish-account).
+  if (customer.detailsPending) return NextResponse.json({ error: detailsNeededMessage('customer', customer.firstName), code: 'DETAILS_NEEDED' }, { status: 403 })
 
   const { dailyAmount, periodDays, goal, cadence, startDate, endDate } = await req.json()
   const cad = parseCadence(cadence)

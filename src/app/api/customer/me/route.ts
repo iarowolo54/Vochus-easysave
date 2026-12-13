@@ -148,6 +148,9 @@ export async function GET() {
     gender: customer.gender,
     state: customer.state,
     lga: customer.lga,
+    country: customer.country,
+    // A Spin & Win winner's slim account: address, emergency contact and photo still to come (finish-account).
+    detailsPending: customer.detailsPending,
     photoUrl: customer.photoUrl,
     photo: await customerPhotoInfo(prisma, customer),
     agent: customer.agent,

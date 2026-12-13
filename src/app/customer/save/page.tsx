@@ -408,7 +408,7 @@ function SavePageInner() {
           />
         )}
 
-        {mode === 'new' && !offline && (
+        {mode === 'new' && !offline && !data.photo?.detailsPending && (
           <form onSubmit={createPlan} noValidate className="ui-gap-top">
             <div className="ui-field">
               <p className="ui-label" id="cadence-label">How often will you save?</p>

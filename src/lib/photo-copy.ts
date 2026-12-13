@@ -5,14 +5,22 @@ import type { PhotoPhase, PhotoStatus } from '@/lib/photo-deadline'
 export type CustomerPhoto = {
   status: PhotoStatus; rejectReason: string | null; deadline: string | null; lastDay: string | null
   phase: PhotoPhase; canTakeOwn: boolean; agentName: string
+  /** A Spin & Win winner's slim account: details and photo still to come before they can save. */
+  detailsPending?: boolean
 }
 export type Tone = 'green' | 'yellow' | 'red'
-export type PhotoCopy = { tone: Tone; title: string; text: string; camera: boolean }
+export type PhotoCopy = { tone: Tone; title: string; text: string; camera: boolean; finish?: boolean }
+
+/** Where a slim-account customer gives the rest of their details. */
+export const FINISH_ACCOUNT_PATH = '/customer/finish-account'
 
 const toneOf = (p: PhotoPhase): Tone => (p === 'green' ? 'green' : p === 'yellow' ? 'yellow' : 'red')
 
 /** What the customer app says about their photo, or null when there's nothing to say. */
 export function customerPhotoCopy(p: CustomerPhoto): PhotoCopy | null {
+  if (p.detailsPending) {
+    return { tone: 'green', title: 'Finish your account to start saving', text: 'Add your address, an emergency contact and a photo. Your bonus can go to your bank any time.', camera: false, finish: true }
+  }
   if (p.status === 'ok' || p.phase === 'none') return null
   const tone = toneOf(p.phase)
   const paused = p.phase === 'paused'

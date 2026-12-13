@@ -13,6 +13,7 @@ import { residenceLine } from '@/lib/residence'
 import { formatPhoneForDisplay } from '@/lib/phone'
 import CodeBoxes from '@/components/ui/CodeBoxes'
 import EmptyState from '@/components/ui/EmptyState'
+import { Field, Choices, RELATIONS } from '@/components/customer/FormFields'
 import SpinLinkGone, { type SpinGoneReason } from '@/components/spin/SpinLinkGone'
 import { FieldError, FormError } from '@/components/ui/FormErrors'
 import { Icons, type IconName } from '@/components/ui/icons'
@@ -42,7 +43,6 @@ const GOAL_META = [
   { value: 'General Savings', label: 'Just saving', icon: 'plan' },
 ] as const satisfies readonly { value: string; label: string; icon: IconName }[]
 const goalMeta = (v: string) => GOAL_META.find(g => g.value === v) ?? GOAL_META[GOAL_META.length - 1]
-const RELATIONS = ['Spouse', 'Parent', 'Sibling', 'Child', 'Friend']
 const PRESETS: Record<Cadence, number[]> = { daily: [200, 500, 1000, 2000], weekly: [2000, 5000, 10000, 20000], monthly: [10000, 20000, 50000, 100000] }
 const UNIT: Record<Cadence, { per: string; every: string; plural: string; days: number }> = {
   daily: { per: 'a day', every: 'every day', plural: 'days', days: 1 },
@@ -67,8 +67,16 @@ const SECTIONS: { title: string; text: string; screens: Screen[] }[] = [
   { title: 'Review', text: 'Check everything, then open your account.', screens: ['review'] },
 ]
 const HUB_SECTION: Partial<Record<Screen, number>> = { intro: 0, 'hub-photo': 1, 'hub-plan': 2 }
-/** A Spin & Win sign-up opens the account with no savings plan (they start one later), so that part is left out. */
-const SPIN_SECTIONS = SECTIONS.filter(sec => sec.title !== 'Savings plan')
+/**
+ * A Spin & Win sign-up is the bare minimum to claim and withdraw the prize: name, phone (they sign in with it), the
+ * email the prize was held for, and a password. Address, date of birth, gender, emergency contact, photo and a plan
+ * are asked only if they start saving (src/app/customer/finish-account).
+ */
+const SPIN_SECTIONS: typeof SECTIONS = [
+  { title: 'Your details', text: 'Your name, phone and email, and a password.', screens: ['name', 'contact', 'password'] },
+  SECTIONS[SECTIONS.length - 1],
+]
+const SPIN_FLOW: Screen[] = ['intro', 'name', 'contact', 'password', 'review']
 type SpinInfo = { email: string; amount: number; heldUntil: string; agentName: string | null }
 const spinDeadline = (iso: string) => new Date(iso).toLocaleString('en-GB', {
   weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos',
@@ -312,15 +320,15 @@ function EnrollContent() {
   function advance() {
     if (returnToReview) { setReturnToReview(false); go('review'); return }
     if (resumeTo) { const t = resumeTo; setResumeTo(null); go(t); return }
-    const next = SCREENS[SCREENS.indexOf(screen) + 1]
-    go(spinToken && next === 'hub-plan' ? 'review' : next)
+    go(spinToken ? SPIN_FLOW[SPIN_FLOW.indexOf(screen) + 1] ?? 'review' : SCREENS[SCREENS.indexOf(screen) + 1])
   }
 
   function back() {
     if (screen === 'photo') stopCamera()
     if (returnToReview) { setReturnToReview(false); go('review'); return }
     if (screen === 'amount' && plans.length > 0) { setEditing(-1); go('review'); return }
-    if (screen === 'review') { if (spinToken) go('photo'); else editPlan(plans.length - 1, 'goal'); return }
+    if (spinToken) { go(SPIN_FLOW[Math.max(0, SPIN_FLOW.indexOf(screen) - 1)]); return }
+    if (screen === 'review') { editPlan(plans.length - 1, 'goal'); return }
     go(SCREENS[SCREENS.indexOf(screen) - 1])
   }
 
@@ -552,8 +560,12 @@ function EnrollContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ref, aid, r: linkCode || undefined, firstName, lastName, phone, email, dob, address, country, ...(country === 'NG' ? { state, lga } : { city }), gender, bvn,
-          nokName, nokRelation, nokPhone, photoUrl: photo, password,
+          ...(spinToken
+            ? { firstName, lastName, phone, email, country, password }
+            : {
+                ref, aid, r: linkCode || undefined, firstName, lastName, phone, email, dob, address, country, ...(country === 'NG' ? { state, lga } : { city }), gender, bvn,
+                nokName, nokRelation, nokPhone, photoUrl: photo, password,
+              }),
           ...planFields,
         }),
       })
@@ -674,7 +686,7 @@ function EnrollContent() {
                 <div><dt>Claim by</dt><dd>{spinDeadline(spinInfo.heldUntil)}</dd></div>
               </dl>
               <div className="cu-actions">{cta0('Start', () => go('name'))}</div>
-              <p className="cu-meta cu-hello-foot"><Icons.pending size={16} aria-hidden="true" /> About 4 minutes. You’ll need a photo of your face. No savings plan needed now.</p>
+              <p className="cu-meta cu-hello-foot"><Icons.pending size={16} aria-hidden="true" /> About 1 minute: your name, phone, email and a password.</p>
             </>
           )}
         </main>
@@ -1163,16 +1175,18 @@ function EnrollContent() {
                 <p className="cu-person-name">{firstName} {lastName}</p>
                 <p className="cu-option-sub">{formatPhoneForDisplay(phone)}</p>
               </div>
-              <button type="button" className="cu-edit" onClick={() => editFromReview('photo')}>Change photo</button>
+              {!spinToken && <button type="button" className="cu-edit" onClick={() => editFromReview('photo')}>Change photo</button>}
             </div>
 
             <h2 className="cu-h2">About you</h2>
             <dl className="cu-list">
               <Row k="Name" v={`${firstName} ${lastName}`.trim()} onEdit={() => editFromReview('name')} />
               <Row k="Phone and email" v={<>{formatPhoneForDisplay(phone)}<br />{email}</>} onEdit={() => editFromReview('contact')} />
+              {!spinToken && <>
               <Row k="Home" v={<>{address}{residenceLine({ country, state, lga, city }) && <><br />{residenceLine({ country, state, lga, city })}</>}{(dob || gender) && <><br />{[dob && formatDate(dob), gender].filter(Boolean).join(' · ')}</>}</>} onEdit={() => editFromReview('home')} />
               <Row k="BVN" v={bvn ? `•••••••${bvn.slice(-4)}` : 'Not added'} onEdit={() => editFromReview('bvn')} />
               <Row k="Emergency contact" v={<>{nokName} ({nokRelation}){nokPhone && <><br />{formatPhoneForDisplay(nokPhone)}</>}</>} onEdit={() => editFromReview('nok')} />
+              </>}
             </dl>
 
             {spinToken ? (
@@ -1181,7 +1195,7 @@ function EnrollContent() {
                 <dl className="cu-list">
                   <div className="cu-row"><div className="cu-row-main"><dt>Goes into your account</dt><dd>{spinInfo ? formatNaira(spinInfo.amount, { minor: false }) : '—'}</dd></div></div>
                 </dl>
-                <p className="cu-note">You can start a savings plan any time after you sign up.</p>
+                <p className="cu-note">Want to save with Vochus later? We’ll ask for your address, an emergency contact and a photo when you start your first plan.</p>
               </>
             ) : (<>
             <h2 className="cu-h2">{plans.length > 1 ? `Savings plans (${plans.length})` : 'Savings plan'}</h2>
@@ -1276,26 +1290,6 @@ function timeAgo(t: number) {
   return h === 1 ? 'an hour ago' : `${h} hours ago`
 }
 
-function Field({ id, label, hint, error, badge, valid, children }: { id: string; label: string; hint?: string; error?: string; badge?: ReactNode; valid?: boolean; children: ReactNode }) {
-  return (
-    <div className="ag-tf-wrap">
-      <div className={`ag-tf cu-tf${error ? ' is-invalid' : ''}`}>
-        <label className="ag-tf-label" htmlFor={id}>{label}</label>
-        {children}
-        {badge ? <span className="cu-tf-badge">{badge}</span> : valid && !error ? <span className="cu-tf-badge cu-tf-tick" aria-hidden="true"><Icons.check size={14} strokeWidth={3} /></span> : null}
-      </div>
-      {error ? <FieldError id={`${id}-error`} message={error} /> : hint ? <p className="ag-fineprint">{hint}</p> : null}
-    </div>
-  )
-}
-
-function Choices({ labelledBy, options, value, onChange }: { labelledBy: string; options: string[]; value: string; onChange: (v: string) => void }) {
-  return (
-    <div className="cu-choices" role="radiogroup" aria-labelledby={labelledBy}>
-      {options.map(o => <button key={o} type="button" role="radio" aria-checked={value === o} className="cu-choice" onClick={() => onChange(o)}>{o}</button>)}
-    </div>
-  )
-}
 
 function Row({ k, v, onEdit }: { k: string; v: ReactNode; onEdit: () => void }) {
   return (

@@ -58,12 +58,22 @@ export async function getPhotoDeadline(client: Pick<PrismaClient, 'platformSetti
 
 /** Why saving for this customer can't start now, or null. Reads fresh every call, so a new photo unblocks at once. */
 export async function photoSaveBlock(client: PrismaClient, customerId: string, who: 'customer' | 'agent', now: Date = new Date()): Promise<string | null> {
+  // A Spin & Win winner's slim account can't save until they've given their details and photo (src/lib/customer-details.ts).
+  const slim = await client.customer.findUnique({ where: { id: customerId }, select: { detailsPending: true, firstName: true } })
+  if (slim?.detailsPending) return detailsNeededMessage(who, slim.firstName)
   const deadline = await getPhotoDeadline(client)
   if (photoPhase(deadline, now) !== 'paused') return null
   const c = await client.customer.findUnique({ where: { id: customerId }, select: { firstName: true, photoUrl: true } })
   if (!c) return null
   // Only the presence of the photo matters here; the base64 is read once and dropped.
   return photoBlockMessage({ hasPhoto: !!c.photoUrl, deadline, now, who, firstName: c.firstName })
+}
+
+/** Said when a slim account (Spin & Win) tries to save before giving their details. */
+export function detailsNeededMessage(who: 'customer' | 'agent', firstName: string): string {
+  return who === 'customer'
+    ? 'Finish your account first: add your address, an emergency contact and a photo. Then you can start saving.'
+    : `${firstName} must finish their account in the app (address, emergency contact and photo) before anyone can save for them.`
 }
 
 export function photoBlockedResponse(message: string): NextResponse {

@@ -194,7 +194,7 @@ export async function latestPhotoRequests(client: PrismaClient, customerIds: str
 }
 
 /** The photo-deadline state the customer app reads (never the photo itself): /api/customer/me and /api/customer/photo. */
-export async function customerPhotoInfo(client: PrismaClient, c: { id: string; type: string; photoUrl: string | null; agent: { name: string } }) {
+export async function customerPhotoInfo(client: PrismaClient, c: { id: string; type: string; photoUrl: string | null; detailsPending?: boolean; agent: { name: string } }) {
   const hasPhoto = !!c.photoUrl
   const [deadline, latest] = await Promise.all([getPhotoDeadline(client), hasPhoto ? null : latestPhotoRequests(client, [c.id])])
   const { status, rejectReason } = photoStatusOf(hasPhoto, latest?.get(c.id) ?? null)
@@ -205,5 +205,7 @@ export async function customerPhotoInfo(client: PrismaClient, c: { id: string; t
     phase: photoPhase(deadline, new Date()),
     canTakeOwn: asCustomerType(c.type) === 'online' && !hasPhoto,
     agentName: c.agent.name,
+    // A Spin & Win winner's slim account: the app asks for all their saver details (photo included) in one go.
+    detailsPending: !!c.detailsPending,
   }
 }

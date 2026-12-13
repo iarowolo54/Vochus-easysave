@@ -10,7 +10,7 @@ export async function GET() {
   const session = await getCustomerSession()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   // Only the photo's presence is used; customerPhotoInfo never returns it.
-  const c = await prisma.customer.findUnique({ where: { id: session.id }, select: { id: true, type: true, photoUrl: true, agent: { select: { name: true } } } })
+  const c = await prisma.customer.findUnique({ where: { id: session.id }, select: { id: true, type: true, photoUrl: true, detailsPending: true, agent: { select: { name: true } } } })
   if (!c) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json({ photo: await customerPhotoInfo(prisma, c) }, { headers: { 'Cache-Control': 'no-store' } })
 }

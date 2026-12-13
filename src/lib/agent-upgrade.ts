@@ -73,7 +73,7 @@ export function eligibilityError(c: { type: string; status: string; convertedToA
  */
 export async function findBlockers(client: Db, customerId: string, now: Date = new Date()): Promise<string[]> {
   const [c, plans, redemption, loan, ajo, transfer] = await Promise.all([
-    client.customer.findUnique({ where: { id: customerId }, select: { walletBalance: true } }),
+    client.customer.findUnique({ where: { id: customerId }, select: { walletBalance: true, detailsPending: true } }),
     client.savingsPlan.findMany({ where: { customerId }, select: { goal: true, balance: true, interestAccrued: true, status: true } }),
     client.earlyRedemption.findFirst({ where: { savingsPlan: { customerId }, status: { in: AWAITING_ACTION_REDEMPTION_STATUSES }, ...excludeExpiredPending(now) }, select: { id: true } }),
     client.loan.findFirst({ where: { customerId, status: { in: [...ACTIVE_LOAN_STATUSES] } }, select: { id: true } }),
@@ -82,6 +82,7 @@ export async function findBlockers(client: Db, customerId: string, now: Date = n
   ])
   const out: string[] = []
   if (c && c.walletBalance > EPS) out.push(`${formatNaira(c.walletBalance)} is in their wallet.`)
+  if (c?.detailsPending) out.push('They haven’t finished their account yet (address, emergency contact and photo).')
   for (const p of plans) {
     if (p.balance > EPS) out.push(`${formatNaira(p.balance)} is saved in “${p.goal}”. Redeem it first.`)
     else if (p.interestAccrued > EPS && p.status !== 'Redeemed') out.push(`“${p.goal}” has interest waiting. Redeem it first.`)

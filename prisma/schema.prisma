@@ -138,6 +138,9 @@ model Customer {
   nokRelation         String
   nokPhone            String
   photoUrl            String?
+  /// A Spin & Win winner opened a slim account (name, phone, email, password): address, date of birth, gender, emergency
+  /// contact and photo are still to come (src/lib/customer-details.ts). Saving is blocked until they're given.
+  detailsPending      Boolean                @default(false)
   status              String                 @default("Active")
   walletBalance       Float                  @default(0)
   password            String?

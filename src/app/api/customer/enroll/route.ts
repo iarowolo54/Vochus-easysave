@@ -8,18 +8,16 @@ import { signCustomerToken, customerCookieOptions } from '@/lib/customer-auth'
 import { sendMail } from '@/lib/mail'
 import { logAudit } from '@/lib/audit'
 import { normalizeEmail } from '@/lib/email'
-import { normalizePhone, canonicalPhone } from '@/lib/phone'
-import { validateResidence } from '@/lib/residence'
+import { normalizePhone, canonicalPhone, getCountries } from '@/lib/phone'
+import { validateCustomerDetails, type CustomerDetails } from '@/lib/customer-details'
 import { findIdentityConflict } from '@/lib/identity'
 import { identityConflictResponse } from '@/lib/identity-response'
 import { resolvePlanStartDate, maturityFrom } from '@/lib/saving-plan'
 import { BAD_CADENCE, flexiblePlanData, getFlexibleSettings, isFlexible, parseCadence, shortDate, type FlexiblePlanData } from '@/lib/flexible-savings'
-import { validatePhoto } from '@/lib/photo'
 import { enrolRateLimiter, clientIp } from '@/lib/rate-limit'
 import { checkLoginThrottle, recordLoginFailure, clearLoginThrottle } from '@/lib/login-attempt'
 import { sendLoginAlert } from '@/lib/login-alert'
 import { alertEmailFor } from '@/lib/email-alerts'
-import { validateDob, validateGender } from '@/lib/customer-fields'
 import { referralOnApproval, REFERRER_SELECT, linkReferrerError, LINK_CLOSED } from '@/lib/referral'
 import { newReferralCode, normalizeReferralCode } from '@/lib/referral-code'
 import { inviteClosedMessage, referralInviteState } from '@/lib/referral-invite'
@@ -82,8 +80,7 @@ export async function POST(req: NextRequest) {
 
   // One stored form per number (0… for Nigeria, +CC… elsewhere) so sign-in and duplicate checks match exactly.
   const phone = rawPhone ? canonicalPhone(String(rawPhone)) : ''
-  const nokPhone = rawNokPhone ? canonicalPhone(String(rawNokPhone)) : ''
-  if (!firstName || !lastName || !rawPhone || !email || !address || !nokName || !nokRelation || !rawNokPhone || !password) {
+  if (!firstName || !lastName || !rawPhone || !email || !password) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
   }
 
@@ -92,35 +89,27 @@ export async function POST(req: NextRequest) {
   if (!phone) {
     return NextResponse.json({ error: 'Enter a valid phone number.' }, { status: 400 })
   }
-  if (!nokPhone) {
-    return NextResponse.json({ error: 'Enter a valid phone number for your emergency contact.' }, { status: 400 })
-  }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email))) {
     return NextResponse.json({ error: 'Enter a valid email address' }, { status: 400 })
-  }
-  if (String(address).trim().length < 8) {
-    return NextResponse.json({ error: 'Address must be at least 8 characters' }, { status: 400 })
-  }
-  if (nokPhone === phone) {
-    return NextResponse.json({ error: "Emergency contact's phone must be different from the customer's" }, { status: 400 })
   }
   if (String(password).length < 6) {
     return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 })
   }
-  // A photo of the customer is required (owner, Nov 2026); validatePhoto alone lets an empty one through.
-  if (typeof photoUrl !== 'string' || !photoUrl) return NextResponse.json({ error: 'Take a photo of your face to continue.' }, { status: 400 })
-  const photoCheck = validatePhoto(photoUrl)
-  if (!photoCheck.ok) return NextResponse.json({ error: photoCheck.error }, { status: 400 })
 
-  const dobCheck = validateDob(dob)
-  if (!dobCheck.ok) return NextResponse.json({ error: dobCheck.error }, { status: 400 })
-
-  // Gender is required. Where they live: in Nigeria state + LGA (the LGA must belong to the state, #18); anywhere
-  // else a town or city. A missing country is Nigeria, so older app builds keep working.
-  const genderCheck = validateGender(gender)
-  if (!genderCheck.ok) return NextResponse.json({ error: genderCheck.error }, { status: 400 })
-  const residence = validateResidence({ country, state, lga, city })
-  if (!residence.ok) return NextResponse.json({ error: residence.error }, { status: 400 })
+  // The saver details (address, date of birth, gender, where they live, emergency contact, photo; owner, Nov 2026).
+  // A Spin & Win winner opens a slim account to withdraw their prize and gives these only when they start saving
+  // (detailsPending; src/app/customer/finish-account). Everyone else gives them now.
+  let details: CustomerDetails | null = null
+  let spinCountry = 'NG'
+  if (spinToken) {
+    const c = typeof country === 'string' && country.trim() ? country.trim().toUpperCase() : 'NG'
+    if (!(getCountries() as string[]).includes(c)) return NextResponse.json({ error: 'Choose the country you live in.' }, { status: 400 })
+    spinCountry = c
+  } else {
+    const d = validateCustomerDetails({ address, dob, gender, country, state, lga, city, bvn, nokName, nokRelation, nokPhone: rawNokPhone, photoUrl }, phone)
+    if (!d.ok) return NextResponse.json({ error: d.error }, { status: 400 })
+    details = d.value
+  }
   if (dailyAmount !== undefined && dailyAmount !== null && dailyAmount !== '') {
     const da = Number(dailyAmount)
     if (!isFinite(da) || da < 0) return NextResponse.json({ error: 'Daily amount cannot be negative' }, { status: 400 })
@@ -154,9 +143,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (bvn && !/^\d{11}$/.test(String(bvn))) {
-    return NextResponse.json({ error: 'BVN must be 11 digits' }, { status: 400 })
-  }
 
   // The prize link must still match this email. One that ran out still lets them sign up, just without the prize.
   if (spinToken) {
@@ -296,18 +282,7 @@ export async function POST(req: NextRequest) {
       phone: normalizePhone(String(phone)),
       email: email ? normalizeEmail(String(email)) : null,
       emailVerifiedAt: new Date(), // the email-OTP check above is required to get here
-      dob: dobCheck.value,
-      address,
-      gender: genderCheck.value,
-      state: residence.value.state,
-      lga: residence.value.lga,
-      country: residence.value.country,
-      city: residence.value.city,
-      bvn: bvn || null,
-      nokName,
-      nokRelation,
-      nokPhone,
-      photoUrl,
+      ...(details ?? { address: '', nokName: '', nokRelation: '', nokPhone: '', country: spinCountry, detailsPending: true }),
       password: hashed,
       inviteToken: null,
       savingsPlans: spinToken ? undefined : {
